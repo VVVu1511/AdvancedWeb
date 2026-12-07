@@ -1,6 +1,19 @@
 function issue(rule, detail) { return { rule, detail }; }
 
 function dateValue(value) {
+  const match = typeof value === 'string' && /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2}):(\d{2})(?:\.\d+)?(?:Z|[+-]\d{2}:\d{2})$/.exec(value);
+  if (!match) return null;
+  const [, year, month, day, hour, minute, second] = match;
+  const calendarDate = new Date(0);
+  calendarDate.setUTCFullYear(Number(year), Number(month) - 1, Number(day));
+  if (
+    calendarDate.getUTCFullYear() !== Number(year)
+    || calendarDate.getUTCMonth() !== Number(month) - 1
+    || calendarDate.getUTCDate() !== Number(day)
+    || Number(hour) > 23
+    || Number(minute) > 59
+    || Number(second) > 59
+  ) return null;
   const date = new Date(value);
   return Number.isNaN(date.valueOf()) ? null : date;
 }
@@ -8,6 +21,23 @@ function dateValue(value) {
 function minutesBetween(first, second) { return (second.valueOf() - first.valueOf()) / 60000; }
 
 function stopCost(place, item) { return place.ticketPriceVnd + item.priceVnd; }
+
+function fitsOpeningHours(place, start, end) {
+  const firstDay = Date.UTC(start.getUTCFullYear(), start.getUTCMonth(), start.getUTCDate());
+  const lastDay = Date.UTC(end.getUTCFullYear(), end.getUTCMonth(), end.getUTCDate());
+  for (let dayStart = firstDay; dayStart <= lastDay; dayStart += 86400000) {
+    const day = new Date(dayStart).getUTCDay();
+    if ((place.hours[String(day)] ?? []).some((period) => {
+      if (!Array.isArray(period) || period.length !== 2) return false;
+      const [opens, closes] = period;
+      if (!Number.isInteger(opens) || !Number.isInteger(closes)) return false;
+      const periodStart = dayStart + opens * 60000;
+      const periodEnd = dayStart + closes * 60000;
+      return start.valueOf() >= periodStart && end.valueOf() <= periodEnd;
+    })) return true;
+  }
+  return false;
+}
 
 export function validatePlanForSave({ plan, catalog, group }) {
   if (!plan || typeof plan !== 'object' || !Array.isArray(plan.stops) || plan.stops.length === 0) return [issue('schema', 'A plan must contain at least one stop.')];
@@ -20,11 +50,7 @@ export function validatePlanForSave({ plan, catalog, group }) {
     const start = dateValue(stop.startAt);
     const end = dateValue(stop.endAt);
     if (!start || !end || end <= start || !catalog.detail(place.id) || !catalog.detail(place.id).hours) { issues.push(issue('schema', `Stop ${index + 1} must have valid startAt and endAt values.`)); continue; }
-    const day = String(start.getUTCDay());
-    const startMinute = start.getUTCHours() * 60 + start.getUTCMinutes();
-    const endMinute = end.getUTCHours() * 60 + end.getUTCMinutes();
-    const open = (place.hours[day] ?? []).some(([opens, closes]) => startMinute >= opens && endMinute <= closes);
-    if (!open) issues.push(issue('opening-hours', `Stop ${index + 1} is outside ${place.name}'s opening hours.`));
+    if (!fitsOpeningHours(place, start, end)) issues.push(issue('opening-hours', `Stop ${index + 1} is outside ${place.name}'s opening hours.`));
     const weather = catalog.weatherAt(stop.startAt);
     if (place.outdoor && weather && weather.rainProbability > 0.6) issues.push(issue('rain', `Stop ${index + 1} is outdoors when rain probability is above 60%.`));
     resolved.push({ place, item, start, end });
@@ -41,8 +67,8 @@ export function validatePlanForSave({ plan, catalog, group }) {
     if (!members.length || !Number.isInteger(group.totalCapVnd)) issues.push(issue('spending', 'A group with members and a total spending cap is required.'));
     else {
       const lowestCap = Math.min(...members.map((member) => member.spendingCapVnd));
-      const perPersonVnd = totalVnd / members.length;
-      if (!Number.isInteger(perPersonVnd) || perPersonVnd > lowestCap || totalVnd > group.totalCapVnd) issues.push(issue('spending', 'Calculated spending exceeds a personal/lowest cap or the group total.'));
+      const groupTotalVnd = totalVnd * members.length;
+      if (totalVnd > lowestCap || groupTotalVnd > group.totalCapVnd) issues.push(issue('spending', 'Calculated spending exceeds a personal/lowest cap or the group total.'));
     }
   }
   return issues;

@@ -1,5 +1,4 @@
 import { validatePlanForSave } from './plan-validator.mjs';
-import { sessionUser } from './groups-api.mjs';
 
 const problemBase = 'https://ai-travel-planner.example/problems/';
 
@@ -11,10 +10,9 @@ function rejection(issue) {
 
 export function createFinalSaveApi({ catalog, groups, drafts }) {
   return {
-    handle({ method, path, headers = {}, body }) {
+    handle({ method, path, userId, body }) {
       const route = /^\/plans\/([^/]+)\/save$/.exec(path);
       if (method !== 'POST' || !route) return response(404, { status: 404, type: `${problemBase}not-found`, title: 'Not found', detail: 'No matching endpoint exists.' }, 'application/problem+json');
-      const userId = sessionUser(headers.authorization);
       if (!userId) return response(401, { status: 401, type: `${problemBase}authentication-required`, title: 'Authentication required', detail: 'Use a bearer token for a user.' }, 'application/problem+json');
       const draft = drafts.get(route[1]);
       if (!draft || draft.ownerId !== userId) return response(404, { status: 404, type: `${problemBase}plan-not-found`, title: 'Plan not found', detail: 'No owned draft exists.' }, 'application/problem+json');

@@ -8,15 +8,10 @@ function problem(status, type, detail) {
 
 function json(status, body) { return { status, headers: { 'content-type': 'application/json' }, body }; }
 
-export function sessionUser(authorization) {
-  return /^Bearer user:([A-Za-z0-9-]+)$/.exec(authorization ?? '')?.[1] ?? null;
-}
-
 export function createGroupApi({ groups = new GroupStore() } = {}) {
   return {
     groups,
-    handle({ method, path, headers = {}, body }) {
-      const userId = sessionUser(headers.authorization);
+    handle({ method, path, userId, body }) {
       if (!userId) return problem(401, 'authentication-required', 'Use a bearer token for a user.');
       if (method === 'POST' && path === '/groups') {
         try { return json(201, groups.create({ ownerId: userId, totalCapVnd: body?.totalCapVnd })); } catch { return problem(422, 'invalid-group', 'totalCapVnd must be a non-negative integer.'); }

@@ -26,3 +26,12 @@ test('incomplete data is never an agent candidate but details and menus remain a
   assert.deepEqual(catalog.menu('cafe-1').map((item) => item.id), ['coffee', 'tea']);
   assert.equal(catalog.detail('museum-1').ticketPriceVnd, 30000);
 });
+
+test('a place with empty or malformed opening periods is ineligible', () => {
+  const base = { id: 'invalid-hours', ticketPriceVnd: 0, menu: [{ id: 'entry', priceVnd: 0 }] };
+  assert.equal(isEligiblePlace({ ...base, hours: {} }), false);
+  assert.equal(isEligiblePlace({ ...base, hours: { 1: [] } }), false);
+  assert.equal(isEligiblePlace({ ...base, hours: { 1: [null] } }), false);
+  assert.equal(isEligiblePlace({ ...base, hours: { 1: [[900, 900]] } }), false);
+  assert.equal(isEligiblePlace({ ...base, hours: { 1: [[480, 600]] } }), true);
+});

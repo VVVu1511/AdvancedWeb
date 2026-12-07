@@ -1,13 +1,59 @@
 import { createServer } from 'node:http';
 
-export function createHttpServer(app) {
+const defaultMaxBodyBytes = 1024 * 1024;
+const problemHeaders = { 'content-type': 'application/problem+json' };
+const problemBase = 'https://ai-travel-planner.example/problems/';
+
+function send(reply, status, detail) {
+  if (reply.destroyed || reply.writableEnded) return;
+  reply.writeHead(status, problemHeaders);
+  const type = status === 413 ? 'payload-too-large' : status === 400 ? 'bad-request' : 'internal-server-error';
+  reply.end(JSON.stringify({ status, type: `${problemBase}${type}`, title: status === 413 ? 'Payload too large' : status === 400 ? 'Bad request' : 'Request failed', detail }));
+}
+
+export function createHttpServer(app, { authenticate = () => null, maxBodyBytes = defaultMaxBodyBytes } = {}) {
+  if (!Number.isInteger(maxBodyBytes) || maxBodyBytes < 0) throw new RangeError('maxBodyBytes must be a non-negative integer.');
   return createServer(async (request, reply) => {
-    const chunks = [];
-    for await (const chunk of request) chunks.push(chunk);
-    let body;
-    try { body = chunks.length ? JSON.parse(Buffer.concat(chunks).toString('utf8')) : undefined; } catch { body = undefined; }
-    const result = await app.handle({ method: request.method, path: new URL(request.url, `http://${request.headers.host}`).pathname, headers: request.headers, body });
-    reply.writeHead(result.status, result.headers);
-    reply.end(JSON.stringify(result.body));
+    try {
+      const chunks = [];
+      let totalBytes = 0;
+      for await (const chunk of request) {
+        totalBytes += chunk.length;
+        if (totalBytes > maxBodyBytes) {
+          send(reply, 413, 'The request body exceeds the configured size limit.');
+          request.resume();
+          return;
+        }
+        chunks.push(chunk);
+      }
+      if (request.aborted) {
+        send(reply, 400, 'The request was aborted.');
+        return;
+      }
+      if (reply.destroyed) return;
+      let body;
+      try { body = chunks.length ? JSON.parse(Buffer.concat(chunks).toString('utf8')) : undefined; } catch { body = undefined; }
+      const userId = await authenticate(request);
+      if (request.aborted) {
+        send(reply, 400, 'The request was aborted.');
+        return;
+      }
+      if (reply.destroyed) return;
+      const result = await app.handle({ method: request.method, path: new URL(request.url, `http://${request.headers.host}`).pathname, headers: request.headers, userId, body });
+      if (request.aborted) {
+        send(reply, 400, 'The request was aborted.');
+        return;
+      }
+      if (reply.destroyed || reply.writableEnded) return;
+      reply.writeHead(result.status, result.headers);
+      reply.end(JSON.stringify(result.body));
+    } catch (error) {
+      if (reply.destroyed || reply.writableEnded) return;
+      if (request.aborted) {
+        send(reply, 400, 'The request was aborted.');
+        return;
+      }
+      send(reply, 500, 'The request could not be processed.');
+    }
   });
 }

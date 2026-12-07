@@ -34,11 +34,10 @@ test('a non-member cannot inspect or update a group', () => {
 test('the API authenticates group changes and refuses changing another member cap', () => {
   const api = createGroupApi();
   assert.equal(api.handle({ method: 'POST', path: '/groups', body: { totalCapVnd: 1 } }).status, 401);
-  const ownerHeaders = { authorization: 'Bearer user:vu' };
-  const created = api.handle({ method: 'POST', path: '/groups', headers: ownerHeaders, body: { totalCapVnd: 900000 } });
-  const invite = api.handle({ method: 'POST', path: `/groups/${created.body.id}/invites`, headers: ownerHeaders });
-  assert.equal(api.handle({ method: 'POST', path: `/group-invites/${invite.body.inviteToken}/join`, headers: { authorization: 'Bearer user:thai' } }).status, 200);
-  const blocked = api.handle({ method: 'PATCH', path: `/groups/${created.body.id}/members/thai/cap`, headers: ownerHeaders, body: { spendingCapVnd: 1 } });
+  const created = api.handle({ method: 'POST', path: '/groups', userId: 'vu', body: { totalCapVnd: 900000 } });
+  const invite = api.handle({ method: 'POST', path: `/groups/${created.body.id}/invites`, userId: 'vu' });
+  assert.equal(api.handle({ method: 'POST', path: `/group-invites/${invite.body.inviteToken}/join`, userId: 'thai' }).status, 200);
+  const blocked = api.handle({ method: 'PATCH', path: `/groups/${created.body.id}/members/thai/cap`, userId: 'vu', body: { spendingCapVnd: 1 } });
   assert.equal(blocked.status, 403);
   assert.equal(blocked.body.type, 'https://ai-travel-planner.example/problems/cap-owner-required');
 });

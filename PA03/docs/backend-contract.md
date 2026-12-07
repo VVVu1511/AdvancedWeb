@@ -14,7 +14,7 @@ A place is eligible for search or the agent only if it has an ID, a non-negative
 
 ## Groups and caps
 
-`GroupStore` holds a group total and personal caps. A group owner creates invite links; a token lets a user join. `setPersonalCap(groupId, actorId, targetUserId, amount)` succeeds only when `actorId === targetUserId`. The HTTP contract uses `Authorization: Bearer user:{id}`:
+`GroupStore` holds a group total and personal caps. A group owner creates invite links; a token lets a user join. `setPersonalCap(groupId, actorId, targetUserId, amount)` succeeds only when `actorId === targetUserId`. The HTTP server defaults to unauthenticated requests; production must inject an `authenticate(request)` function that validates credentials and returns the verified user ID (or `null`). Do not treat a client-provided user ID as a credential:
 
 - `POST /groups` creates a group with `totalCapVnd`.
 - `POST /groups/{groupId}/invites` requires the owner.
@@ -23,6 +23,6 @@ A place is eligible for search or the agent only if it has an ID, a non-negative
 
 ## Final Save validation
 
-`validatePlanForSave({ plan, catalog, group })` returns zero or more named failures. It checks, in the backend: existing place/item, opening hours, motorbike travel time between stops, calculated spending against every member's lowest cap and the group total, and outdoor stops with rain probability above 60%.
+`validatePlanForSave({ plan, catalog, group })` returns zero or more named failures. It checks, in the backend: existing place/item, full stop intervals within opening hours, motorbike travel time between stops, per-attendee spending against the lowest personal cap and multiplied by group size against the group total, and outdoor stops with rain probability above 60%.
 
-`createFinalSaveApi` provides a temporary integration endpoint, `POST /plans/{planId}/save`, for direct-request verification. It authenticates the owner and calls the validator immediately before returning success. Hùng Linh's persistence/share implementation must retain this call and must only share after it returns no failures. On rejection it returns RFC 9457 problem details with a `rule` field (`place-or-item-exists`, `opening-hours`, `travel-gap`, `spending`, or `rain`).
+`createFinalSaveApi` provides a temporary integration endpoint, `POST /plans/{planId}/save`, for direct-request verification. The HTTP boundary injects a verified identity; the endpoint authorizes that identity as the draft owner and calls the validator immediately before returning success. Hùng Linh's persistence/share implementation must retain this call and must only share after it returns no failures. On rejection it returns RFC 9457 problem details with a `rule` field (`place-or-item-exists`, `opening-hours`, `travel-gap`, `spending`, or `rain`).
