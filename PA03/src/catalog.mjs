@@ -50,7 +50,7 @@ export function createCatalog(dataset) {
       return isEligiblePlace(place) ? structuredClone(place.menu) : null;
     },
     place(placeId) { return places.get(placeId) ?? null; },
-    travelMinutes(fromPlaceId, toPlaceId) { return dataset.travelMinutes?.[`${fromPlaceId}:${toPlaceId}`] ?? null; },
+    travelMinutes(fromPlaceId, toPlaceId) { return fromPlaceId === toPlaceId ? 0 : dataset.travelMinutes?.[`${fromPlaceId}:${toPlaceId}`] ?? null; },
     weatherAt(isoTime) { return dataset.weather?.find((entry) => entry.at === isoTime) ?? null; }
   };
 }
