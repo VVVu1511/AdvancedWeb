@@ -76,6 +76,24 @@ test('the owner can edit a schedule before Save and spending is recalculated in 
   assert.deepEqual(response.body.schedule, edited);
 });
 
+test('schedule edits reject null stops without replacing the reviewable draft', async () => {
+  const { api, drafts } = await fixture();
+  const original = structuredClone(drafts.get('plan-1').schedule);
+  const response = await api.handle({
+    method: 'PUT',
+    path: '/plans/plan-1/schedule',
+    userId: 'linh',
+    body: { stops: [null] }
+  });
+  assert.equal(response.status, 422);
+  assert.equal(response.body.type, 'https://ai-travel-planner.example/problems/invalid-schedule-draft');
+  assert.deepEqual(drafts.get('plan-1').schedule, original);
+
+  const review = await api.handle({ method: 'GET', path: '/plans/plan-1', userId: 'linh' });
+  assert.equal(review.status, 200);
+  assert.deepEqual(review.body.schedule, original);
+});
+
 test('Save validates the exact edited schedule and keeps a rejected draft private', async () => {
   const { api } = await fixture();
   const closedCafe = {

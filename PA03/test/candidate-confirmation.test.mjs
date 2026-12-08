@@ -53,6 +53,16 @@ test('only the draft owner can inspect candidate scores and reasoning before con
   assert.match(visible.body.candidates[0].reasoning, /interest/);
 });
 
+test('candidate review rejects non-finite scores before sending them to the browser', async () => {
+  const { api, candidates } = fixture();
+  for (const score of [Number.NaN, Number.POSITIVE_INFINITY, Number.NEGATIVE_INFINITY]) {
+    candidates[0].score = score;
+    const response = await api.handle({ method: 'GET', path: '/plans/plan-1/candidates', userId: 'linh' });
+    assert.equal(response.status, 422);
+    assert.equal(response.body.type, 'https://ai-travel-planner.example/problems/invalid-agent-candidates');
+  }
+});
+
 test('confirming candidates keeps pinned places and omits removed places from the schedule', async () => {
   let selection;
   const { api } = fixture({
@@ -125,4 +135,58 @@ test('the backend refuses an agent schedule that ignores a pin or restores a rem
   });
   assert.equal(response.status, 502);
   assert.equal(response.body.type, 'https://ai-travel-planner.example/problems/agent-selection-violation');
+});
+
+test('a late confirmation cannot overwrite the winning schedule or later manual edits', async () => {
+  const pendingBuilds = [];
+  const { api, drafts } = fixture({
+    buildSchedule(input) {
+      return new Promise((resolve) => pendingBuilds.push({ input, resolve }));
+    }
+  });
+  const buildResult = ({ candidates }) => ({
+    stops: candidates.map((candidate, index) => ({
+      placeId: candidate.placeId,
+      itemId: 'entry',
+      startAt: `2026-12-07T${String(index + 8).padStart(2, '0')}:00:00.000Z`,
+      endAt: `2026-12-07T${String(index + 8).padStart(2, '0')}:30:00.000Z`
+    }))
+  });
+
+  const firstRequest = api.handle({
+    method: 'POST',
+    path: '/plans/plan-1/candidates/confirm',
+    userId: 'linh',
+    body: { pinnedPlaceIds: ['place-1'], removedPlaceIds: ['place-2'] }
+  });
+  const staleRequest = api.handle({
+    method: 'POST',
+    path: '/plans/plan-1/candidates/confirm',
+    userId: 'linh',
+    body: { pinnedPlaceIds: ['place-3'], removedPlaceIds: ['place-4'] }
+  });
+  assert.equal(pendingBuilds.length, 2);
+
+  pendingBuilds[0].resolve(buildResult(pendingBuilds[0].input));
+  assert.equal((await firstRequest).status, 200);
+  const manualEdit = {
+    stops: [{
+      placeId: 'place-1',
+      itemId: 'manual-item',
+      startAt: '2026-12-07T18:00:00.000Z',
+      endAt: '2026-12-07T19:00:00.000Z'
+    }]
+  };
+  assert.equal((await api.handle({
+    method: 'PUT',
+    path: '/plans/plan-1/schedule',
+    userId: 'linh',
+    body: manualEdit
+  })).status, 200);
+
+  pendingBuilds[1].resolve(buildResult(pendingBuilds[1].input));
+  const staleResponse = await staleRequest;
+  assert.equal(staleResponse.status, 409);
+  assert.equal(staleResponse.body.type, 'https://ai-travel-planner.example/problems/candidate-review-complete');
+  assert.deepEqual(drafts.get('plan-1').schedule, manualEdit);
 });

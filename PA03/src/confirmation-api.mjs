@@ -30,7 +30,7 @@ function validCandidates(candidates) {
       || placeIds.has(candidate.placeId)
       || typeof candidate.name !== 'string'
       || !candidate.name
-      || typeof candidate.score !== 'number'
+      || !Number.isFinite(candidate.score)
       || candidate.score < 0
       || candidate.score > 10
       || typeof candidate.reasoning !== 'string'
@@ -159,6 +159,10 @@ export function createConfirmationApi({ groups, drafts = new Map(), sharedPlans 
         } catch {
           return problem(502, 'schedule-build-failed', 'The agent could not build a schedule from the confirmed places.');
         }
+        const currentDraft = ownedDraft(drafts, confirmationRoute[1], userId);
+        if (currentDraft !== draft || (currentDraft.phase && currentDraft.phase !== 'candidate-review')) {
+          return problem(409, 'candidate-review-complete', 'Candidate choices have already been confirmed.');
+        }
         if (!scheduleHonorsSelection(schedule, confirmed)) {
           return problem(502, 'agent-selection-violation', 'The generated schedule did not preserve every pin and removal.');
         }
@@ -177,7 +181,13 @@ export function createConfirmationApi({ groups, drafts = new Map(), sharedPlans 
         const draft = ownedDraft(drafts, scheduleRoute[1], userId);
         if (!draft) return problem(404, 'plan-not-found', 'No owned draft exists.');
         if (draft.phase !== 'schedule-review') return problem(409, 'schedule-review-unavailable', 'Confirm candidate places before editing the schedule.');
-        if (!body || typeof body !== 'object' || !Array.isArray(body.stops) || !body.stops.length) {
+        if (
+          !body
+          || typeof body !== 'object'
+          || !Array.isArray(body.stops)
+          || !body.stops.length
+          || body.stops.some((stop) => !stop || typeof stop !== 'object' || Array.isArray(stop))
+        ) {
           return problem(422, 'invalid-schedule-draft', 'A schedule draft must contain at least one stop.');
         }
         draft.schedule = structuredClone(body);

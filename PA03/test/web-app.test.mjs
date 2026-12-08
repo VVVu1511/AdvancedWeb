@@ -40,8 +40,12 @@ test('the deployment serves browser assets without exposing a model key variable
   assert.doesNotMatch(source, /OPENAI_API_KEY|ANTHROPIC_API_KEY|GEMINI_API_KEY|NEXT_PUBLIC_|VITE_/);
 
   const styles = await fetch(`${url}/styles.css`);
+  const css = await styles.text();
   assert.equal(styles.status, 200);
   assert.match(styles.headers.get('content-type'), /^text\/css/);
+  const removedCardRule = css.match(/\.candidate-card\[data-decision="removed"\]\s*\{([^}]*)\}/)?.[1];
+  assert.ok(removedCardRule);
+  assert.doesNotMatch(removedCardRule, /opacity\s*:/);
 }));
 
 test('the deployment exposes a health check and delegates API requests', async () => withServer(async (url) => {
