@@ -1,0 +1,10 @@
+{
+  "version": "team-profiles-2026-12-09",
+  "note": "Seed profiles for the four PA3 demo accounts. Interests and visited places only: never names or emails.",
+  "profiles": [
+    { "userId": "demo-member-1", "interests": ["history", "culture", "food"], "visitedPlaceIds": ["p001"] },
+    { "userId": "demo-member-2", "interests": ["cafe", "photography", "view"], "visitedPlaceIds": [] },
+    { "userId": "demo-member-3", "interests": ["street_food", "nightlife", "local_life"], "visitedPlaceIds": ["p144"] },
+    { "userId": "demo-member-4", "interests": ["shopping", "art", "nature"], "visitedPlaceIds": [] }
+  ]
+}
