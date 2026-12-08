@@ -173,6 +173,7 @@ export function createConfirmationApi({ groups, drafts = new Map(), sharedPlans 
         };
         draft.schedule = structuredClone(schedule);
         draft.phase = 'schedule-review';
+        drafts.set(draft.id, draft);
         return response(200, scheduleReview(draft, catalog));
       }
 
@@ -191,6 +192,7 @@ export function createConfirmationApi({ groups, drafts = new Map(), sharedPlans 
           return problem(422, 'invalid-schedule-draft', 'A schedule draft must contain at least one stop.');
         }
         draft.schedule = structuredClone(body);
+        drafts.set(draft.id, draft);
         return response(200, scheduleReview(draft, catalog));
       }
 
@@ -226,6 +228,7 @@ export function createConfirmationApi({ groups, drafts = new Map(), sharedPlans 
           perPersonSpendingVnd: calculatePerPersonSpending(draft.schedule, catalog)
         };
         sharedPlans.set(shared.id, shared);
+        drafts.set(draft.id, draft);
         return response(201, {
           planId: shared.id,
           phase: 'shared',
