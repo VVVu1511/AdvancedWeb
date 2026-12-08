@@ -44,7 +44,7 @@ const scoreAll = (input) => ({
     placeId: place.placeId,
     date: '2026-12-11',
     partOfDay: ['morning', 'afternoon', 'evening'][index % 3],
-    scores: input.members.map(() => 10 - index),
+    scores: input.members.map(() => Math.max(0, 10 - index)),
     reasoning: `${place.name} matches ${place.interests[0]}.`
   }))
 });
