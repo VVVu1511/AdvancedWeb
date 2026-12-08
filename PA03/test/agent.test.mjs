@@ -219,3 +219,19 @@ test('a run that already hit a limit makes no further calls', async () => {
   assert.equal(built.schedule, null);
   assert.equal(built.warning.limit, 'time');
 });
+
+test('every member\'s interests reach the search, however many members there are', async () => {
+  const wide = createProfileStore([
+    { userId: 'a', interests: ['history', 'culture', 'food'], visitedPlaceIds: [] },
+    { userId: 'b', interests: ['cafe', 'photography', 'view'], visitedPlaceIds: [] },
+    { userId: 'c', interests: ['street_food', 'nightlife', 'local_life'], visitedPlaceIds: [] },
+    { userId: 'd', interests: ['shopping', 'art', 'nature'], visitedPlaceIds: [] }
+  ]);
+  const toolLog = [];
+  const tools = createTools({ data, profiles: wide, groupMembers: () => ['a', 'b', 'c', 'd'], weather, validatePlan: () => [] });
+  const agent = createAgent({ tools, model: fakeModel({ score: scoreAll }), onToolCall: (entry) => toolLog.push(entry) });
+  const budget = { kind: 'group', totalVnd: 4_000_000, memberCapsVnd: [1_000_000, 1_000_000, 1_000_000, 1_000_000] };
+  await agent.proposeCandidates({ ctx: { userId: 'a', groupId: 'g', budget }, request: { ...request, budget } });
+  const searched = toolLog.find((entry) => entry.tool === 'search_places').args.interests;
+  for (const interest of ['art', 'nature', 'food']) assert.ok(searched.includes(interest), interest);
+});
