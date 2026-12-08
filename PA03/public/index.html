@@ -1,0 +1,64 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="description" content="Review AI Travel Planner candidates before building a group schedule.">
+    <title>Trip shortlist | AI Travel Planner</title>
+    <link rel="stylesheet" href="/styles.css">
+    <script type="module" src="/app.js"></script>
+  </head>
+  <body>
+    <header class="site-header">
+      <a class="brand" href="/">AI Travel Planner</a>
+      <span class="step-label" id="step-label">Step 1 of 2</span>
+    </header>
+
+    <main>
+      <section class="intro" aria-labelledby="page-title">
+        <p class="eyebrow">Group trip draft</p>
+        <h1 id="page-title">Choose the places worth scheduling</h1>
+        <p class="lede">The agent scored each place against your group's interests. Pin the essentials, remove the misses, then confirm the shortlist.</p>
+      </section>
+
+      <div id="limit-warning" class="alert alert-danger" role="alert" hidden></div>
+      <div id="status" class="alert" role="status">Loading candidate places...</div>
+
+      <section id="candidate-review" aria-labelledby="candidate-heading" hidden>
+        <div class="section-heading">
+          <div>
+            <p class="eyebrow">First confirmation</p>
+            <h2 id="candidate-heading">Candidate places</h2>
+          </div>
+          <p id="selection-summary" class="selection-summary"></p>
+        </div>
+        <div id="candidate-grid" class="candidate-grid"></div>
+        <div class="action-bar">
+          <p>Pinned places must appear in the schedule. Removed places cannot appear.</p>
+          <button id="confirm-candidates" class="primary-button" type="button">Confirm shortlist</button>
+        </div>
+      </section>
+
+      <section id="schedule-review" aria-labelledby="schedule-heading" hidden>
+        <p class="eyebrow">Second confirmation</p>
+        <h2 id="schedule-heading">Review the schedule</h2>
+        <div id="schedule-content"></div>
+      </section>
+    </main>
+
+    <template id="candidate-template">
+      <article class="candidate-card">
+        <div class="candidate-topline">
+          <span class="time-chip"></span>
+          <span class="score"></span>
+        </div>
+        <h3></h3>
+        <p class="reasoning"></p>
+        <div class="candidate-actions" aria-label="Candidate decision">
+          <button class="decision-button pin-button" type="button" aria-pressed="false">Pin</button>
+          <button class="decision-button remove-button" type="button" aria-pressed="false">Remove</button>
+        </div>
+      </article>
+    </template>
+  </body>
+</html>
