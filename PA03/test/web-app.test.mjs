@@ -29,6 +29,9 @@ test('the deployment serves the confirmation UI as HTML without JSON quoting', a
   assert.match(response.headers.get('content-type'), /^text\/html/);
   assert.match(body, /^<!doctype html>/);
   assert.match(body, /Choose the places worth scheduling/);
+  assert.match(body, /OpenStreetMap/);
+  assert.match(body, /Wikimedia/);
+  assert.match(body, /Open-Meteo/);
   assert.equal(body.startsWith('"'), false);
 }));
 
