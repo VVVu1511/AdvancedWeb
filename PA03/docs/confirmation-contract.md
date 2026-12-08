@@ -62,4 +62,4 @@ Unauthorized draft reads return `404` so the endpoint does not reveal that anoth
 
 Save calls `validatePlanForSave` on the exact user-edited request body. A failure returns RFC 9457 problem details with the named `rule`, and no shared plan is created. A successful first Save returns `201`. Later Save requests from the owner return `200` with the original shared schedule and do not create or overwrite another schedule.
 
-The current default stores drafts and shared plans in memory. The deployment must inject a durable adapter with the same `get` and `set` behavior before the final public release.
+The API defaults to in-memory maps. For deployment, create separate `JsonMapStore` instances for drafts and shared plans and pass them to `createConfirmationApi`. Every candidate confirmation, manual edit, and successful Save calls `set`, so the JSON snapshots survive process restarts. Put both files on persistent host storage, not an ephemeral container filesystem.

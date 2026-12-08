@@ -17,7 +17,7 @@ The four accounts must contain no real personal data. Verify candidate review wi
 - Current version: `team-fallback-2026-12-07`.
 - Current file: `data/dataset.json`.
 - Status: this is team fallback data. Replace it with the product owners' published checked dataset if available, then update the version here without changing the published file.
-- Product credits: OpenStreetMap, Wikimedia, and Open-Meteo. The product UI must display these credits before submission.
+- Product credits: OpenStreetMap, Wikimedia, and Open-Meteo. The confirmation UI displays all three credits.
 
 ## Agent command and committed run
 
@@ -44,10 +44,18 @@ npm test
 
 The Linh workstream currently covers candidate confirmation, editable schedule review, code-calculated per-person spending, private drafts, exact-payload backend validation, idempotent Save, post-Save group visibility, blocked sharing for limit-warning drafts, static UI delivery, and `/healthz`.
 
+## Repository evidence
+
+- Pull request: <https://github.com/VVVu1511/AdvancedWeb/pull/8>
+- Current local result: 43 offline tests pass on Node.js 22.
+- PA03 CI workflow: `.github/workflows/pa03-quality-gate.yml`.
+- Durable plan adapter: `src/json-map-store.mjs`. It writes atomic JSON snapshots and reloads them after restart.
+- Agent handoff contract: `docs/confirmation-contract.md`.
+
 ## Final release checklist
 
 - Merge the real agent and connect its draft output through `docs/confirmation-contract.md`.
-- Replace the in-memory shared-plan adapter with the team's deployment persistence layer.
+- Configure `JsonMapStore` for both draft and shared-plan files in the production runtime, on persistent storage supplied by the host.
 - Add the production start command and hosting configuration after agent integration.
 - Verify all four test accounts on the public URL.
 - Search delivered browser JavaScript for model keys and public environment variables.

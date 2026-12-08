@@ -12,6 +12,8 @@ Parts: candidate confirmation, schedule confirmation, sharing and Save gate, dep
 2. Vũ's temporary Save endpoint returned `validation: passed` but did not persist or share a plan. I kept the backend validator call and added a separate confirmation API that stores one shared schedule only after validation. A second group member receives `404` before Save and the shared plan after Save. Repeated Save returns the original shared schedule. Evidence: commits `4d8b908` and `d599506`.
 3. The confirmation API initially covered only pin and remove behavior. I added a guard that checks the agent's produced schedule. It refuses a schedule that drops a pinned place, restores a removed place, or introduces a place outside the confirmed shortlist. Evidence: commits `c5507d0` and `9e920bc`.
 4. The HTTP boundary always JSON-encoded response bodies, which would send HTML with surrounding quotes. I changed it to send string and buffer bodies directly while preserving JSON encoding for API objects. Evidence: commits `3f94213` and `7d3f527`.
+5. Copilot found that overlapping confirmations could overwrite a winning schedule, non-finite scores could reach the browser, null stops could break reload, and removed-card opacity reduced contrast. I added reproductions for each case, then rechecked the live draft after the asynchronous build, tightened input checks, and kept removed-card text at full opacity. Evidence: commit `8ce5112`.
+6. The first confirmation store used process memory only. I added `JsonMapStore`, persisted every draft phase change, and tested reload with a new store instance. The deployment still needs a host volume or database path, but the confirmation API no longer assumes a plain `Map`.
 
 ### Rejected
 
@@ -21,6 +23,7 @@ Parts: candidate confirmation, schedule confirmation, sharing and Save gate, dep
 4. Rejected sharing the best draft returned after an agent limit. A draft with a warning receives `409 limit-warning-draft` on Save and stays private.
 5. Rejected changing `data/dataset.json` to fabricate eight candidate places for a demo. Candidate confirmation accepts the real agent's 8 to 12 candidates, while final Save still resolves every stop against the checked catalog.
 6. Rejected claiming a deployment URL, four accounts, recording, or agent run before those artifacts exist. `PA3.md` marks each one as pending.
+7. Rejected deploying the current branch only because Fly credentials were available. The branch still has no real agent or CLI run, so that URL would not satisfy L3 and could incur hosting cost without producing valid evidence.
 
 ## Remaining team entries
 
