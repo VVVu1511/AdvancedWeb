@@ -1,6 +1,6 @@
 # Shared contracts, version 1 (Part C)
 
-Owner: Thái. Status: v1, 09/12/2026. Applies to every PA#3 module written by Vũ, Hùng Linh and Thái.
+Owner: Thái. Status: v2, 09/12/2026. Applies to every PA#3 module written by Vũ, Hùng Linh and Thái.
 
 These contracts sit between the product owners' published data and everything the team builds on it: the seven model tools, the backend validator, the confirmation and Save flow, the CLI and the UI. Each contract has one module and one test file. Code elsewhere calls the module and never repeats its logic, so the validator, the `compute_cost` tool and the review screen cannot disagree.
 
@@ -18,6 +18,7 @@ The lecturer's `travel-eval` package (`eval.mjs`, its format README and the dev 
 | C7 | Identity from the session | contract only (Linh) | to be written by the implementer |
 | C8 | Trip request | `src/trip-request.mjs` | `test/trip-request.test.mjs` |
 | C9 | Weather, holidays and the rain rule | `src/weather.mjs` | `test/weather.test.mjs` |
+| C10 | The backend validator's entry point | `src/plan-validator.mjs` (Vũ) | Vũ's validator tests |
 
 Run all of them with `cd PA03 && node --test`. None needs a network, a model key or a dependency.
 
@@ -121,16 +122,16 @@ Waiting for the `travel-eval` package. When it arrives, Thái:
 
 What may change: field names in the CLI output, the start point, and perhaps how Spending is read. What will not change: one module per contract, the published data, the rule list, identity from the session and the run limits, because they come from the rubric and the brief.
 
-## C6. Agent run accounting (contract for Linh and Vũ)
+## C6. Agent run accounting (implemented in `src/agent.mjs`; Linh stores it)
 
 Every agent run keeps one record, carried across phase A (candidates) and phase B (schedule):
 
 ```js
-draft.run = { toolCalls, repairRounds, elapsedMs, limitHit: null | 'tool-calls' | 'repair-rounds' | 'time' }
+draft.run = { toolCalls, repairRounds, elapsedMs, limitHit: null | 'tool-calls' | 'repair-rounds' | 'time', modelCalls, inputTokens, outputTokens }
 ```
 
 - Limits from the brief: at most 12 tool calls, 2 repair rounds and 90 seconds per run, counted from the first model call to the last, across both phases.
-- When a limit is hit, the agent stops and returns its best draft with `limitHit` set. It does not throw. `buildSchedule` returns `{ schedule, run }`, not a bare schedule, so the confirmation API stores `run` on the draft.
+- When a limit is hit, the agent stops and returns its best draft with `limitHit` set and a `warning`. It does not throw. `proposeCandidates` returns `{ candidates, memo, run, warning }` and `buildSchedule` returns `{ schedule, spending, issues, run, warning }`; the confirmation API stores them on the draft, on the server. See [`agent.md`](agent.md).
 - The review screen shows a red warning whenever `draft.run.limitHit` is set. Save refuses such a draft with `409` and `rule: 'limit-warning'`.
 - Pins are always kept and removed places never come back. A schedule that breaks this is refused with `rule: 'selection'` and is not stored. A pin that cannot fit is reported to the user as a validation problem (`422`), not as a server error (`502`).
 - The counters written to `plans.jsonl` and `tool-log.jsonl` by the CLI are the same numbers as `draft.run`.
@@ -138,7 +139,7 @@ draft.run = { toolCalls, repairRounds, elapsedMs, limitHit: null | 'tool-calls' 
 ## C7. Identity from the session (contract for Linh)
 
 - `authenticate(request)` returns `{ userId }` from a verified session, or `null`. Unauthenticated calls get `401`.
-- Every tool receives a server-built context `{ userId, groupId }`. The model never supplies a user id or group id, and `get_profile` always reads the caller's own profile.
+- Every tool receives a server-built context `{ userId, groupId, budget }`. The model never supplies a user id, a group id or a budget, and `get_profile` reads only the caller's group.
 - Request bodies never contain identity. C8 refuses `userId`, `groupId`, `email`, `members` and `ownerId`; the group comes from the route.
 - Nothing is visible to other members before Save succeeds. Members get `404` for a draft they do not own.
 
@@ -175,6 +176,20 @@ RAIN_THRESHOLD = 0.6; isRainy(p) is p > 0.6
 - Holidays come from the same provider; the product owners' `opening_hours_note` is shown to the user but is not parsed.
 - Open-Meteo is credited (CC BY 4.0) in the UI and `docs/data-credits.md`.
 
+## C10. The backend validator's entry point (contract for Vũ)
+
+`validate_plan`, Save and the agent command must run the same rules. `src/plan-validator.mjs` exports:
+
+```js
+createPlanValidator({ data, weather }) → validatePlan({ plan, budget, userId, groupId }) → issues[]
+```
+
+- `data` is C1, `weather` is a C9 table, `budget` is a C2 budget taken from the session or the group, never from the request body.
+- `issues` are `{ rule, stopIndex?, detail }` with the rule names of C3. An empty list means the plan passes.
+- It is synchronous and makes no network call; it runs the shape check (C3) first, then the five rules, using C2, C4 and C9 instead of its own copies.
+- `validatePlanForSave` may stay as the Save wrapper (group lookup, problem details) on top of it.
+
 ## Change log
 
+- v2, 09/12/2026: C6 now names the agent's actual return values; C10 added, the validator entry point that `validate_plan` and the agent command call.
 - v1, 09/12/2026: first version, written before the `travel-eval` package was published.
