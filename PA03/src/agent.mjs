@@ -200,7 +200,7 @@ export function createAgent({ tools, model, limits = AGENT_LIMITS, now = () => D
     try {
       const { members } = await s.tool('get_profile', {});
       const interests = [...new Set([...members.flatMap((member) => member.interests), ...(request.interests ?? [])])]
-        .filter((interest) => interestSet.has(interest)).slice(0, 10);
+        .filter((interest) => interestSet.has(interest));
       const { places } = await s.tool('search_places', {
         interests,
         openOn: { dates: request.dates, from: request.dayStart, to: request.dayEnd },

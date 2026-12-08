@@ -51,7 +51,7 @@ export const TOOL_DEFINITIONS = Object.freeze({
       category: { type: 'string' },
       district: { type: 'string' },
       priceLevelMax: { type: 'integer', minimum: 1, maximum: 4 },
-      interests: { type: 'array', maxItems: 10, items: { type: 'string', enum: [...INTERESTS] } },
+      interests: { type: 'array', maxItems: INTERESTS.length, items: { type: 'string', enum: [...INTERESTS] } },
       openAt: instantSchema,
       openOn: strict({ dates: { type: 'array', minItems: 1, maxItems: 3, items: dateSchema }, from: clockSchema, to: clockSchema }, ['dates', 'from', 'to']),
       limit: { type: 'integer', minimum: 1, maximum: TOOL_LIMITS.searchMax }
@@ -186,7 +186,7 @@ export function createTools({ data, profiles, groupMembers, weather, validatePla
       if (category !== undefined && !categories.has(category)) throw invalid(`Unknown category. Use one of: ${[...categories].join(', ')}.`);
       if (district !== undefined && (typeof district !== 'string' || words(district).length === 0 || district.length > 40)) throw invalid('district must be a district name.');
       if (priceLevelMax !== undefined && (!Number.isInteger(priceLevelMax) || priceLevelMax < 1 || priceLevelMax > 4)) throw invalid('priceLevelMax must be 1 to 4.');
-      if (!Array.isArray(interests) || interests.length > 10 || !interests.every((interest) => interestSet.has(interest))) throw invalid(`interests must be up to 10 of: ${INTERESTS.join(', ')}.`);
+      if (!Array.isArray(interests) || interests.length > INTERESTS.length || !interests.every((interest) => interestSet.has(interest)) || new Set(interests).size !== interests.length) throw invalid(`interests must be distinct values from: ${INTERESTS.join(', ')}.`);
       if (openAt !== undefined && parseInstant(openAt) === null) throw invalid('openAt must be an ISO 8601 instant with an offset.');
       if (!Number.isInteger(limit) || limit < 1 || limit > TOOL_LIMITS.searchMax) throw invalid(`limit must be 1 to ${TOOL_LIMITS.searchMax}.`);
       let windows = null;
