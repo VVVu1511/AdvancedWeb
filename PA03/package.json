@@ -4,7 +4,9 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "test": "node --test"
+    "test": "node --test",
+    "plan": "node bin/plan.mjs",
+    "plan:team": "node bin/plan.mjs --data atp-data-export --requests runs/team/requests.jsonl --weather runs/team/weather.json --out runs/team/output"
   },
   "engines": {
     "node": ">=22"
