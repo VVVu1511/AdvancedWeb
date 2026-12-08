@@ -98,6 +98,12 @@ function formatVnd(value) {
 function renderSchedule(body) {
   candidateReview.hidden = true;
   scheduleReview.hidden = false;
+  document.querySelector('#page-title').textContent = body.phase === 'shared'
+    ? 'Your group plan is saved'
+    : 'Review the plan before sharing';
+  document.querySelector('.lede').textContent = body.phase === 'shared'
+    ? 'Everyone in the group can now view the same validated schedule.'
+    : 'Adjust the stops and times, check the per-person estimate, then Save when the plan is ready for the group.';
   document.querySelector('#step-label').textContent = body.phase === 'shared' ? 'Shared plan' : 'Step 2 of 2';
   scheduleRows.replaceChildren();
   for (const stop of body.schedule.stops) addScheduleRow(stop);
