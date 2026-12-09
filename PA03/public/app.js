@@ -1,6 +1,12 @@
 import { fromVietnamInputValue, toVietnamInputValue } from './schedule-form.mjs';
 
 const planId = new URLSearchParams(window.location.search).get('plan');
+const signIn = document.querySelector('#sign-in');
+const signInForm = document.querySelector('#sign-in-form');
+const signInError = document.querySelector('#sign-in-error');
+const workspace = document.querySelector('#workspace');
+const sessionUser = document.querySelector('#session-user');
+const logoutButton = document.querySelector('#logout');
 const status = document.querySelector('#status');
 const warning = document.querySelector('#limit-warning');
 const candidateReview = document.querySelector('#candidate-review');
@@ -28,6 +34,25 @@ function setStatus(message, kind = '') {
   status.hidden = false;
 }
 
+function showSignIn(message = '') {
+  workspace.hidden = true;
+  signIn.hidden = false;
+  logoutButton.hidden = true;
+  sessionUser.hidden = true;
+  document.querySelector('#step-label').hidden = true;
+  signInError.textContent = message;
+  signInError.hidden = !message;
+}
+
+function showWorkspace(userId) {
+  signIn.hidden = true;
+  workspace.hidden = false;
+  logoutButton.hidden = false;
+  sessionUser.textContent = userId;
+  sessionUser.hidden = false;
+  document.querySelector('#step-label').hidden = false;
+}
+
 function updateSummary() {
   const values = [...decisions.values()];
   const pinned = values.filter((value) => value === 'pinned').length;
@@ -46,6 +71,7 @@ function setDecision(placeId, next, card) {
 }
 
 function renderCandidates(candidates) {
+  decisions.clear();
   candidateGrid.replaceChildren();
   for (const candidate of candidates) {
     decisions.set(candidate.placeId, 'kept');
@@ -276,4 +302,58 @@ async function initialize() {
   await loadCandidates();
 }
 
-initialize().catch(() => setStatus('The server could not be reached. Try again.', 'alert-danger'));
+signInForm.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const submit = signInForm.querySelector('button[type="submit"]');
+  submit.disabled = true;
+  signInError.hidden = true;
+  try {
+    const form = new FormData(signInForm);
+    const response = await fetch('/session/login', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ email: form.get('email'), password: form.get('password') })
+    });
+    const body = await response.json();
+    if (!response.ok) {
+      showSignIn(body.detail ?? 'The email or password is incorrect.');
+      return;
+    }
+    signInForm.reset();
+    showWorkspace(body.userId);
+    await initialize();
+  } catch {
+    showSignIn('The server could not be reached. Try again.');
+  } finally {
+    submit.disabled = false;
+  }
+});
+
+logoutButton.addEventListener('click', async () => {
+  logoutButton.disabled = true;
+  try {
+    await fetch('/session/logout', { method: 'POST' });
+  } finally {
+    logoutButton.disabled = false;
+    candidateReview.hidden = true;
+    scheduleReview.hidden = true;
+    showSignIn();
+  }
+});
+
+async function boot() {
+  try {
+    const response = await fetch('/session');
+    if (!response.ok) {
+      showSignIn();
+      return;
+    }
+    const body = await response.json();
+    showWorkspace(body.userId);
+    await initialize();
+  } catch {
+    showSignIn('The server could not be reached. Try again.');
+  }
+}
+
+boot();
