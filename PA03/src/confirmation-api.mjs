@@ -1,5 +1,6 @@
 import { validatePlanForSave } from './plan-validator.mjs';
 import { RULES, validatePlanShape } from './plan-schema.mjs';
+import { computeSpending } from './spending.mjs';
 
 const problemBase = 'https://ai-travel-planner.example/problems/';
 
@@ -103,27 +104,38 @@ function runWarning(run, legacyWarning = null) {
   return legacyWarning;
 }
 
-export function calculatePerPersonSpending(plan, catalog) {
-  if (!catalog || !plan || !Array.isArray(plan.stops) || !plan.stops.length) return null;
-  let totalVnd = 0;
-  for (const stop of plan.stops) {
-    const place = catalog.place(stop?.placeId);
-    const itemIds = Array.isArray(stop?.itemIds) ? stop.itemIds : [];
-    const items = itemIds.map((itemId) => place?.menu?.find((candidate) => candidate.id === itemId));
-    if (!place || !items.length || items.some((item) => !item)) return null;
-    totalVnd += place.ticketPriceVnd + items.reduce((total, item) => total + item.priceVnd, 0);
-  }
-  return totalVnd;
+function budgetFor(draft, groups, userId) {
+  if (draft.budget) return draft.budget;
+  if (!draft.groupId) return null;
+  const group = groups.view(draft.groupId, userId);
+  if (!group) return null;
+  return {
+    kind: 'group',
+    totalVnd: group.totalCapVnd,
+    memberCapsVnd: group.members.map((member) => member.spendingCapVnd)
+  };
 }
 
-function scheduleReview(draft, catalog) {
+function spendingFor(draft, { data, groups, userId }) {
+  const budget = budgetFor(draft, groups, userId);
+  if (!data || !budget) return null;
+  try {
+    return computeSpending({ stops: draft.schedule.stops, data, budget });
+  } catch {
+    return null;
+  }
+}
+
+function scheduleReview(draft, dependencies) {
+  const spending = spendingFor(draft, dependencies);
   return {
     planId: draft.id,
     phase: draft.phase,
     run: draft.run ? structuredClone(draft.run) : null,
     warning: runWarning(draft.run, draft.warning ?? null),
     schedule: structuredClone(draft.schedule),
-    perPersonSpendingVnd: calculatePerPersonSpending(draft.schedule, catalog)
+    spending: spending ? structuredClone(spending) : null,
+    perPersonSpendingVnd: spending?.perPersonVnd ?? null
   };
 }
 
@@ -137,7 +149,7 @@ function validationProblem(issue) {
   }, 'application/problem+json');
 }
 
-export function createConfirmationApi({ groups, drafts = new Map(), sharedPlans = new Map(), catalog, buildSchedule, validateForSave = validatePlanForSave }) {
+export function createConfirmationApi({ groups, drafts = new Map(), sharedPlans = new Map(), catalog, data, buildSchedule, validateForSave = validatePlanForSave }) {
   if (!groups || typeof groups.view !== 'function') throw new TypeError('A group store is required.');
   if (typeof buildSchedule !== 'function') throw new TypeError('A schedule builder is required.');
 
@@ -151,17 +163,21 @@ export function createConfirmationApi({ groups, drafts = new Map(), sharedPlans 
       if (method === 'GET' && planRoute) {
         const shared = sharedPlans.get(planRoute[1]);
         if (shared) {
-          if (!groups.view(shared.groupId, userId)) return problem(404, 'plan-not-found', 'No visible plan exists.');
+          const canView = shared.budget?.kind === 'individual'
+            ? shared.ownerId === userId
+            : groups.view(shared.groupId, userId);
+          if (!canView) return problem(404, 'plan-not-found', 'No visible plan exists.');
           return response(200, {
             planId: shared.id,
             phase: 'shared',
             schedule: structuredClone(shared.schedule),
-            perPersonSpendingVnd: shared.perPersonSpendingVnd
+            spending: shared.spending ? structuredClone(shared.spending) : null,
+            perPersonSpendingVnd: shared.spending?.perPersonVnd ?? null
           });
         }
         const draft = ownedDraft(drafts, planRoute[1], userId);
         if (!draft || draft.phase !== 'schedule-review') return problem(404, 'plan-not-found', 'No visible plan exists.');
-        return response(200, scheduleReview(draft, catalog));
+        return response(200, scheduleReview(draft, { data, groups, userId }));
       }
 
       const candidatesRoute = /^\/plans\/([^/]+)\/candidates$/.exec(path);
@@ -218,7 +234,7 @@ export function createConfirmationApi({ groups, drafts = new Map(), sharedPlans 
         draft.run = structuredClone(build.run);
         draft.phase = 'schedule-review';
         drafts.set(draft.id, draft);
-        return response(200, scheduleReview(draft, catalog));
+        return response(200, scheduleReview(draft, { data, groups, userId }));
       }
 
       const scheduleRoute = /^\/plans\/([^/]+)\/schedule$/.exec(path);
@@ -233,7 +249,7 @@ export function createConfirmationApi({ groups, drafts = new Map(), sharedPlans 
         if (editIssue) return validationProblem(editIssue);
         draft.schedule = structuredClone(body);
         drafts.set(draft.id, draft);
-        return response(200, scheduleReview(draft, catalog));
+        return response(200, scheduleReview(draft, { data, groups, userId }));
       }
 
       const saveRoute = /^\/plans\/([^/]+)\/save$/.exec(path);
@@ -245,7 +261,8 @@ export function createConfirmationApi({ groups, drafts = new Map(), sharedPlans 
             planId: existing.id,
             phase: 'shared',
             schedule: structuredClone(existing.schedule),
-            perPersonSpendingVnd: existing.perPersonSpendingVnd
+            spending: existing.spending ? structuredClone(existing.spending) : null,
+            perPersonSpendingVnd: existing.spending?.perPersonVnd ?? null
           });
         }
 
@@ -256,9 +273,18 @@ export function createConfirmationApi({ groups, drafts = new Map(), sharedPlans 
         if (warning) return problem(409, 'limit-warning-draft', warning, { rule: RULES.LIMIT_WARNING });
         const saveIssue = reviewIssue(body, draft.selection);
         if (saveIssue) return validationProblem(saveIssue);
-        if (!catalog) return problem(503, 'catalog-unavailable', 'The checked place catalog is unavailable.');
-        const group = groups.view(draft.groupId, userId);
-        const issues = await validateForSave({ plan: body, catalog, group, draft });
+        if (!data) return problem(503, 'place-data-unavailable', 'The published place data is unavailable.');
+        const budget = budgetFor(draft, groups, userId);
+        if (!budget) return validationProblem({ rule: RULES.SPENDING, detail: 'A valid individual or group budget is required.' });
+        let spending;
+        try {
+          spending = computeSpending({ stops: body.stops, data, budget });
+        } catch (error) {
+          return validationProblem({ rule: RULES.SCHEMA, detail: error.message });
+        }
+        if (spending.issues.length) return validationProblem(spending.issues[0]);
+        const group = draft.groupId ? groups.view(draft.groupId, userId) : null;
+        const issues = await validateForSave({ plan: body, catalog, data, budget, group, draft });
         if (issues.length) return validationProblem(issues[0]);
 
         draft.schedule = structuredClone(body);
@@ -267,8 +293,9 @@ export function createConfirmationApi({ groups, drafts = new Map(), sharedPlans 
           id: draft.id,
           ownerId: draft.ownerId,
           groupId: draft.groupId,
+          budget: structuredClone(budget),
           schedule: structuredClone(draft.schedule),
-          perPersonSpendingVnd: calculatePerPersonSpending(draft.schedule, catalog)
+          spending: structuredClone(spending)
         };
         sharedPlans.set(shared.id, shared);
         drafts.set(draft.id, draft);
@@ -276,7 +303,8 @@ export function createConfirmationApi({ groups, drafts = new Map(), sharedPlans 
           planId: shared.id,
           phase: 'shared',
           schedule: structuredClone(shared.schedule),
-          perPersonSpendingVnd: shared.perPersonSpendingVnd
+          spending: structuredClone(shared.spending),
+          perPersonSpendingVnd: shared.spending.perPersonVnd
         });
       }
 
