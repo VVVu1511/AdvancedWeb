@@ -4,13 +4,13 @@ These modules are the PA#3 contracts supplied to the agent and confirmation/save
 
 ## Checked-place catalog
 
-`loadDataset(path)` loads an immutable-on-disk JSON data set with `version`, `places`, `travelMinutes`, and `weather`. `createCatalog(dataset)` exposes:
+The authoritative shared contracts are in [`contracts.md`](contracts.md). `loadDataset(directory)` loads the checked `atp-data-export/` through C1 and `createCatalog(data)` exposes:
 
 - `search({ type, district, priceLevel, openAt })`, returning only eligible places;
 - `detail(placeId)` and `menu(placeId)` for an eligible place;
 - `place(placeId)`, `travelMinutes(fromPlaceId, toPlaceId)`, and `weatherAt(isoTime)` for backend tools and validation.
 
-A place is eligible for search or the agent only if it has an ID, a non-negative integer ticket price, weekday opening hours, and one or more menu items with IDs and non-negative integer prices. `openAt` is an ISO timestamp; all opening periods for that weekday are checked, so a midday break is respected. The current `data/dataset.json` is explicitly a small team fallback and must be replaced by the product owners' published data without changing this API.
+A place is eligible according to C1; `openAt` uses C4 Vietnam local time. Money, schedule shape, weather and budgets use C2, C3 and C9 respectively.
 
 ## Groups and caps
 

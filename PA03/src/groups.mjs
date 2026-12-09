@@ -9,7 +9,7 @@ export class GroupStore {
   create({ ownerId, totalCapVnd, inviteToken = randomUUID() }) {
     if (typeof ownerId !== 'string' || !ownerId || !validAmount(totalCapVnd)) throw new TypeError('A group owner and non-negative total cap are required.');
     const id = randomUUID();
-    this.#groups.set(id, { id, ownerId, totalCapVnd, members: new Map([[ownerId, { userId: ownerId, spendingCapVnd: totalCapVnd }]]) });
+    this.#groups.set(id, { id, ownerId, totalCapVnd, members: new Map([[ownerId, { userId: ownerId, spendingCapVnd: null }]]) });
     this.#links.set(inviteToken, id);
     return { id, inviteToken };
   }
@@ -25,7 +25,7 @@ export class GroupStore {
   join(inviteToken, userId) {
     const group = this.#groups.get(this.#links.get(inviteToken));
     if (!group || typeof userId !== 'string' || !userId) return null;
-    if (!group.members.has(userId)) group.members.set(userId, { userId, spendingCapVnd: group.totalCapVnd });
+    if (!group.members.has(userId)) group.members.set(userId, { userId, spendingCapVnd: null });
     return this.view(group.id, userId);
   }
 
