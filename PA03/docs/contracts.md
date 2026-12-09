@@ -1,0 +1,180 @@
+# Shared contracts, version 1 (Part C)
+
+Owner: Thái. Status: v1, 09/12/2026. Applies to every PA#3 module written by Vũ, Hùng Linh and Thái.
+
+These contracts sit between the product owners' published data and everything the team builds on it: the seven model tools, the backend validator, the confirmation and Save flow, the CLI and the UI. Each contract has one module and one test file. Code elsewhere calls the module and never repeats its logic, so the validator, the `compute_cost` tool and the review screen cannot disagree.
+
+The lecturer's `travel-eval` package (`eval.mjs`, its format README and the dev set) has not been published yet. Section C5 lists what is waiting for it and what may change when it arrives. Everything else is fixed by the rubric, the brief and the product owners' README, and does not depend on it.
+
+| Id | Contract | Module | Test |
+| --- | --- | --- | --- |
+| C0 | Governance: versioning and change protocol | this file | — |
+| C1 | Published data, byte for byte, behind one adapter | `src/place-data.mjs` | `test/published-data.test.mjs`, `test/place-data.test.mjs` |
+| C2 | Money: one spending calculation | `src/spending.mjs` | `test/spending.test.mjs` |
+| C3 | Schedule shape and rule names | `src/plan-schema.mjs` | `test/plan-schema.test.mjs` |
+| C4 | Time: Vietnam local time and opening hours | `src/vn-time.mjs` | `test/vn-time.test.mjs` |
+| C5 | Alignment with the lecturer's `eval.mjs` | pending | pending |
+| C6 | Agent run accounting and limit warnings | contract only (Linh, Vũ) | to be written by the implementer |
+| C7 | Identity from the session | contract only (Linh) | to be written by the implementer |
+| C8 | Trip request | `src/trip-request.mjs` | `test/trip-request.test.mjs` |
+| C9 | Weather, holidays and the rain rule | `src/weather.mjs` | `test/weather.test.mjs` |
+
+Run all of them with `cd PA03 && node --test`. None needs a network, a model key or a dependency.
+
+## C0. Governance
+
+- A contract changes only by a pull request that edits this file, the module and its test together, with the test commit first. The version number at the top goes up by one, and the change is listed under "Change log" at the end of this file.
+- Nobody loosens a contract test to make their own code pass. If a test looks wrong, open an issue or ask in the group with the failing case.
+- External formats (product owners' data, Open-Meteo, the lecturer's eval files, model output) are read only through an adapter in this list. When a format changes, the adapter changes; callers do not.
+- Part C adds files only. It does not edit `plan-validator.mjs`, `catalog.mjs`, `confirmation-api.mjs` or other files owned by Vũ or Linh. Moving those files onto these contracts is their work, described in `docs/required-fixes-vu-linh.md`.
+
+## C1. Published data
+
+The product owners' export (checked 24/11/2026, export dated 03/12/2026) lives in `atp-data-export/` exactly as published: `README.md`, `places.json`, `menu_items.json`, `travel_time_matrix.json`. The files use CRLF line endings. `.gitattributes` marks them `-text`, so Git never converts them, and `test/published-data.test.mjs` checks their SHA-256 hashes. Rubric criterion 5 requires them to be byte-for-byte identical. Never edit, reformat or re-save them. The `travel-eval/` folder gets the same protection when it arrives.
+
+`loadPlaceData(directory)` reads the three JSON files and returns a frozen object:
+
+| Member | Meaning |
+| --- | --- |
+| `places` | All places, as published (snake_case fields). |
+| `place(id)` | One place, or `null`. |
+| `menuOf(id)` | That place's menu items, as published. |
+| `item(itemId)` | One menu item (`item_id`, `place_id`, `kind`, `price_vnd`, …), or `null`. |
+| `isEligible(id)` / `eligiblePlaces()` | A place may be searched, proposed or scheduled only if it has opening periods on all seven days' keys, an integer `ticket_price_vnd` ≥ 0 and at least one menu item. All 150 published places are eligible. |
+| `travelMinutes(from, to)` | Motorbike minutes from the matrix, **in that direction**. The matrix is not symmetric (`p001 → p002` is 8, `p002 → p001` is 9). Never look up the reverse direction. |
+
+The loader refuses broken data (duplicate ids, unknown places in menus, non-integer prices, a matrix that does not cover every place) with a `PlaceDataError`, so a bad file fails at start-up, not in the middle of a plan.
+
+Field names stay as published. Do not convert them to camelCase at load time; convert only at an HTTP or UI boundary if needed. Districts are published under their old names ("Quận 1", "Thủ Đức" spelled three ways); a district filter must match on the published value or a normalised form, never on a bare number like `"1"`.
+
+`data/dataset.json` (`team-fallback-2026-12-07`) is no longer the data source. Tests may keep small fixtures, but in the product owners' format: see `test/fixtures/atp-mini/`.
+
+## C2. Money
+
+The product owners' README, "Lưu ý khi tính tiền": a stop costs the sum of the menu items chosen there. The entrance ticket is already a menu item, so `ticket_price_vnd` is **never** added. Adding it counts the ticket twice. In the published data, 32 places would be overcharged that way, by up to 1,600,000 VND per person (p065).
+
+```js
+computeSpending({ stops, data, budget }) → {
+  perStop: [{ placeId, itemIds, perPersonVnd | null }],
+  perPersonVnd | null, partySize, groupTotalVnd | null,
+  perPersonLimitVnd, groupTotalLimitVnd,
+  issues: [{ rule: 'place-or-item-exists', stopIndex, detail } | { rule: 'spending', detail }]
+}
+validateBudget(budget) → { ok, issues }
+```
+
+- `itemIds` are what each member takes at that stop. Spending per person is the same for every member; the group spends it times the party size.
+- Budgets are `{ kind: 'individual', amountVnd }` (one person) or `{ kind: 'group', totalVnd, memberCapsVnd: [cap, …] }`. Each member must stay within the **lowest** cap and the group within `totalVnd` (rubric criterion 4). Budgets carry amounts only: no names, emails or user ids.
+- An item must belong to the stop's own place. A free item from another place cannot replace a ticket.
+- If any stop has an unknown place or item, no total is reported (`null`): an incomplete total is never shown as a price.
+- The validator's spending rule, the `compute_cost` tool and every per-person figure in the UI call this function. Nothing else adds up money.
+
+## C3. Schedule shape and rule names
+
+```js
+{ stops: [{ placeId, itemIds: [itemId, …], startAt, endAt }] }
+```
+
+- `itemIds` is a list of 1 to 8 distinct ids. A single `itemId` field is refused with a hint to use `itemIds`.
+- `startAt` and `endAt` are ISO 8601 instants **with an offset** (`+07:00` or `Z`). `endAt` is after `startAt`; each stop starts after the previous one.
+- The shape is strict: any other field, at the top level or in a stop, is an error. Totals, user ids or notes written by the model are never carried along.
+- Limits: 30 stops, 8 items per stop, ids of at most 64 characters.
+
+`validatePlanShape(plan)` returns `{ ok, issues: [{ rule: 'schema', path, detail }] }`. Run it on the model's output before validation, on every manual edit (`PUT /plans/{id}/schedule`) and on the exact body of Save.
+
+Rule names, exported as `RULES`, are shared by the validator, the API's problem details and the logs:
+
+| Name | Meaning |
+| --- | --- |
+| `place-or-item-exists` | A place or menu item is unknown, ineligible, or the item is not on that place's menu. |
+| `opening-hours` | A visit is not entirely within one opening period. |
+| `travel-gap` | The gap between two stops is shorter than the matrix's motorbike time. |
+| `spending` | Over the individual budget, the lowest member cap or the group total. |
+| `rain` | An outdoor stop in an hour with rain probability above 60%. |
+| `schema` | The schedule or request has the wrong shape. |
+| `selection` | A pin is missing or a removed place came back. |
+| `limit-warning` | The run hit a limit; the draft cannot be shared. |
+
+## C4. Time
+
+All opening hours are local Vietnam time (UTC+7, no daylight saving). A closing time past 24:00 belongs to the day the period starts: Saturday `[["19:00","26:00"]]` closes at 02:00 on Sunday. Seven published places use such periods (p053, p098, p099, p144–p147).
+
+| Function | Meaning |
+| --- | --- |
+| `parseInstant(iso)` | Milliseconds, or `null`. An offset is required, and the calendar date must exist. |
+| `toVietnamLocal(iso)` | `{ date, weekday, minuteOfDay }` in Vietnam time, whatever the input offset. |
+| `parseClock('HH:MM')` | Minutes, up to 48:00. |
+| `hasOpeningPeriods(hours)` | All seven day keys present and at least one valid period. |
+| `isOpenAt(hours, iso)` | Open at that instant; periods are `[open, close)`. |
+| `isOpenThroughout(hours, startIso, endIso)` | The whole visit fits in one continuous opening, including periods that run past midnight. |
+
+Never read a weekday or an hour with `getUTCDay`, `getUTCHours`, `getDay` or `getHours`, and never format with the server's or the browser's time zone. On the published data, a search for places open on Friday 11/12/2026 at 09:00 finds 101 places when read in Vietnam time, but only 9 when read in UTC. At 23:00 it is 14 against 135.
+
+## C5. Alignment with the lecturer's eval.mjs (pending)
+
+Waiting for the `travel-eval` package. When it arrives, Thái:
+
+1. Copies it to `PA03/travel-eval/` byte for byte and adds its hashes to `test/published-data.test.mjs`.
+2. Reads its format README and writes adapters from its request, plan and log formats to C3, C8 and C6. Our internal shapes stay as they are; only adapters are added.
+3. Compares its Spending reading with C2 and its rule names with C3. Any difference is fixed **in `spending.mjs` or `plan-schema.mjs` only**, by a versioned change to this file.
+4. Fixes the start point (C8 `start`) and the CLI output (`plans.jsonl`, `tool-log.jsonl`) to its format, and runs it on the dev set.
+
+What may change: field names in the CLI output, the start point, and perhaps how Spending is read. What will not change: one module per contract, the published data, the rule list, identity from the session and the run limits, because they come from the rubric and the brief.
+
+## C6. Agent run accounting (contract for Linh and Vũ)
+
+Every agent run keeps one record, carried across phase A (candidates) and phase B (schedule):
+
+```js
+draft.run = { toolCalls, repairRounds, elapsedMs, limitHit: null | 'tool-calls' | 'repair-rounds' | 'time' }
+```
+
+- Limits from the brief: at most 12 tool calls, 2 repair rounds and 90 seconds per run, counted from the first model call to the last, across both phases.
+- When a limit is hit, the agent stops and returns its best draft with `limitHit` set. It does not throw. `buildSchedule` returns `{ schedule, run }`, not a bare schedule, so the confirmation API stores `run` on the draft.
+- The review screen shows a red warning whenever `draft.run.limitHit` is set. Save refuses such a draft with `409` and `rule: 'limit-warning'`.
+- Pins are always kept and removed places never come back. A schedule that breaks this is refused with `rule: 'selection'` and is not stored. A pin that cannot fit is reported to the user as a validation problem (`422`), not as a server error (`502`).
+- The counters written to `plans.jsonl` and `tool-log.jsonl` by the CLI are the same numbers as `draft.run`.
+
+## C7. Identity from the session (contract for Linh)
+
+- `authenticate(request)` returns `{ userId }` from a verified session, or `null`. Unauthenticated calls get `401`.
+- Every tool receives a server-built context `{ userId, groupId }`. The model never supplies a user id or group id, and `get_profile` always reads the caller's own profile.
+- Request bodies never contain identity. C8 refuses `userId`, `groupId`, `email`, `members` and `ownerId`; the group comes from the route.
+- Nothing is visible to other members before Save succeeds. Members get `404` for a draft they do not own.
+
+## C8. Trip request
+
+```js
+{
+  dates: ['YYYY-MM-DD', …],        // 1 to 3 real days, unique, in order
+  dayStart: 'HH:MM', dayEnd: 'HH:MM', // local Vietnam time; dayEnd ≤ 24:00
+  budget: { kind: 'individual', amountVnd } | { kind: 'group', totalVnd, memberCapsVnd },
+  interests?: [string],            // at most 10, each 1–40 characters
+  start?: { placeId }              // optional until C5; must be a known place
+}
+```
+
+- `validateTripRequest(request, { data })` returns `{ ok, issues: [{ rule: 'schema', path, detail }] }`. The budget is checked by C2.
+- `dayWindows(request)` returns `[{ date, weekday, startAt, endAt }]` with `+07:00` instants, for the planner and the prompt.
+- Multi-day plans use the same schedule shape (C3): stops on later days simply have later dates.
+
+## C9. Weather, holidays and the rain rule
+
+```js
+createWeatherTable([{ hour, rainProbability }], { holidays: [{ date, name }] }) → {
+  rainProbabilityAt(iso), maxRainProbabilityDuring(startIso, endIso),
+  isHoliday(date), holidayName(date)
+}
+rainIssues({ stops, data, weather }) → { issues: [{ rule: 'rain', stopIndex, detail }], unknownStopIndexes }
+RAIN_THRESHOLD = 0.6; isRainy(p) is p > 0.6
+```
+
+- `hour` is an instant on the hour with an offset; `rainProbability` is 0 to 1. The Open-Meteo adapter (Vũ) divides its percent by 100 and builds the table; tests use recorded entries, never the network.
+- A visit is judged on the **worst hour it touches**, not on its start time only. A visit with any hour outside the forecast is "unknown": it is listed in `unknownStopIndexes`, never treated as dry, and the UI shows that the forecast is missing.
+- Only `indoor_outdoor: "outdoor"` places can break the rain rule (45 of 150).
+- Holidays come from the same provider; the product owners' `opening_hours_note` is shown to the user but is not parsed.
+- Open-Meteo is credited (CC BY 4.0) in the UI and `docs/data-credits.md`.
+
+## Change log
+
+- v1, 09/12/2026: first version, written before the `travel-eval` package was published.
