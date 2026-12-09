@@ -1,17 +1,17 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { fileURLToPath } from 'node:url';
-import { createCatalog, loadDataset } from '../src/catalog.mjs';
 import { createConfirmationApi } from '../src/confirmation-api.mjs';
 import { GroupStore } from '../src/groups.mjs';
+import { loadPlaceData } from '../src/place-data.mjs';
 
-const datasetPath = fileURLToPath(new URL('../data/dataset.json', import.meta.url));
+const data = await loadPlaceData(fileURLToPath(new URL('./fixtures/atp-mini/', import.meta.url)));
 const museum = {
   stops: [{
-    placeId: 'museum-1',
-    itemIds: ['entry'],
-    startAt: '2026-12-07T09:00:00+07:00',
-    endAt: '2026-12-07T10:00:00+07:00'
+    placeId: 'f01',
+    itemIds: ['f01-m1'],
+    startAt: '2026-12-11T09:00:00+07:00',
+    endAt: '2026-12-11T10:00:00+07:00'
   }]
 };
 
@@ -31,13 +31,14 @@ async function fixture({ run = { toolCalls: 8, repairRounds: 0, elapsedMs: 1_000
     groupId,
     phase: 'schedule-review',
     run,
+    budget: { kind: 'group', totalVnd: 500_000, memberCapsVnd: [200_000, 200_000] },
     candidates: [],
     schedule: structuredClone(museum)
   }]]);
   const api = createConfirmationApi({
     groups,
     drafts,
-    catalog: createCatalog(await loadDataset(datasetPath)),
+    data,
     buildSchedule: () => ({ schedule: structuredClone(museum), run }),
     validateForSave: ({ plan }) => plan.stops.some((stop) => stop.startAt.includes('12:30'))
       ? [{ rule: 'opening-hours', detail: 'The stop is closed.' }]
@@ -55,6 +56,10 @@ test('the owner can review the schedule and code-calculated per-person spending 
   assert.equal(ownerResponse.status, 200);
   assert.equal(ownerResponse.body.phase, 'schedule-review');
   assert.equal(ownerResponse.body.perPersonSpendingVnd, 60_000);
+  assert.equal(ownerResponse.body.spending.groupTotalVnd, 120_000);
+  assert.equal(ownerResponse.body.spending.perPersonLimitVnd, 200_000);
+  assert.equal(ownerResponse.body.spending.groupTotalLimitVnd, 500_000);
+  assert.deepEqual(ownerResponse.body.spending.perStop, [{ placeId: 'f01', itemIds: ['f01-m1'], perPersonVnd: 60_000 }]);
   assert.deepEqual(ownerResponse.body.schedule, museum);
 });
 
@@ -62,10 +67,10 @@ test('the owner can edit a schedule before Save and spending is recalculated in 
   const { api } = await fixture();
   const edited = {
     stops: [{
-      placeId: 'cafe-1',
-      itemIds: ['coffee'],
-      startAt: '2026-12-07T13:30:00+07:00',
-      endAt: '2026-12-07T14:30:00+07:00'
+      placeId: 'f02',
+      itemIds: ['f02-m2'],
+      startAt: '2026-12-11T13:30:00+07:00',
+      endAt: '2026-12-11T14:30:00+07:00'
     }]
   };
   const response = await api.handle({
@@ -101,10 +106,10 @@ test('Save validates the exact edited schedule and keeps a rejected draft privat
   const { api } = await fixture();
   const closedCafe = {
     stops: [{
-      placeId: 'cafe-1',
-      itemIds: ['coffee'],
-      startAt: '2026-12-07T12:30:00+07:00',
-      endAt: '2026-12-07T13:00:00+07:00'
+      placeId: 'f02',
+      itemIds: ['f02-m2'],
+      startAt: '2026-12-11T12:30:00+07:00',
+      endAt: '2026-12-11T13:00:00+07:00'
     }]
   };
   const response = await api.handle({
@@ -133,10 +138,10 @@ test('Save shares one schedule with group members and repeated Save is idempoten
 
   const differentPayload = {
     stops: [{
-      placeId: 'cafe-1',
-      itemIds: ['tea'],
-      startAt: '2026-12-07T14:00:00+07:00',
-      endAt: '2026-12-07T15:00:00+07:00'
+      placeId: 'f02',
+      itemIds: ['f02-m1'],
+      startAt: '2026-12-11T14:00:00+07:00',
+      endAt: '2026-12-11T15:00:00+07:00'
     }]
   };
   const duplicate = await api.handle({ method: 'POST', path: '/plans/plan-1/save', userId: 'linh', body: differentPayload });
@@ -164,13 +169,13 @@ test('a best draft carrying an agent-limit warning cannot be shared', async () =
 
 test('manual edits and Save enforce the confirmed pins and removals', async () => {
   const { api, drafts } = await fixture();
-  drafts.get('plan-1').selection = { pinnedPlaceIds: ['museum-1'], removedPlaceIds: ['cafe-1'] };
+  drafts.get('plan-1').selection = { pinnedPlaceIds: ['f01'], removedPlaceIds: ['f02'] };
   const removedPlace = {
     stops: [{
-      placeId: 'cafe-1',
-      itemIds: ['coffee'],
-      startAt: '2026-12-07T13:30:00+07:00',
-      endAt: '2026-12-07T14:30:00+07:00'
+      placeId: 'f02',
+      itemIds: ['f02-m2'],
+      startAt: '2026-12-11T13:30:00+07:00',
+      endAt: '2026-12-11T14:30:00+07:00'
     }]
   };
 
@@ -186,13 +191,13 @@ test('manual edits and Save enforce the confirmed pins and removals', async () =
 
 test('Save refuses a schedule that omits a pinned place', async () => {
   const { api, drafts } = await fixture();
-  drafts.get('plan-1').selection = { pinnedPlaceIds: ['museum-1'], removedPlaceIds: [] };
+  drafts.get('plan-1').selection = { pinnedPlaceIds: ['f01'], removedPlaceIds: [] };
   const missingPin = {
     stops: [{
-      placeId: 'park-1',
-      itemIds: ['entry'],
-      startAt: '2026-12-07T10:30:00+07:00',
-      endAt: '2026-12-07T11:30:00+07:00'
+      placeId: 'f03',
+      itemIds: ['f03-m1'],
+      startAt: '2026-12-11T10:30:00+07:00',
+      endAt: '2026-12-11T11:30:00+07:00'
     }]
   };
   const response = await api.handle({ method: 'POST', path: '/plans/plan-1/save', userId: 'linh', body: missingPin });
@@ -205,14 +210,61 @@ test('manual edits use the strict itemIds schedule shape', async () => {
   const { api } = await fixture();
   const legacy = {
     stops: [{
-      placeId: 'museum-1',
-      itemId: 'entry',
-      startAt: '2026-12-07T09:00:00+07:00',
-      endAt: '2026-12-07T10:00:00+07:00'
+      placeId: 'f01',
+      itemId: 'f01-m1',
+      startAt: '2026-12-11T09:00:00+07:00',
+      endAt: '2026-12-11T10:00:00+07:00'
     }]
   };
   const response = await api.handle({ method: 'PUT', path: '/plans/plan-1/schedule', userId: 'linh', body: legacy });
   assert.equal(response.status, 422);
   assert.equal(response.body.rule, 'schema');
   assert.match(response.body.detail, /itemIds/);
+});
+
+test('several selected items are summed once through the shared spending contract', async () => {
+  const { api } = await fixture();
+  const schedule = {
+    stops: [{
+      placeId: 'f02',
+      itemIds: ['f02-m2', 'f02-m3'],
+      startAt: '2026-12-11T13:30:00+07:00',
+      endAt: '2026-12-11T14:30:00+07:00'
+    }]
+  };
+  const response = await api.handle({ method: 'PUT', path: '/plans/plan-1/schedule', userId: 'linh', body: schedule });
+  assert.equal(response.status, 200);
+  assert.equal(response.body.perPersonSpendingVnd, 95_000);
+  assert.equal(response.body.spending.groupTotalVnd, 190_000);
+  assert.deepEqual(response.body.spending.perStop, [{ placeId: 'f02', itemIds: ['f02-m2', 'f02-m3'], perPersonVnd: 95_000 }]);
+});
+
+test('an individual draft reviews and shares without a group', async () => {
+  const groups = new GroupStore();
+  const drafts = new Map([['solo-1', {
+    id: 'solo-1',
+    ownerId: 'linh',
+    groupId: null,
+    phase: 'schedule-review',
+    run: { toolCalls: 8, repairRounds: 0, elapsedMs: 1_000, limitHit: null },
+    budget: { kind: 'individual', amountVnd: 60_000 },
+    schedule: structuredClone(museum)
+  }]]);
+  const api = createConfirmationApi({
+    groups,
+    drafts,
+    data,
+    buildSchedule: () => ({ schedule: structuredClone(museum), run: drafts.get('solo-1').run }),
+    validateForSave: () => []
+  });
+
+  const review = await api.handle({ method: 'GET', path: '/plans/solo-1', userId: 'linh' });
+  assert.equal(review.status, 200);
+  assert.equal(review.body.spending.partySize, 1);
+  assert.equal(review.body.spending.perPersonVnd, 60_000);
+  assert.equal(review.body.spending.groupTotalVnd, 60_000);
+
+  const saved = await api.handle({ method: 'POST', path: '/plans/solo-1/save', userId: 'linh', body: museum });
+  assert.equal(saved.status, 201);
+  assert.equal((await api.handle({ method: 'GET', path: '/plans/solo-1', userId: 'linh' })).status, 200);
 });
