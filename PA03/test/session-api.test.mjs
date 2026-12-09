@@ -58,7 +58,7 @@ test('session identity ignores request bodies and logout invalidates the cookie'
   assert.equal(logout.status, 204);
   assert.match(logout.headers['set-cookie'], /Max-Age=0/);
   assert.equal(sessions.authenticate({ headers: { cookie } }), null);
-}));
+});
 
 test('expired sessions are rejected', async () => {
   let current = 1_000;
