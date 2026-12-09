@@ -54,6 +54,9 @@ test('the composed app authenticates the owner and keeps the draft hidden from a
   assert.equal((await fetch(`${url}/plans/plan-1/candidates`)).status, 401);
 
   const ownerCookie = await login(url, 'linh1@example.test', 'PA3-demo-1!');
+  const session = await fetch(`${url}/session`, { headers: { cookie: ownerCookie } });
+  assert.equal(session.status, 200);
+  assert.deepEqual(await session.json(), { userId: 'linh' });
   const owner = await fetch(`${url}/plans/plan-1/candidates`, { headers: { cookie: ownerCookie } });
   assert.equal(owner.status, 200);
   assert.equal((await owner.json()).candidates.length, 8);
