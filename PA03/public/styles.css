@@ -67,6 +67,8 @@ h3 { margin-bottom: 12px; font-size: 1.25rem; }
 .spending-card { min-width: 180px; padding: 14px 16px; border: 1px solid var(--line); border-radius: 14px; background: var(--surface); }
 .spending-card span { display: block; margin-bottom: 4px; color: var(--muted); font-size: 0.8rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.08em; }
 .spending-card strong { font-size: 1.15rem; }
+.spending-summary { display: grid; grid-template-columns: repeat(2, minmax(160px, 1fr)); gap: 10px; }
+.spending-summary > p { grid-column: 1 / -1; margin: 0; color: var(--muted); font-size: 0.9rem; text-align: right; }
 .review-instructions { max-width: 680px; color: var(--muted); line-height: 1.6; }
 .schedule-table-wrap { overflow-x: auto; margin: 24px 0 14px; border: 1px solid var(--line); border-radius: 16px; background: var(--surface); }
 .schedule-table { width: 100%; border-collapse: collapse; }
@@ -93,6 +95,8 @@ h3 { margin-bottom: 12px; font-size: 1.25rem; }
   .section-heading, .action-bar { align-items: stretch; flex-direction: column; }
   .action-group { display: grid; }
   .primary-button { width: 100%; }
+  .spending-summary { grid-template-columns: 1fr; }
+  .spending-summary > p { grid-column: auto; text-align: left; }
   .site-footer { align-items: flex-start; flex-direction: column; }
 }
 

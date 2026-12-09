@@ -12,6 +12,9 @@ const candidateTemplate = document.querySelector('#candidate-template');
 const scheduleRowTemplate = document.querySelector('#schedule-row-template');
 const scheduleRows = document.querySelector('#schedule-rows');
 const spending = document.querySelector('#per-person-spending');
+const groupSpending = document.querySelector('#group-spending');
+const groupSpendingLabel = document.querySelector('#group-spending-label');
+const spendingLimits = document.querySelector('#spending-limits');
 const addStopButton = document.querySelector('#add-stop');
 const updateEstimateButton = document.querySelector('#update-estimate');
 const saveButton = document.querySelector('#save-schedule');
@@ -122,6 +125,15 @@ function formatVnd(value) {
   return Number.isInteger(value) ? new Intl.NumberFormat('vi-VN', { style: 'currency', currency: 'VND' }).format(value) : 'Check place and item IDs';
 }
 
+function renderSpending(summary) {
+  spending.textContent = formatVnd(summary?.perPersonVnd);
+  groupSpending.textContent = formatVnd(summary?.groupTotalVnd);
+  groupSpendingLabel.textContent = summary?.partySize === 1 ? 'Trip total' : 'Group total';
+  spendingLimits.textContent = summary
+    ? `Per-person limit ${formatVnd(summary.perPersonLimitVnd)} · Total limit ${formatVnd(summary.groupTotalLimitVnd)}`
+    : 'Limits are not available.';
+}
+
 function renderSchedule(body) {
   candidateReview.hidden = true;
   scheduleReview.hidden = false;
@@ -135,7 +147,7 @@ function renderSchedule(body) {
   placeOptions = body.placeOptions ?? [];
   scheduleRows.replaceChildren();
   for (const stop of body.schedule.stops) addScheduleRow(stop);
-  spending.textContent = formatVnd(body.perPersonSpendingVnd);
+  renderSpending(body.spending);
   if (body.warning) {
     warning.textContent = body.warning;
     warning.hidden = false;
@@ -217,7 +229,7 @@ updateEstimateButton.addEventListener('click', async () => {
       setStatus(body.detail ?? 'The estimate could not be updated.', 'alert-danger');
       return;
     }
-    spending.textContent = formatVnd(body.perPersonSpendingVnd);
+    renderSpending(body.spending);
     setStatus('Draft and spending estimate updated.', 'alert-success');
   } catch {
     setStatus('The server could not be reached. Try again.', 'alert-danger');
