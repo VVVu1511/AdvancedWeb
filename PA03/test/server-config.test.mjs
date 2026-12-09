@@ -1,0 +1,44 @@
+import assert from 'node:assert/strict';
+import { mkdtemp, rm, writeFile } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import test from 'node:test';
+import { GroupStore } from '../src/groups.mjs';
+import { loadIntegration, loadTestAccounts, seedTestGroup } from '../src/server-config.mjs';
+
+const configuredAccounts = new URL('../config/test-accounts.json', import.meta.url);
+
+test('the repository contains four public accounts with no real-user domain', async () => {
+  const accounts = await loadTestAccounts(configuredAccounts);
+  assert.equal(accounts.length, 4);
+  assert.equal(new Set(accounts.map((account) => account.userId)).size, 4);
+  assert.equal(new Set(accounts.map((account) => account.email)).size, 4);
+  assert.equal(accounts.every((account) => account.email.endsWith('@example.test')), true);
+});
+
+test('invalid account configuration fails before the server starts', async () => {
+  const directory = await mkdtemp(join(tmpdir(), 'pa3-accounts-'));
+  try {
+    const file = join(directory, 'accounts.json');
+    await writeFile(file, JSON.stringify([{ userId: 'x', email: 'real@gmail.com', password: 'short' }]));
+    await assert.rejects(loadTestAccounts(file), /four test accounts/);
+  } finally {
+    await rm(directory, { recursive: true, force: true });
+  }
+});
+
+test('the four test accounts are seeded into one capped group', async () => {
+  const accounts = await loadTestAccounts(configuredAccounts);
+  const groups = new GroupStore();
+  const group = seedTestGroup(groups, accounts, { totalCapVnd: 4_000_000, personalCapVnd: 1_000_000 });
+  assert.equal(group.members.length, 4);
+  assert.equal(group.totalCapVnd, 4_000_000);
+  assert.equal(group.members.every((member) => member.spendingCapVnd === 1_000_000), true);
+});
+
+test('production integration is required while local startup fails safely on agent calls', async () => {
+  await assert.rejects(loadIntegration(null, { required: true }), /PA3_INTEGRATION_MODULE/);
+  const fallback = await loadIntegration(null, { required: false });
+  await assert.rejects(fallback.buildSchedule(), /agent integration is unavailable/i);
+  assert.equal(fallback.validateForSave, undefined);
+});
