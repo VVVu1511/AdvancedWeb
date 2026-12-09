@@ -1,0 +1,479 @@
+[
+  {
+    "name_en": null,
+    "category_vi": "",
+    "address": "Fixture address, TP.HCM",
+    "lat": 10.77,
+    "lon": 106.69,
+    "coord_precision": "poi",
+    "description": "Fixture place for offline tests.",
+    "typical_duration_min": 120,
+    "opening_hours_note": null,
+    "sources": [
+      {
+        "url": "https://example.invalid/fixture",
+        "covers": [
+          "hours",
+          "prices",
+          "menu"
+        ]
+      }
+    ],
+    "id": "f01",
+    "name": "Fixture Museum",
+    "category": "museum",
+    "district": "Quận 3",
+    "indoor_outdoor": "indoor",
+    "ticket_price_vnd": 60000,
+    "price_level": 2,
+    "opening_hours": {
+      "mon": [],
+      "tue": [
+        [
+          "07:30",
+          "17:30"
+        ]
+      ],
+      "wed": [
+        [
+          "07:30",
+          "17:30"
+        ]
+      ],
+      "thu": [
+        [
+          "07:30",
+          "17:30"
+        ]
+      ],
+      "fri": [
+        [
+          "07:30",
+          "17:30"
+        ]
+      ],
+      "sat": [
+        [
+          "07:30",
+          "17:30"
+        ]
+      ],
+      "sun": [
+        [
+          "07:30",
+          "17:30"
+        ]
+      ]
+    },
+    "interests": [
+      "history",
+      "culture"
+    ]
+  },
+  {
+    "name_en": null,
+    "category_vi": "",
+    "address": "Fixture address, TP.HCM",
+    "lat": 10.77,
+    "lon": 106.69,
+    "coord_precision": "poi",
+    "description": "Fixture place for offline tests.",
+    "typical_duration_min": 60,
+    "opening_hours_note": null,
+    "sources": [
+      {
+        "url": "https://example.invalid/fixture",
+        "covers": [
+          "hours",
+          "prices",
+          "menu"
+        ]
+      }
+    ],
+    "id": "f02",
+    "name": "Fixture Cafe",
+    "category": "cafe",
+    "district": "Quận 1",
+    "indoor_outdoor": "indoor",
+    "ticket_price_vnd": 0,
+    "price_level": 1,
+    "opening_hours": {
+      "mon": [
+        [
+          "06:00",
+          "11:00"
+        ],
+        [
+          "14:00",
+          "20:00"
+        ]
+      ],
+      "tue": [
+        [
+          "06:00",
+          "11:00"
+        ],
+        [
+          "14:00",
+          "20:00"
+        ]
+      ],
+      "wed": [
+        [
+          "06:00",
+          "11:00"
+        ],
+        [
+          "14:00",
+          "20:00"
+        ]
+      ],
+      "thu": [
+        [
+          "06:00",
+          "11:00"
+        ],
+        [
+          "14:00",
+          "20:00"
+        ]
+      ],
+      "fri": [
+        [
+          "06:00",
+          "11:00"
+        ],
+        [
+          "14:00",
+          "20:00"
+        ]
+      ],
+      "sat": [
+        [
+          "06:00",
+          "11:00"
+        ],
+        [
+          "14:00",
+          "20:00"
+        ]
+      ],
+      "sun": [
+        [
+          "06:00",
+          "11:00"
+        ],
+        [
+          "14:00",
+          "20:00"
+        ]
+      ]
+    },
+    "interests": [
+      "cafe"
+    ]
+  },
+  {
+    "name_en": null,
+    "category_vi": "",
+    "address": "Fixture address, TP.HCM",
+    "lat": 10.77,
+    "lon": 106.69,
+    "coord_precision": "poi",
+    "description": "Fixture place for offline tests.",
+    "typical_duration_min": 60,
+    "opening_hours_note": null,
+    "sources": [
+      {
+        "url": "https://example.invalid/fixture",
+        "covers": [
+          "hours",
+          "prices",
+          "menu"
+        ]
+      }
+    ],
+    "id": "f03",
+    "name": "Fixture Park",
+    "category": "park_nature",
+    "district": "Quận 1",
+    "indoor_outdoor": "outdoor",
+    "ticket_price_vnd": 0,
+    "price_level": 1,
+    "opening_hours": {
+      "mon": [
+        [
+          "05:00",
+          "21:00"
+        ]
+      ],
+      "tue": [
+        [
+          "05:00",
+          "21:00"
+        ]
+      ],
+      "wed": [
+        [
+          "05:00",
+          "21:00"
+        ]
+      ],
+      "thu": [
+        [
+          "05:00",
+          "21:00"
+        ]
+      ],
+      "fri": [
+        [
+          "05:00",
+          "21:00"
+        ]
+      ],
+      "sat": [
+        [
+          "05:00",
+          "21:00"
+        ]
+      ],
+      "sun": [
+        [
+          "05:00",
+          "21:00"
+        ]
+      ]
+    },
+    "interests": [
+      "nature",
+      "photography"
+    ]
+  },
+  {
+    "name_en": null,
+    "category_vi": "",
+    "address": "Fixture address, TP.HCM",
+    "lat": 10.77,
+    "lon": 106.69,
+    "coord_precision": "poi",
+    "description": "Fixture place for offline tests.",
+    "typical_duration_min": 60,
+    "opening_hours_note": null,
+    "sources": [
+      {
+        "url": "https://example.invalid/fixture",
+        "covers": [
+          "hours",
+          "prices",
+          "menu"
+        ]
+      }
+    ],
+    "id": "f04",
+    "name": "Fixture Night Street",
+    "category": "nightlife",
+    "district": "Quận 1",
+    "indoor_outdoor": "outdoor",
+    "ticket_price_vnd": 0,
+    "price_level": 2,
+    "opening_hours": {
+      "mon": [
+        [
+          "19:00",
+          "26:00"
+        ]
+      ],
+      "tue": [
+        [
+          "19:00",
+          "26:00"
+        ]
+      ],
+      "wed": [
+        [
+          "19:00",
+          "26:00"
+        ]
+      ],
+      "thu": [
+        [
+          "19:00",
+          "26:00"
+        ]
+      ],
+      "fri": [
+        [
+          "19:00",
+          "26:00"
+        ]
+      ],
+      "sat": [
+        [
+          "19:00",
+          "26:00"
+        ]
+      ],
+      "sun": [
+        [
+          "19:00",
+          "26:00"
+        ]
+      ]
+    },
+    "interests": [
+      "nightlife",
+      "local_life"
+    ]
+  },
+  {
+    "name_en": null,
+    "category_vi": "",
+    "address": "Fixture address, TP.HCM",
+    "lat": 10.77,
+    "lon": 106.69,
+    "coord_precision": "poi",
+    "description": "Fixture place for offline tests.",
+    "typical_duration_min": 60,
+    "opening_hours_note": null,
+    "sources": [
+      {
+        "url": "https://example.invalid/fixture",
+        "covers": [
+          "hours",
+          "prices",
+          "menu"
+        ]
+      }
+    ],
+    "id": "f05",
+    "name": "Fixture 24h Market",
+    "category": "market",
+    "district": "Quận 5",
+    "indoor_outdoor": "indoor",
+    "ticket_price_vnd": 0,
+    "price_level": 1,
+    "opening_hours": {
+      "mon": [
+        [
+          "00:00",
+          "24:00"
+        ]
+      ],
+      "tue": [
+        [
+          "00:00",
+          "24:00"
+        ]
+      ],
+      "wed": [
+        [
+          "00:00",
+          "24:00"
+        ]
+      ],
+      "thu": [
+        [
+          "00:00",
+          "24:00"
+        ]
+      ],
+      "fri": [
+        [
+          "00:00",
+          "24:00"
+        ]
+      ],
+      "sat": [
+        [
+          "00:00",
+          "24:00"
+        ]
+      ],
+      "sun": [
+        [
+          "00:00",
+          "24:00"
+        ]
+      ]
+    },
+    "interests": [
+      "food",
+      "local_life"
+    ]
+  },
+  {
+    "name_en": null,
+    "category_vi": "",
+    "address": "Fixture address, TP.HCM",
+    "lat": 10.77,
+    "lon": 106.69,
+    "coord_precision": "poi",
+    "description": "Fixture place for offline tests.",
+    "typical_duration_min": 60,
+    "opening_hours_note": null,
+    "sources": [
+      {
+        "url": "https://example.invalid/fixture",
+        "covers": [
+          "hours",
+          "prices",
+          "menu"
+        ]
+      }
+    ],
+    "id": "f06",
+    "name": "Fixture Place Without Menu",
+    "category": "landmark",
+    "district": "Quận 1",
+    "indoor_outdoor": "outdoor",
+    "ticket_price_vnd": 0,
+    "price_level": 1,
+    "opening_hours": {
+      "mon": [
+        [
+          "08:00",
+          "18:00"
+        ]
+      ],
+      "tue": [
+        [
+          "08:00",
+          "18:00"
+        ]
+      ],
+      "wed": [
+        [
+          "08:00",
+          "18:00"
+        ]
+      ],
+      "thu": [
+        [
+          "08:00",
+          "18:00"
+        ]
+      ],
+      "fri": [
+        [
+          "08:00",
+          "18:00"
+        ]
+      ],
+      "sat": [
+        [
+          "08:00",
+          "18:00"
+        ]
+      ],
+      "sun": [
+        [
+          "08:00",
+          "18:00"
+        ]
+      ]
+    },
+    "interests": [
+      "architecture"
+    ]
+  }
+]

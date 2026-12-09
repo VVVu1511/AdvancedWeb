@@ -1,0 +1,58 @@
+[
+  {
+    "item_id": "f01-m1",
+    "place_id": "f01",
+    "name": "Adult ticket",
+    "kind": "ticket",
+    "price_vnd": 60000
+  },
+  {
+    "item_id": "f01-m2",
+    "place_id": "f01",
+    "name": "Student ticket",
+    "kind": "ticket",
+    "price_vnd": 30000
+  },
+  {
+    "item_id": "f02-m1",
+    "place_id": "f02",
+    "name": "Iced coffee",
+    "kind": "drink",
+    "price_vnd": 30000
+  },
+  {
+    "item_id": "f02-m2",
+    "place_id": "f02",
+    "name": "Coconut coffee",
+    "kind": "drink",
+    "price_vnd": 45000
+  },
+  {
+    "item_id": "f02-m3",
+    "place_id": "f02",
+    "name": "Banh mi",
+    "kind": "food",
+    "price_vnd": 50000
+  },
+  {
+    "item_id": "f03-m1",
+    "place_id": "f03",
+    "name": "Entry",
+    "kind": "ticket",
+    "price_vnd": 0
+  },
+  {
+    "item_id": "f04-m1",
+    "place_id": "f04",
+    "name": "Draft beer",
+    "kind": "drink",
+    "price_vnd": 40000
+  },
+  {
+    "item_id": "f05-m1",
+    "place_id": "f05",
+    "name": "Broken rice",
+    "kind": "food",
+    "price_vnd": 25000
+  }
+]
