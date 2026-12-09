@@ -1,3 +1,5 @@
+import { fromVietnamInputValue, toVietnamInputValue } from './schedule-form.mjs';
+
 const planId = new URLSearchParams(window.location.search).get('plan');
 const status = document.querySelector('#status');
 const warning = document.querySelector('#limit-warning');
@@ -14,6 +16,8 @@ const addStopButton = document.querySelector('#add-stop');
 const updateEstimateButton = document.querySelector('#update-estimate');
 const saveButton = document.querySelector('#save-schedule');
 const decisions = new Map();
+let placeOptions = [];
+let rowSequence = 0;
 
 function setStatus(message, kind = '') {
   status.textContent = message;
@@ -56,24 +60,47 @@ function renderCandidates(candidates) {
   updateSummary();
 }
 
-function toLocalInputValue(value) {
-  const date = new Date(value);
-  if (Number.isNaN(date.valueOf())) return '';
-  const local = new Date(date.valueOf() - date.getTimezoneOffset() * 60_000);
-  return local.toISOString().slice(0, 19);
-}
-
-function fromLocalInputValue(value) {
-  const date = new Date(value);
-  return Number.isNaN(date.valueOf()) ? value : date.toISOString();
+function renderMenuOptions(row, selectedItemIds = []) {
+  const placeId = row.querySelector('.place-id').value;
+  const menu = placeOptions.find((option) => option.placeId === placeId)?.menu ?? [];
+  const list = row.querySelector('.item-options-list');
+  list.replaceChildren();
+  for (const item of menu) {
+    const label = document.createElement('label');
+    label.className = 'item-option';
+    const checkbox = document.createElement('input');
+    checkbox.type = 'checkbox';
+    checkbox.name = `items-${row.dataset.rowId}`;
+    checkbox.value = item.itemId;
+    checkbox.checked = selectedItemIds.includes(item.itemId);
+    const text = document.createElement('span');
+    text.textContent = `${item.name} · ${formatVnd(item.priceVnd)}`;
+    label.append(checkbox, text);
+    list.append(label);
+  }
 }
 
 function addScheduleRow(stop = {}) {
   const row = scheduleRowTemplate.content.firstElementChild.cloneNode(true);
-  row.querySelector('.place-id').value = stop.placeId ?? '';
-  row.querySelector('.item-id').value = stop.itemId ?? '';
-  row.querySelector('.start-at').value = toLocalInputValue(stop.startAt);
-  row.querySelector('.end-at').value = toLocalInputValue(stop.endAt);
+  row.dataset.rowId = String(rowSequence += 1);
+  const placeSelect = row.querySelector('.place-id');
+  for (const option of placeOptions) {
+    const element = document.createElement('option');
+    element.value = option.placeId;
+    element.textContent = option.name;
+    placeSelect.append(element);
+  }
+  if (stop.placeId && !placeOptions.some((option) => option.placeId === stop.placeId)) {
+    const unavailable = document.createElement('option');
+    unavailable.value = stop.placeId;
+    unavailable.textContent = stop.placeId;
+    placeSelect.append(unavailable);
+  }
+  placeSelect.value = stop.placeId ?? placeOptions[0]?.placeId ?? '';
+  placeSelect.addEventListener('change', () => renderMenuOptions(row));
+  renderMenuOptions(row, stop.itemIds ?? []);
+  row.querySelector('.start-at').value = toVietnamInputValue(stop.startAt);
+  row.querySelector('.end-at').value = toVietnamInputValue(stop.endAt);
   row.querySelector('.remove-stop').addEventListener('click', () => {
     if (scheduleRows.children.length > 1) row.remove();
   });
@@ -84,9 +111,9 @@ function readSchedule() {
   return {
     stops: [...scheduleRows.querySelectorAll('tr')].map((row) => ({
       placeId: row.querySelector('.place-id').value.trim(),
-      itemId: row.querySelector('.item-id').value.trim(),
-      startAt: fromLocalInputValue(row.querySelector('.start-at').value),
-      endAt: fromLocalInputValue(row.querySelector('.end-at').value)
+      itemIds: [...row.querySelectorAll('.item-options input:checked')].map((input) => input.value),
+      startAt: fromVietnamInputValue(row.querySelector('.start-at').value),
+      endAt: fromVietnamInputValue(row.querySelector('.end-at').value)
     }))
   };
 }
@@ -105,6 +132,7 @@ function renderSchedule(body) {
     ? 'Everyone in the group can now view the same validated schedule.'
     : 'Adjust the stops and times, check the per-person estimate, then Save when the plan is ready for the group.';
   document.querySelector('#step-label').textContent = body.phase === 'shared' ? 'Shared plan' : 'Step 2 of 2';
+  placeOptions = body.placeOptions ?? [];
   scheduleRows.replaceChildren();
   for (const stop of body.schedule.stops) addScheduleRow(stop);
   spending.textContent = formatVnd(body.perPersonSpendingVnd);

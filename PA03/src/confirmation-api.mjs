@@ -126,6 +126,23 @@ function spendingFor(draft, { data, groups, userId }) {
   }
 }
 
+function placeOptionsFor(draft, data) {
+  if (!data) return [];
+  const removed = new Set(draft.selection?.removedPlaceIds ?? []);
+  const candidateIds = Array.isArray(draft.candidates) && draft.candidates.length
+    ? draft.candidates.map((candidate) => candidate.placeId)
+    : draft.schedule.stops.map((stop) => stop.placeId);
+  return [...new Set(candidateIds)]
+    .filter((placeId) => !removed.has(placeId))
+    .map((placeId) => data.place(placeId))
+    .filter(Boolean)
+    .map((place) => ({
+      placeId: place.id,
+      name: place.name,
+      menu: data.menuOf(place.id).map((item) => ({ itemId: item.item_id, name: item.name, priceVnd: item.price_vnd }))
+    }));
+}
+
 function scheduleReview(draft, dependencies) {
   const spending = spendingFor(draft, dependencies);
   return {
@@ -134,6 +151,7 @@ function scheduleReview(draft, dependencies) {
     run: draft.run ? structuredClone(draft.run) : null,
     warning: runWarning(draft.run, draft.warning ?? null),
     schedule: structuredClone(draft.schedule),
+    placeOptions: structuredClone(placeOptionsFor(draft, dependencies.data)),
     spending: spending ? structuredClone(spending) : null,
     perPersonSpendingVnd: spending?.perPersonVnd ?? null
   };
@@ -171,6 +189,7 @@ export function createConfirmationApi({ groups, drafts = new Map(), sharedPlans 
             planId: shared.id,
             phase: 'shared',
             schedule: structuredClone(shared.schedule),
+            placeOptions: structuredClone(placeOptionsFor(shared, data)),
             spending: shared.spending ? structuredClone(shared.spending) : null,
             perPersonSpendingVnd: shared.spending?.perPersonVnd ?? null
           });
@@ -261,6 +280,7 @@ export function createConfirmationApi({ groups, drafts = new Map(), sharedPlans 
             planId: existing.id,
             phase: 'shared',
             schedule: structuredClone(existing.schedule),
+            placeOptions: structuredClone(placeOptionsFor(existing, data)),
             spending: existing.spending ? structuredClone(existing.spending) : null,
             perPersonSpendingVnd: existing.spending?.perPersonVnd ?? null
           });
@@ -303,6 +323,7 @@ export function createConfirmationApi({ groups, drafts = new Map(), sharedPlans 
           planId: shared.id,
           phase: 'shared',
           schedule: structuredClone(shared.schedule),
+          placeOptions: structuredClone(placeOptionsFor(shared, data)),
           spending: structuredClone(shared.spending),
           perPersonSpendingVnd: shared.spending.perPersonVnd
         });

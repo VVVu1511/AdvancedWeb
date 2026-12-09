@@ -55,8 +55,8 @@
           <table class="schedule-table">
             <thead>
               <tr>
-                <th scope="col">Place ID</th>
-                <th scope="col">Item ID</th>
+                <th scope="col">Place</th>
+                <th scope="col">Items</th>
                 <th scope="col">Starts</th>
                 <th scope="col">Ends</th>
                 <th scope="col"><span class="visually-hidden">Remove</span></th>
@@ -82,6 +82,7 @@
         <a href="https://www.openstreetmap.org/copyright" rel="noreferrer">OpenStreetMap</a>
         <a href="https://commons.wikimedia.org/" rel="noreferrer">Wikimedia</a>
         <a href="https://open-meteo.com/" rel="noreferrer">Open-Meteo</a>
+        <a href="https://project-osrm.org/" rel="noreferrer">OSRM</a>
       </nav>
     </footer>
 
@@ -102,10 +103,15 @@
 
     <template id="schedule-row-template">
       <tr>
-        <td><input class="place-id" aria-label="Place ID" required></td>
-        <td><input class="item-id" aria-label="Item ID" required></td>
-        <td><input class="start-at" type="datetime-local" aria-label="Start time" step="1" required></td>
-        <td><input class="end-at" type="datetime-local" aria-label="End time" step="1" required></td>
+        <td><select class="place-id" aria-label="Place" required></select></td>
+        <td>
+          <fieldset class="item-options">
+            <legend class="visually-hidden">Choose items</legend>
+            <div class="item-options-list"></div>
+          </fieldset>
+        </td>
+        <td><input class="start-at" type="datetime-local" aria-label="Start time in Vietnam" step="60" autocomplete="off" required></td>
+        <td><input class="end-at" type="datetime-local" aria-label="End time in Vietnam" step="60" autocomplete="off" required></td>
         <td><button class="remove-stop" type="button" aria-label="Remove stop">Remove</button></td>
       </tr>
     </template>
