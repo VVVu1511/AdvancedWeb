@@ -45,12 +45,15 @@ test('candidate confirmation persists its phase and generated schedule', async (
     groups,
     drafts,
     buildSchedule: ({ candidates }) => ({
-      stops: candidates.map((candidate, index) => ({
-        placeId: candidate.placeId,
-        itemId: 'entry',
-        startAt: `2026-12-07T${String(index + 8).padStart(2, '0')}:00:00.000Z`,
-        endAt: `2026-12-07T${String(index + 8).padStart(2, '0')}:30:00.000Z`
-      }))
+      schedule: {
+        stops: candidates.map((candidate, index) => ({
+          placeId: candidate.placeId,
+          itemIds: ['entry'],
+          startAt: `2026-12-07T${String(index + 8).padStart(2, '0')}:00:00+07:00`,
+          endAt: `2026-12-07T${String(index + 8).padStart(2, '0')}:30:00+07:00`
+        }))
+      },
+      run: { toolCalls: 8, repairRounds: 0, elapsedMs: 1_000, limitHit: null }
     })
   });
 

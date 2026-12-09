@@ -9,13 +9,13 @@ const datasetPath = fileURLToPath(new URL('../data/dataset.json', import.meta.ur
 const museum = {
   stops: [{
     placeId: 'museum-1',
-    itemId: 'entry',
-    startAt: '2026-12-07T09:00:00.000Z',
-    endAt: '2026-12-07T10:00:00.000Z'
+    itemIds: ['entry'],
+    startAt: '2026-12-07T09:00:00+07:00',
+    endAt: '2026-12-07T10:00:00+07:00'
   }]
 };
 
-async function fixture({ warning = null } = {}) {
+async function fixture({ run = { toolCalls: 8, repairRounds: 0, elapsedMs: 1_000, limitHit: null } } = {}) {
   const groups = new GroupStore();
   const { id: groupId, inviteToken } = groups.create({
     ownerId: 'linh',
@@ -30,7 +30,7 @@ async function fixture({ warning = null } = {}) {
     ownerId: 'linh',
     groupId,
     phase: 'schedule-review',
-    warning,
+    run,
     candidates: [],
     schedule: structuredClone(museum)
   }]]);
@@ -38,7 +38,10 @@ async function fixture({ warning = null } = {}) {
     groups,
     drafts,
     catalog: createCatalog(await loadDataset(datasetPath)),
-    buildSchedule: () => structuredClone(museum)
+    buildSchedule: () => ({ schedule: structuredClone(museum), run }),
+    validateForSave: ({ plan }) => plan.stops.some((stop) => stop.startAt.includes('12:30'))
+      ? [{ rule: 'opening-hours', detail: 'The stop is closed.' }]
+      : []
   });
   return { api, drafts };
 }
@@ -60,9 +63,9 @@ test('the owner can edit a schedule before Save and spending is recalculated in 
   const edited = {
     stops: [{
       placeId: 'cafe-1',
-      itemId: 'coffee',
-      startAt: '2026-12-07T13:30:00.000Z',
-      endAt: '2026-12-07T14:30:00.000Z'
+      itemIds: ['coffee'],
+      startAt: '2026-12-07T13:30:00+07:00',
+      endAt: '2026-12-07T14:30:00+07:00'
     }]
   };
   const response = await api.handle({
@@ -99,9 +102,9 @@ test('Save validates the exact edited schedule and keeps a rejected draft privat
   const closedCafe = {
     stops: [{
       placeId: 'cafe-1',
-      itemId: 'coffee',
-      startAt: '2026-12-07T12:30:00.000Z',
-      endAt: '2026-12-07T13:00:00.000Z'
+      itemIds: ['coffee'],
+      startAt: '2026-12-07T12:30:00+07:00',
+      endAt: '2026-12-07T13:00:00+07:00'
     }]
   };
   const response = await api.handle({
@@ -131,9 +134,9 @@ test('Save shares one schedule with group members and repeated Save is idempoten
   const differentPayload = {
     stops: [{
       placeId: 'cafe-1',
-      itemId: 'tea',
-      startAt: '2026-12-07T14:00:00.000Z',
-      endAt: '2026-12-07T15:00:00.000Z'
+      itemIds: ['tea'],
+      startAt: '2026-12-07T14:00:00+07:00',
+      endAt: '2026-12-07T15:00:00+07:00'
     }]
   };
   const duplicate = await api.handle({ method: 'POST', path: '/plans/plan-1/save', userId: 'linh', body: differentPayload });
@@ -152,9 +155,64 @@ test('a group member cannot edit or Save another member draft', async () => {
 });
 
 test('a best draft carrying an agent-limit warning cannot be shared', async () => {
-  const { api } = await fixture({ warning: 'The 12 tool-call limit was reached. This draft cannot be shared.' });
+  const { api } = await fixture({ run: { toolCalls: 12, repairRounds: 1, elapsedMs: 5_000, limitHit: 'tool-calls' } });
   const response = await api.handle({ method: 'POST', path: '/plans/plan-1/save', userId: 'linh', body: museum });
   assert.equal(response.status, 409);
-  assert.equal(response.body.type, 'https://ai-travel-planner.example/problems/limit-warning-draft');
+  assert.equal(response.body.rule, 'limit-warning');
   assert.equal(api.sharedPlans.size, 0);
+});
+
+test('manual edits and Save enforce the confirmed pins and removals', async () => {
+  const { api, drafts } = await fixture();
+  drafts.get('plan-1').selection = { pinnedPlaceIds: ['museum-1'], removedPlaceIds: ['cafe-1'] };
+  const removedPlace = {
+    stops: [{
+      placeId: 'cafe-1',
+      itemIds: ['coffee'],
+      startAt: '2026-12-07T13:30:00+07:00',
+      endAt: '2026-12-07T14:30:00+07:00'
+    }]
+  };
+
+  const edit = await api.handle({ method: 'PUT', path: '/plans/plan-1/schedule', userId: 'linh', body: removedPlace });
+  assert.equal(edit.status, 422);
+  assert.equal(edit.body.rule, 'selection');
+
+  const save = await api.handle({ method: 'POST', path: '/plans/plan-1/save', userId: 'linh', body: removedPlace });
+  assert.equal(save.status, 422);
+  assert.equal(save.body.rule, 'selection');
+  assert.equal(api.sharedPlans.size, 0);
+});
+
+test('Save refuses a schedule that omits a pinned place', async () => {
+  const { api, drafts } = await fixture();
+  drafts.get('plan-1').selection = { pinnedPlaceIds: ['museum-1'], removedPlaceIds: [] };
+  const missingPin = {
+    stops: [{
+      placeId: 'park-1',
+      itemIds: ['entry'],
+      startAt: '2026-12-07T10:30:00+07:00',
+      endAt: '2026-12-07T11:30:00+07:00'
+    }]
+  };
+  const response = await api.handle({ method: 'POST', path: '/plans/plan-1/save', userId: 'linh', body: missingPin });
+  assert.equal(response.status, 422);
+  assert.equal(response.body.rule, 'selection');
+  assert.equal(api.sharedPlans.size, 0);
+});
+
+test('manual edits use the strict itemIds schedule shape', async () => {
+  const { api } = await fixture();
+  const legacy = {
+    stops: [{
+      placeId: 'museum-1',
+      itemId: 'entry',
+      startAt: '2026-12-07T09:00:00+07:00',
+      endAt: '2026-12-07T10:00:00+07:00'
+    }]
+  };
+  const response = await api.handle({ method: 'PUT', path: '/plans/plan-1/schedule', userId: 'linh', body: legacy });
+  assert.equal(response.status, 422);
+  assert.equal(response.body.rule, 'schema');
+  assert.match(response.body.detail, /itemIds/);
 });

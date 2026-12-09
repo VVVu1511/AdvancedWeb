@@ -26,12 +26,15 @@ function fixture({ buildSchedule } = {}) {
     phase: 'candidate-review'
   }]]);
   const defaultBuilder = ({ candidates: selected }) => ({
-    stops: selected.map((candidate, index) => ({
-      placeId: candidate.placeId,
-      itemId: 'entry',
-      startAt: `2026-12-07T${String(index + 8).padStart(2, '0')}:00:00.000Z`,
-      endAt: `2026-12-07T${String(index + 8).padStart(2, '0')}:30:00.000Z`
-    }))
+    schedule: {
+      stops: selected.map((candidate, index) => ({
+        placeId: candidate.placeId,
+        itemIds: ['entry'],
+        startAt: `2026-12-07T${String(index + 8).padStart(2, '0')}:00:00+07:00`,
+        endAt: `2026-12-07T${String(index + 8).padStart(2, '0')}:30:00+07:00`
+      }))
+    },
+    run: { toolCalls: 8, repairRounds: 0, elapsedMs: 1_000, limitHit: null }
   });
   return {
     api: createConfirmationApi({ groups, drafts, buildSchedule: buildSchedule ?? defaultBuilder }),
@@ -69,12 +72,15 @@ test('confirming candidates keeps pinned places and omits removed places from th
     buildSchedule(input) {
       selection = input;
       return {
-        stops: input.candidates.map((candidate, index) => ({
-          placeId: candidate.placeId,
-          itemId: 'entry',
-          startAt: `2026-12-07T${String(index + 8).padStart(2, '0')}:00:00.000Z`,
-          endAt: `2026-12-07T${String(index + 8).padStart(2, '0')}:30:00.000Z`
-        }))
+        schedule: {
+          stops: input.candidates.map((candidate, index) => ({
+            placeId: candidate.placeId,
+            itemIds: ['entry'],
+            startAt: `2026-12-07T${String(index + 8).padStart(2, '0')}:00:00+07:00`,
+            endAt: `2026-12-07T${String(index + 8).padStart(2, '0')}:30:00+07:00`
+          }))
+        },
+        run: { toolCalls: 9, repairRounds: 0, elapsedMs: 1_200, limitHit: null }
       };
     }
   });
@@ -118,12 +124,15 @@ test('the backend refuses an agent schedule that ignores a pin or restores a rem
   const { api } = fixture({
     buildSchedule() {
       return {
-        stops: [{
-          placeId: 'place-2',
-          itemId: 'entry',
-          startAt: '2026-12-07T08:00:00.000Z',
-          endAt: '2026-12-07T08:30:00.000Z'
-        }]
+        schedule: {
+          stops: [{
+            placeId: 'place-2',
+            itemIds: ['entry'],
+            startAt: '2026-12-07T08:00:00+07:00',
+            endAt: '2026-12-07T08:30:00+07:00'
+          }]
+        },
+        run: { toolCalls: 9, repairRounds: 1, elapsedMs: 1_500, limitHit: null }
       };
     }
   });
@@ -133,8 +142,8 @@ test('the backend refuses an agent schedule that ignores a pin or restores a rem
     userId: 'linh',
     body: { pinnedPlaceIds: ['place-1'], removedPlaceIds: ['place-2'] }
   });
-  assert.equal(response.status, 502);
-  assert.equal(response.body.type, 'https://ai-travel-planner.example/problems/agent-selection-violation');
+  assert.equal(response.status, 422);
+  assert.equal(response.body.rule, 'selection');
 });
 
 test('a late confirmation cannot overwrite the winning schedule or later manual edits', async () => {
@@ -145,12 +154,15 @@ test('a late confirmation cannot overwrite the winning schedule or later manual 
     }
   });
   const buildResult = ({ candidates }) => ({
-    stops: candidates.map((candidate, index) => ({
-      placeId: candidate.placeId,
-      itemId: 'entry',
-      startAt: `2026-12-07T${String(index + 8).padStart(2, '0')}:00:00.000Z`,
-      endAt: `2026-12-07T${String(index + 8).padStart(2, '0')}:30:00.000Z`
-    }))
+    schedule: {
+      stops: candidates.map((candidate, index) => ({
+        placeId: candidate.placeId,
+        itemIds: ['entry'],
+        startAt: `2026-12-07T${String(index + 8).padStart(2, '0')}:00:00+07:00`,
+        endAt: `2026-12-07T${String(index + 8).padStart(2, '0')}:30:00+07:00`
+      }))
+    },
+    run: { toolCalls: 10, repairRounds: 0, elapsedMs: 2_000, limitHit: null }
   });
 
   const firstRequest = api.handle({
@@ -172,9 +184,9 @@ test('a late confirmation cannot overwrite the winning schedule or later manual 
   const manualEdit = {
     stops: [{
       placeId: 'place-1',
-      itemId: 'manual-item',
-      startAt: '2026-12-07T18:00:00.000Z',
-      endAt: '2026-12-07T19:00:00.000Z'
+      itemIds: ['manual-item'],
+      startAt: '2026-12-07T18:00:00+07:00',
+      endAt: '2026-12-07T19:00:00+07:00'
     }]
   };
   assert.equal((await api.handle({
@@ -189,4 +201,32 @@ test('a late confirmation cannot overwrite the winning schedule or later manual 
   assert.equal(staleResponse.status, 409);
   assert.equal(staleResponse.body.type, 'https://ai-travel-planner.example/problems/candidate-review-complete');
   assert.deepEqual(drafts.get('plan-1').schedule, manualEdit);
+});
+
+test('a phase B limit warning is shown and stored with the draft', async () => {
+  const { api, drafts } = fixture({
+    buildSchedule({ candidates }) {
+      return {
+        schedule: {
+          stops: candidates.map((candidate, index) => ({
+            placeId: candidate.placeId,
+            itemIds: ['entry'],
+            startAt: `2026-12-07T${String(index + 8).padStart(2, '0')}:00:00+07:00`,
+            endAt: `2026-12-07T${String(index + 8).padStart(2, '0')}:30:00+07:00`
+          }))
+        },
+        run: { toolCalls: 12, repairRounds: 1, elapsedMs: 5_000, limitHit: 'tool-calls' }
+      };
+    }
+  });
+  const response = await api.handle({
+    method: 'POST',
+    path: '/plans/plan-1/candidates/confirm',
+    userId: 'linh',
+    body: { pinnedPlaceIds: ['place-1'], removedPlaceIds: ['place-2'] }
+  });
+  assert.equal(response.status, 200);
+  assert.equal(response.body.run.limitHit, 'tool-calls');
+  assert.match(response.body.warning, /tool-call limit/i);
+  assert.equal(drafts.get('plan-1').run.limitHit, 'tool-calls');
 });
