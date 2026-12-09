@@ -1,0 +1,126 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="description" content="Review AI Travel Planner candidates before building a group schedule.">
+    <title>Trip shortlist | AI Travel Planner</title>
+    <link rel="stylesheet" href="/styles.css">
+    <script type="module" src="/app.js"></script>
+  </head>
+  <body>
+    <header class="site-header">
+      <a class="brand" href="/">AI Travel Planner</a>
+      <span class="step-label" id="step-label">Step 1 of 2</span>
+    </header>
+
+    <main>
+      <section class="intro" aria-labelledby="page-title">
+        <p class="eyebrow">Group trip draft</p>
+        <h1 id="page-title">Choose the places worth scheduling</h1>
+        <p class="lede">The agent scored each place against your group's interests. Pin the essentials, remove the misses, then confirm the shortlist.</p>
+      </section>
+
+      <div id="limit-warning" class="alert alert-danger" role="alert" hidden></div>
+      <div id="status" class="alert" role="status">Loading candidate places...</div>
+
+      <section id="candidate-review" aria-labelledby="candidate-heading" hidden>
+        <div class="section-heading">
+          <div>
+            <p class="eyebrow">First confirmation</p>
+            <h2 id="candidate-heading">Candidate places</h2>
+          </div>
+          <p id="selection-summary" class="selection-summary"></p>
+        </div>
+        <div id="candidate-grid" class="candidate-grid"></div>
+        <div class="action-bar">
+          <p>Pinned places must appear in the schedule. Removed places cannot appear.</p>
+          <button id="confirm-candidates" class="primary-button" type="button">Confirm shortlist</button>
+        </div>
+      </section>
+
+      <section id="schedule-review" aria-labelledby="schedule-heading" hidden>
+        <div class="section-heading">
+          <div>
+            <p class="eyebrow">Second confirmation</p>
+            <h2 id="schedule-heading">Review the schedule</h2>
+          </div>
+          <div class="spending-summary">
+            <div class="spending-card">
+              <span>Per person</span>
+              <strong id="per-person-spending">Not available</strong>
+            </div>
+            <div class="spending-card">
+              <span id="group-spending-label">Group total</span>
+              <strong id="group-spending">Not available</strong>
+            </div>
+            <p id="spending-limits">Limits are not available.</p>
+          </div>
+        </div>
+        <p class="review-instructions">Edit any stop before Save. The backend checks the exact schedule below before anyone else can see it.</p>
+        <div class="schedule-table-wrap">
+          <table class="schedule-table">
+            <thead>
+              <tr>
+                <th scope="col">Place</th>
+                <th scope="col">Items</th>
+                <th scope="col">Starts</th>
+                <th scope="col">Ends</th>
+                <th scope="col"><span class="visually-hidden">Remove</span></th>
+              </tr>
+            </thead>
+            <tbody id="schedule-rows"></tbody>
+          </table>
+        </div>
+        <button id="add-stop" class="secondary-button" type="button">Add stop</button>
+        <div class="action-bar">
+          <p id="sharing-note">This draft is private until Save passes backend validation.</p>
+          <div class="action-group">
+            <button id="update-estimate" class="secondary-button" type="button">Update estimate</button>
+            <button id="save-schedule" class="primary-button" type="button">Save and share</button>
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <footer class="site-footer">
+      <p>Place, map, media, and weather data credits</p>
+      <nav aria-label="Data credits">
+        <a href="https://www.openstreetmap.org/copyright" rel="noreferrer">OpenStreetMap</a>
+        <a href="https://commons.wikimedia.org/" rel="noreferrer">Wikimedia</a>
+        <a href="https://open-meteo.com/" rel="noreferrer">Open-Meteo</a>
+        <a href="https://project-osrm.org/" rel="noreferrer">OSRM</a>
+      </nav>
+    </footer>
+
+    <template id="candidate-template">
+      <article class="candidate-card">
+        <div class="candidate-topline">
+          <span class="time-chip"></span>
+          <span class="score"></span>
+        </div>
+        <h3></h3>
+        <p class="reasoning"></p>
+        <div class="candidate-actions" aria-label="Candidate decision">
+          <button class="decision-button pin-button" type="button" aria-pressed="false">Pin</button>
+          <button class="decision-button remove-button" type="button" aria-pressed="false">Remove</button>
+        </div>
+      </article>
+    </template>
+
+    <template id="schedule-row-template">
+      <tr>
+        <td><select class="place-id" aria-label="Place" required></select></td>
+        <td>
+          <fieldset class="item-options">
+            <legend class="visually-hidden">Choose items</legend>
+            <div class="item-options-list"></div>
+          </fieldset>
+        </td>
+        <td><input class="start-at" type="datetime-local" aria-label="Start time in Vietnam" step="60" autocomplete="off" required></td>
+        <td><input class="end-at" type="datetime-local" aria-label="End time in Vietnam" step="60" autocomplete="off" required></td>
+        <td><button class="remove-stop" type="button" aria-label="Remove stop">Remove</button></td>
+      </tr>
+    </template>
+  </body>
+</html>

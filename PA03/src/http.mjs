@@ -46,7 +46,10 @@ export function createHttpServer(app, { authenticate = () => null, maxBodyBytes 
       }
       if (reply.destroyed || reply.writableEnded) return;
       reply.writeHead(result.status, result.headers);
-      reply.end(JSON.stringify(result.body));
+      const payload = typeof result.body === 'string' || Buffer.isBuffer(result.body)
+        ? result.body
+        : JSON.stringify(result.body);
+      reply.end(payload);
     } catch (error) {
       if (reply.destroyed || reply.writableEnded) return;
       if (request.aborted) {
