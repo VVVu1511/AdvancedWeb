@@ -60,10 +60,19 @@ test('session identity ignores request bodies and logout invalidates the cookie'
   assert.equal(sessions.authenticate({ headers: { cookie } }), null);
 });
 
-test('expired sessions are rejected', async () => {
+test('login uses asynchronous password work', async () => {
+  const { sessions } = fixture();
+  const login = sessions.login('linh1@example.test', 'PA3-demo-1!');
+  assert.equal(login instanceof Promise, true);
+  assert.equal((await login).userId, 'demo-linh');
+});
+
+test('expired sessions are rejected and swept during a later login', async () => {
   let current = 1_000;
   const sessions = new SessionStore({ accounts, ttlMs: 50, secureCookies: false, now: () => current });
-  const { cookie } = sessions.login('linh1@example.test', 'PA3-demo-1!');
+  const { cookie } = await sessions.login('linh1@example.test', 'PA3-demo-1!');
   current = 1_051;
   assert.equal(sessions.authenticate({ headers: { cookie } }), null);
+  await sessions.login('thai2@example.test', 'PA3-demo-2!');
+  assert.equal(sessions.size, 1);
 });

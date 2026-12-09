@@ -59,6 +59,8 @@ test('the deployment serves browser assets without exposing a model key variable
 
   const formModule = await fetch(`${url}/schedule-form.mjs`);
   assert.equal(formModule.status, 200);
+  const sessionModule = await fetch(`${url}/session-generation.mjs`);
+  assert.equal(sessionModule.status, 200);
   const timeModule = await fetch(`${url}/src/vn-time.mjs`);
   assert.equal(timeModule.status, 200);
 }));

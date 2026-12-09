@@ -4,6 +4,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import test from 'node:test';
 import { GroupStore } from '../src/groups.mjs';
+import { JsonMapStore } from '../src/json-map-store.mjs';
 import { loadIntegration, loadTestAccounts, seedTestGroup } from '../src/server-config.mjs';
 
 const configuredAccounts = new URL('../config/test-accounts.json', import.meta.url);
@@ -34,6 +35,25 @@ test('the four test accounts are seeded into one capped group', async () => {
   assert.equal(group.members.length, 4);
   assert.equal(group.totalCapVnd, 4_000_000);
   assert.equal(group.members.every((member) => member.spendingCapVnd === 1_000_000), true);
+});
+
+test('seeded group identity and memberships survive a store restart', async () => {
+  const directory = await mkdtemp(join(tmpdir(), 'pa3-groups-'));
+  try {
+    const accounts = await loadTestAccounts(configuredAccounts);
+    const file = join(directory, 'groups.json');
+    const firstStore = new JsonMapStore(file);
+    const firstGroups = new GroupStore({ storage: firstStore });
+    const first = seedTestGroup(firstGroups, accounts, { totalCapVnd: 4_000_000, personalCapVnd: 1_000_000 });
+
+    const restartedGroups = new GroupStore({ storage: new JsonMapStore(file) });
+    const restored = seedTestGroup(restartedGroups, accounts, { totalCapVnd: 4_000_000, personalCapVnd: 1_000_000 });
+    assert.equal(restored.id, first.id);
+    assert.deepEqual(restored.members.map((member) => member.userId).sort(), accounts.map((account) => account.userId).sort());
+    assert.equal(restartedGroups.view(first.id, accounts[1].userId).id, first.id);
+  } finally {
+    await rm(directory, { recursive: true, force: true });
+  }
 });
 
 test('production integration is required while local startup fails safely on agent calls', async () => {
