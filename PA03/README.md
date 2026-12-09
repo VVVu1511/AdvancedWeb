@@ -15,6 +15,16 @@ npm test
 
 The same command runs in `.github/workflows/pa03-quality-gate.yml` for pull requests to `main`.
 
+## Local server
+
+```sh
+npm start
+```
+
+The server loads the published data, creates the four public test accounts in `config/test-accounts.json`, seeds one capped group, and stores drafts under `PA3_STATE_DIR`. `.env.example` documents the available environment variables. Login uses an HttpOnly same-site cookie. Development mode starts without an agent so the browser, sessions, groups, and health check can be tested. An agent call fails with a controlled error.
+
+Production mode requires `PA3_INTEGRATION_MODULE`. That module must export `buildSchedule` and the fixed `validateForSave`; the server refuses to start without both. This prevents an incomplete deployment from being used as submission evidence.
+
 ## Data
 
 The current dataset is `atp-data-export/`, checked on 24/11/2026 and exported on 03/12/2026. It contains 150 places, 602 menu items, and the asymmetric motorbike travel matrix. `test/published-data.test.mjs` pins the published files by SHA-256 so formatting or line-ending changes fail the test suite.
@@ -42,4 +52,4 @@ Pass both stores to `createConfirmationApi`. The host must persist that director
 
 ## Agent command and deployment
 
-The agent command, model name, measured cost, committed JSONL run, deployment URL, and four test accounts remain pending. Add them only after the real agent and T4 evaluation work are merged and verified.
+The agent command, model name, measured cost, committed JSONL run, deployment URL, and recording remain pending. The four public test accounts are configured and ready for deployment.
