@@ -1,4 +1,5 @@
 import { validatePlanForSave } from './plan-validator.mjs';
+import { RULES, validatePlanShape } from './plan-schema.mjs';
 
 const problemBase = 'https://ai-travel-planner.example/problems/';
 
@@ -6,12 +7,13 @@ function response(status, body, contentType = 'application/json') {
   return { status, headers: { 'content-type': contentType }, body };
 }
 
-function problem(status, type, detail) {
+function problem(status, type, detail, extra = {}) {
   return response(status, {
     status,
     type: `${problemBase}${type}`,
     title: type.replaceAll('-', ' '),
-    detail
+    detail,
+    ...extra
   }, 'application/problem+json');
 }
 
@@ -57,13 +59,48 @@ function selection(body, candidates) {
   return { pinnedPlaceIds: [...pinned], removedPlaceIds: [...removed], candidates: selected };
 }
 
-function scheduleHonorsSelection(schedule, confirmed) {
-  if (!schedule || typeof schedule !== 'object' || !Array.isArray(schedule.stops) || !schedule.stops.length) return false;
+function selectionIssue(schedule, confirmed) {
+  if (!confirmed) return null;
   const stopPlaceIds = new Set(schedule.stops.map((stop) => stop?.placeId));
-  const selectedIds = new Set(confirmed.candidates.map((candidate) => candidate.placeId));
-  return confirmed.pinnedPlaceIds.every((placeId) => stopPlaceIds.has(placeId))
-    && confirmed.removedPlaceIds.every((placeId) => !stopPlaceIds.has(placeId))
-    && [...stopPlaceIds].every((placeId) => selectedIds.has(placeId));
+  const missingPins = confirmed.pinnedPlaceIds.filter((placeId) => !stopPlaceIds.has(placeId));
+  const restoredRemovals = confirmed.removedPlaceIds.filter((placeId) => stopPlaceIds.has(placeId));
+  if (!missingPins.length && !restoredRemovals.length) return null;
+  const details = [];
+  if (missingPins.length) details.push(`Keep pinned place${missingPins.length === 1 ? '' : 's'}: ${missingPins.join(', ')}.`);
+  if (restoredRemovals.length) details.push(`Remove place${restoredRemovals.length === 1 ? '' : 's'}: ${restoredRemovals.join(', ')}.`);
+  return { rule: RULES.SELECTION, detail: details.join(' ') };
+}
+
+function reviewIssue(schedule, confirmed) {
+  const shape = validatePlanShape(schedule);
+  return shape.issues[0] ?? selectionIssue(schedule, confirmed);
+}
+
+const limitNames = Object.freeze({
+  'tool-calls': '12 tool-call',
+  'repair-rounds': '2 repair-round',
+  time: '90-second'
+});
+
+function validRun(run) {
+  return Boolean(
+    run
+    && Number.isInteger(run.toolCalls)
+    && run.toolCalls >= 0
+    && run.toolCalls <= 12
+    && Number.isInteger(run.repairRounds)
+    && run.repairRounds >= 0
+    && run.repairRounds <= 2
+    && Number.isInteger(run.elapsedMs)
+    && run.elapsedMs >= 0
+    && run.elapsedMs <= 90_000
+    && (run.limitHit === null || Object.hasOwn(limitNames, run.limitHit))
+  );
+}
+
+function runWarning(run, legacyWarning = null) {
+  if (run?.limitHit) return `The agent reached the ${limitNames[run.limitHit]} limit. This draft cannot be shared.`;
+  return legacyWarning;
 }
 
 export function calculatePerPersonSpending(plan, catalog) {
@@ -71,9 +108,10 @@ export function calculatePerPersonSpending(plan, catalog) {
   let totalVnd = 0;
   for (const stop of plan.stops) {
     const place = catalog.place(stop?.placeId);
-    const item = place?.menu?.find((candidate) => candidate.id === stop?.itemId);
-    if (!place || !item) return null;
-    totalVnd += place.ticketPriceVnd + item.priceVnd;
+    const itemIds = Array.isArray(stop?.itemIds) ? stop.itemIds : [];
+    const items = itemIds.map((itemId) => place?.menu?.find((candidate) => candidate.id === itemId));
+    if (!place || !items.length || items.some((item) => !item)) return null;
+    totalVnd += place.ticketPriceVnd + items.reduce((total, item) => total + item.priceVnd, 0);
   }
   return totalVnd;
 }
@@ -82,7 +120,8 @@ function scheduleReview(draft, catalog) {
   return {
     planId: draft.id,
     phase: draft.phase,
-    warning: draft.warning ?? null,
+    run: draft.run ? structuredClone(draft.run) : null,
+    warning: runWarning(draft.run, draft.warning ?? null),
     schedule: structuredClone(draft.schedule),
     perPersonSpendingVnd: calculatePerPersonSpending(draft.schedule, catalog)
   };
@@ -98,7 +137,7 @@ function validationProblem(issue) {
   }, 'application/problem+json');
 }
 
-export function createConfirmationApi({ groups, drafts = new Map(), sharedPlans = new Map(), catalog, buildSchedule }) {
+export function createConfirmationApi({ groups, drafts = new Map(), sharedPlans = new Map(), catalog, buildSchedule, validateForSave = validatePlanForSave }) {
   if (!groups || typeof groups.view !== 'function') throw new TypeError('A group store is required.');
   if (typeof buildSchedule !== 'function') throw new TypeError('A schedule builder is required.');
 
@@ -133,7 +172,8 @@ export function createConfirmationApi({ groups, drafts = new Map(), sharedPlans 
         return response(200, {
           planId: draft.id,
           phase: draft.phase ?? 'candidate-review',
-          warning: draft.warning ?? null,
+          run: draft.run ? structuredClone(draft.run) : null,
+          warning: runWarning(draft.run, draft.warning ?? null),
           candidates: structuredClone(draft.candidates)
         });
       }
@@ -147,14 +187,15 @@ export function createConfirmationApi({ groups, drafts = new Map(), sharedPlans 
         const confirmed = selection(body, draft.candidates);
         if (!confirmed) return problem(422, 'invalid-candidate-selection', 'Pins and removals must be distinct places from this draft, with at least one place retained.');
 
-        let schedule;
+        let build;
         try {
-          schedule = await buildSchedule({
+          build = await buildSchedule({
             planId: draft.id,
             ownerId: draft.ownerId,
             groupId: draft.groupId,
             candidates: structuredClone(confirmed.candidates),
-            pinnedPlaceIds: [...confirmed.pinnedPlaceIds]
+            pinnedPlaceIds: [...confirmed.pinnedPlaceIds],
+            run: draft.run ? structuredClone(draft.run) : null
           });
         } catch {
           return problem(502, 'schedule-build-failed', 'The agent could not build a schedule from the confirmed places.');
@@ -163,15 +204,18 @@ export function createConfirmationApi({ groups, drafts = new Map(), sharedPlans 
         if (currentDraft !== draft || (currentDraft.phase && currentDraft.phase !== 'candidate-review')) {
           return problem(409, 'candidate-review-complete', 'Candidate choices have already been confirmed.');
         }
-        if (!scheduleHonorsSelection(schedule, confirmed)) {
-          return problem(502, 'agent-selection-violation', 'The generated schedule did not preserve every pin and removal.');
+        if (!build || typeof build !== 'object' || !validRun(build.run)) {
+          return problem(502, 'schedule-build-failed', 'The agent returned an invalid schedule or run record.');
         }
+        const generatedIssue = reviewIssue(build.schedule, confirmed);
+        if (generatedIssue) return validationProblem(generatedIssue);
 
         draft.selection = {
           pinnedPlaceIds: [...confirmed.pinnedPlaceIds],
           removedPlaceIds: [...confirmed.removedPlaceIds]
         };
-        draft.schedule = structuredClone(schedule);
+        draft.schedule = structuredClone(build.schedule);
+        draft.run = structuredClone(build.run);
         draft.phase = 'schedule-review';
         drafts.set(draft.id, draft);
         return response(200, scheduleReview(draft, catalog));
@@ -182,15 +226,11 @@ export function createConfirmationApi({ groups, drafts = new Map(), sharedPlans 
         const draft = ownedDraft(drafts, scheduleRoute[1], userId);
         if (!draft) return problem(404, 'plan-not-found', 'No owned draft exists.');
         if (draft.phase !== 'schedule-review') return problem(409, 'schedule-review-unavailable', 'Confirm candidate places before editing the schedule.');
-        if (
-          !body
-          || typeof body !== 'object'
-          || !Array.isArray(body.stops)
-          || !body.stops.length
-          || body.stops.some((stop) => !stop || typeof stop !== 'object' || Array.isArray(stop))
-        ) {
-          return problem(422, 'invalid-schedule-draft', 'A schedule draft must contain at least one stop.');
+        const editIssue = reviewIssue(body, draft.selection);
+        if (editIssue?.rule === RULES.SCHEMA) {
+          return problem(422, 'invalid-schedule-draft', editIssue.detail, { rule: editIssue.rule, path: editIssue.path });
         }
+        if (editIssue) return validationProblem(editIssue);
         draft.schedule = structuredClone(body);
         drafts.set(draft.id, draft);
         return response(200, scheduleReview(draft, catalog));
@@ -212,10 +252,13 @@ export function createConfirmationApi({ groups, drafts = new Map(), sharedPlans 
         const draft = ownedDraft(drafts, saveRoute[1], userId);
         if (!draft) return problem(404, 'plan-not-found', 'No owned draft exists.');
         if (draft.phase !== 'schedule-review') return problem(409, 'schedule-review-unavailable', 'Confirm candidate places before saving the schedule.');
-        if (draft.warning) return problem(409, 'limit-warning-draft', 'A draft returned after an agent limit cannot be shared. Start a new run.');
+        const warning = runWarning(draft.run, draft.warning ?? null);
+        if (warning) return problem(409, 'limit-warning-draft', warning, { rule: RULES.LIMIT_WARNING });
+        const saveIssue = reviewIssue(body, draft.selection);
+        if (saveIssue) return validationProblem(saveIssue);
         if (!catalog) return problem(503, 'catalog-unavailable', 'The checked place catalog is unavailable.');
         const group = groups.view(draft.groupId, userId);
-        const issues = validatePlanForSave({ plan: body, catalog, group });
+        const issues = await validateForSave({ plan: body, catalog, group, draft });
         if (issues.length) return validationProblem(issues[0]);
 
         draft.schedule = structuredClone(body);
