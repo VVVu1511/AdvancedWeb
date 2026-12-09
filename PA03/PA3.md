@@ -14,10 +14,10 @@ The four accounts must contain no real personal data. Verify candidate review wi
 
 ## Place data
 
-- Current version: `team-fallback-2026-12-07`.
-- Current file: `data/dataset.json`.
-- Status: this is team fallback data. Replace it with the product owners' published checked dataset if available, then update the version here without changing the published file.
-- Product credits: OpenStreetMap, Wikimedia, and Open-Meteo. The confirmation UI displays all three credits.
+- Current version: product owners' `atp-data-export`, checked 24/11/2026 and exported 03/12/2026.
+- Current directory: `atp-data-export/`.
+- Integrity: `test/published-data.test.mjs` checks the four published files byte for byte by SHA-256.
+- Product credits: OpenStreetMap, Wikimedia, Open-Meteo, and OSRM. The confirmation UI displays all four credits.
 
 ## Agent command and committed run
 
@@ -47,14 +47,15 @@ The Linh workstream currently covers candidate confirmation, editable schedule r
 ## Repository evidence
 
 - Pull request: <https://github.com/VVVu1511/AdvancedWeb/pull/8>
-- Current local result: 43 offline tests pass on Node.js 22.
+- Current local result: 95 offline tests pass on Node.js 22 or newer.
 - PA03 CI workflow: `.github/workflows/pa03-quality-gate.yml`.
+- Required-check request for the repository owner: <https://github.com/VVVu1511/AdvancedWeb/pull/8#issuecomment-7537311595>.
 - Durable plan adapter: `src/json-map-store.mjs`. It writes atomic JSON snapshots and reloads them after restart.
 - Agent handoff contract: `docs/confirmation-contract.md`.
 
 ## Final release checklist
 
-- Merge the real agent and connect its draft output through `docs/confirmation-contract.md`.
+- Merge the real agent and connect its draft output through `docs/contracts.md` C6 and `docs/confirmation-contract.md`.
 - Configure `JsonMapStore` for both draft and shared-plan files in the production runtime, on persistent storage supplied by the host.
 - Add the production start command and hosting configuration after agent integration.
 - Verify all four test accounts on the public URL.

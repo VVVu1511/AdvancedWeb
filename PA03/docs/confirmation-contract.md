@@ -12,7 +12,8 @@ The agent service inserts a draft into the `drafts` store passed to `createConfi
   ownerId: 'verified-session-user-id',
   groupId: 'verified-session-group-id',
   phase: 'candidate-review',
-  warning: null,
+  budget: { kind: 'group', totalVnd: 4000000, memberCapsVnd: [1000000, 900000] },
+  run: { toolCalls: 5, repairRounds: 0, elapsedMs: 1200, limitHit: null },
   candidates: [
     {
       placeId: 'checked-place-id',
@@ -27,7 +28,9 @@ The agent service inserts a draft into the `drafts` store passed to `createConfi
 
 `candidates` must contain 8 to 12 distinct checked place IDs. Scores are between 0 and 10. `ownerId` and `groupId` come from the authenticated session, not model arguments.
 
-If the agent reaches the repair, tool-call, or time limit, set `warning` to the visible red warning. The user may inspect and edit that best draft, but `POST /plans/{id}/save` refuses to share it.
+The schedule shape is `{ stops: [{ placeId, itemIds, startAt, endAt }] }`. Times include an explicit offset. The browser always displays and writes Vietnam time (`+07:00`). Spending comes only from `computeSpending` in contract C2.
+
+If the agent reaches the repair, tool-call, or time limit, set `run.limitHit`. The user may inspect and edit that best draft, but the screen shows a red warning and `POST /plans/{id}/save` refuses to share it with rule `limit-warning`.
 
 ## Schedule callback
 
@@ -39,11 +42,14 @@ Pass `buildSchedule` to `createConfirmationApi`. It may be asynchronous and rece
   ownerId,
   groupId,
   candidates,
-  pinnedPlaceIds
+  pinnedPlaceIds,
+  run
 }
 ```
 
-`candidates` already excludes every removed place. The returned schedule must contain every pinned place, no removed place, and no place outside the confirmed shortlist. The confirmation API verifies those rules before advancing to schedule review.
+`candidates` already excludes every removed place. Return `{ schedule, run }`, with the counters accumulated across both phases. The schedule must contain every pinned place and no removed place. The confirmation API repeats the strict shape and selection checks on the generated schedule, every manual edit, and the exact Save body.
+
+The schedule review response includes retained candidate places and their real menu items. The browser presents place names and menu checkboxes with prices instead of raw ID inputs.
 
 ## Browser and direct-request routes
 
@@ -62,4 +68,4 @@ Unauthorized draft reads return `404` so the endpoint does not reveal that anoth
 
 Save calls `validatePlanForSave` on the exact user-edited request body. A failure returns RFC 9457 problem details with the named `rule`, and no shared plan is created. A successful first Save returns `201`. Later Save requests from the owner return `200` with the original shared schedule and do not create or overwrite another schedule.
 
-The API defaults to in-memory maps. For deployment, create separate `JsonMapStore` instances for drafts and shared plans and pass them to `createConfirmationApi`. Every candidate confirmation, manual edit, and successful Save calls `set`, so the JSON snapshots survive process restarts. Put both files on persistent host storage, not an ephemeral container filesystem.
+The API defaults to in-memory maps. For deployment, create separate `JsonMapStore` instances for drafts and shared plans and pass them to `createConfirmationApi`. Every candidate confirmation, manual edit, and successful Save calls `set`, so the JSON snapshots survive process restarts. Put both files on persistent host storage, not an ephemeral container filesystem. Run one server instance only; this JSON adapter does not coordinate concurrent processes.

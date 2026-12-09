@@ -1,6 +1,6 @@
 # AI Travel Planner PA#3
 
-This directory contains the checked-place catalog, group caps, backend Save validator, and Linh's two-stage confirmation flow. The real-model agent and evaluation command have not landed on `PA03` yet, so this branch is not ready for public deployment or submission.
+This directory contains the product owners' published place data, shared contracts, group caps, backend Save validator, and Linh's two-stage confirmation flow. The real-model agent and evaluation command have not landed on `PA03` yet, so this branch is not ready for public deployment or submission.
 
 ## Requirements
 
@@ -17,7 +17,9 @@ The same command runs in `.github/workflows/pa03-quality-gate.yml` for pull requ
 
 ## Data
 
-The current dataset version is `team-fallback-2026-12-07` in `data/dataset.json`. It is fallback data, not the product owners' published set. The browser credits OpenStreetMap, Wikimedia, and Open-Meteo.
+The current dataset is `atp-data-export/`, checked on 24/11/2026 and exported on 03/12/2026. It contains 150 places, 602 menu items, and the asymmetric motorbike travel matrix. `test/published-data.test.mjs` pins the published files by SHA-256 so formatting or line-ending changes fail the test suite.
+
+The browser credits OpenStreetMap, Wikimedia, Open-Meteo, and OSRM.
 
 Do not edit published data or `eval.mjs` after the team receives them. Record the exact dataset version in `PA3.md`.
 
@@ -35,6 +37,8 @@ const sharedPlans = new JsonMapStore('/persistent-state/shared-plans.json');
 ```
 
 Pass both stores to `createConfirmationApi`. The host must persist that directory across restarts.
+
+`JsonMapStore` supports one Node.js server process. The deployment must run one instance and mount `/persistent-state` on a persistent volume. Do not run several instances against the same JSON files. Move the stores to a database before scaling horizontally.
 
 ## Agent command and deployment
 

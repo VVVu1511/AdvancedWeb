@@ -14,6 +14,11 @@ Parts: candidate confirmation, schedule confirmation, sharing and Save gate, dep
 4. The HTTP boundary always JSON-encoded response bodies, which would send HTML with surrounding quotes. I changed it to send string and buffer bodies directly while preserving JSON encoding for API objects. Evidence: commits `3f94213` and `7d3f527`.
 5. Copilot found that overlapping confirmations could overwrite a winning schedule, non-finite scores could reach the browser, null stops could break reload, and removed-card opacity reduced contrast. I added reproductions for each case, then rechecked the live draft after the asynchronous build, tightened input checks, and kept removed-card text at full opacity. Evidence: commit `8ce5112`.
 6. The first confirmation store used process memory only. I added `JsonMapStore`, persisted every draft phase change, and tested reload with a new store instance. The deployment still needs a host volume or database path, but the confirmation API no longer assumes a plain `Map`.
+7. After the product owners' data arrived, Thái's required-fixes review showed that phase-B warnings were lost and manual edits could restore removed places. Tests in `49a866a` reproduce those paths. `790e0bf` stores the C6 run record, blocks warning drafts, and applies C3 plus selection checks to generation, edits, and Save.
+8. The first review total used the fallback ticket field and one item. Tests in `1ab888c` move the flow to the published-data fixture, cover several `itemIds`, group limits, and individual trips. `c7bbe13` replaces the local arithmetic with C2 `computeSpending`.
+9. Browser times previously followed the viewer's time zone and rows exposed raw IDs. Tests in `bcfd43a` fix the expected Vietnam display and menu delivery. `a8d497a` uses C4 time conversion, sends `+07:00`, and renders retained places with priced menu checkboxes. Tests `4c832d2` and fix `2bb2d95` add visible group totals and both spending limits.
+
+Commits `be12f81`, `7c5b35d`, and `9b41e94` have the same timestamp because Codex ran three sequential `git commit` commands in one automated terminal batch and Git records commit time to the second. Their parent chain and separate diffs preserve the actual order. The history was not rebased, rebuilt, or force-pushed.
 
 ### Rejected
 
