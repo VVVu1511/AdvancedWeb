@@ -32,7 +32,11 @@ async function fixture({ run = { toolCalls: 8, repairRounds: 0, elapsedMs: 1_000
     phase: 'schedule-review',
     run,
     budget: { kind: 'group', totalVnd: 500_000, memberCapsVnd: [200_000, 200_000] },
-    candidates: [],
+    candidates: [
+      { placeId: 'f01', name: 'Fixture Museum', score: 9, reasoning: 'Checked museum.' },
+      { placeId: 'f02', name: 'Fixture Cafe', score: 8, reasoning: 'Checked cafe.' },
+      { placeId: 'f03', name: 'Fixture Park', score: 7, reasoning: 'Checked park.' }
+    ],
     schedule: structuredClone(museum)
   }]]);
   const api = createConfirmationApi({
@@ -60,6 +64,14 @@ test('the owner can review the schedule and code-calculated per-person spending 
   assert.equal(ownerResponse.body.spending.perPersonLimitVnd, 200_000);
   assert.equal(ownerResponse.body.spending.groupTotalLimitVnd, 500_000);
   assert.deepEqual(ownerResponse.body.spending.perStop, [{ placeId: 'f01', itemIds: ['f01-m1'], perPersonVnd: 60_000 }]);
+  assert.deepEqual(ownerResponse.body.placeOptions[0], {
+    placeId: 'f01',
+    name: 'Fixture Museum',
+    menu: [
+      { itemId: 'f01-m1', name: 'Adult ticket', priceVnd: 60_000 },
+      { itemId: 'f01-m2', name: 'Student ticket', priceVnd: 30_000 }
+    ]
+  });
   assert.deepEqual(ownerResponse.body.schedule, museum);
 });
 

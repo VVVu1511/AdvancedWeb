@@ -32,6 +32,7 @@ test('the deployment serves the confirmation UI as HTML without JSON quoting', a
   assert.match(body, /OpenStreetMap/);
   assert.match(body, /Wikimedia/);
   assert.match(body, /Open-Meteo/);
+  assert.match(body, /class="item-options"/);
   assert.equal(body.startsWith('"'), false);
 }));
 
@@ -49,6 +50,11 @@ test('the deployment serves browser assets without exposing a model key variable
   const removedCardRule = css.match(/\.candidate-card\[data-decision="removed"\]\s*\{([^}]*)\}/)?.[1];
   assert.ok(removedCardRule);
   assert.doesNotMatch(removedCardRule, /opacity\s*:/);
+
+  const formModule = await fetch(`${url}/schedule-form.mjs`);
+  assert.equal(formModule.status, 200);
+  const timeModule = await fetch(`${url}/src/vn-time.mjs`);
+  assert.equal(timeModule.status, 200);
 }));
 
 test('the deployment exposes a health check and delegates API requests', async () => withServer(async (url) => {
