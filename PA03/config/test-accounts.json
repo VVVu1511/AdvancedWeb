@@ -1,0 +1,6 @@
+[
+  { "userId": "demo-linh", "email": "linh1@example.test", "password": "PA3-Linh-2026!" },
+  { "userId": "demo-thai", "email": "thai2@example.test", "password": "PA3-Thai-2026!" },
+  { "userId": "demo-vu", "email": "vu3@example.test", "password": "PA3-Vu-2026!" },
+  { "userId": "demo-member", "email": "member4@example.test", "password": "PA3-Member-2026!" }
+]
