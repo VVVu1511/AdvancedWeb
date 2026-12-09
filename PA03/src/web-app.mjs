@@ -14,6 +14,7 @@ const assets = new Map([
   ['/index.html', { file: 'index.html', contentType: 'text/html; charset=utf-8', cacheControl: 'no-cache' }],
   ['/app.js', { file: 'app.js', contentType: 'text/javascript; charset=utf-8', cacheControl: 'public, max-age=300' }],
   ['/schedule-form.mjs', { file: 'schedule-form.mjs', contentType: 'text/javascript; charset=utf-8', cacheControl: 'public, max-age=300' }],
+  ['/session-generation.mjs', { file: 'session-generation.mjs', contentType: 'text/javascript; charset=utf-8', cacheControl: 'public, max-age=300' }],
   ['/src/vn-time.mjs', { file: 'vn-time.mjs', source: true, contentType: 'text/javascript; charset=utf-8', cacheControl: 'public, max-age=300' }],
   ['/styles.css', { file: 'styles.css', contentType: 'text/css; charset=utf-8', cacheControl: 'public, max-age=300' }]
 ]);

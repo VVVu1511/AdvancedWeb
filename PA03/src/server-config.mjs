@@ -30,6 +30,14 @@ export async function loadTestAccounts(file) {
 
 export function seedTestGroup(groups, accounts, { totalCapVnd, personalCapVnd }) {
   const [owner, ...members] = accounts;
+  const existing = groups.findOwned(owner.userId);
+  if (existing) {
+    const expectedMembers = new Set(accounts.map((account) => account.userId));
+    if (existing.members.length !== expectedMembers.size || existing.members.some((member) => !expectedMembers.has(member.userId))) {
+      throw new Error('The stored demo group does not match the configured test accounts.');
+    }
+    return existing;
+  }
   const created = groups.create({ ownerId: owner.userId, totalCapVnd });
   groups.setPersonalCap(created.id, owner.userId, owner.userId, personalCapVnd);
   for (const member of members) {

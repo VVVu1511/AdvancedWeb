@@ -16,7 +16,7 @@ await mkdir(stateDirectory, { recursive: true });
 
 const accounts = await loadTestAccounts(new URL('../config/test-accounts.json', import.meta.url));
 const data = await loadPlaceData(fileURLToPath(new URL('../atp-data-export/', import.meta.url)));
-const groups = new GroupStore();
+const groups = new GroupStore({ storage: new JsonMapStore(`${stateDirectory}/groups.json`) });
 const demoGroup = seedTestGroup(groups, accounts, { totalCapVnd: 4_000_000, personalCapVnd: 1_000_000 });
 const integration = await loadIntegration(process.env.PA3_INTEGRATION_MODULE, { required: production });
 const drafts = new JsonMapStore(`${stateDirectory}/drafts.json`);
