@@ -48,10 +48,10 @@ The Linh workstream currently covers candidate confirmation, editable schedule r
 ## Repository evidence
 
 - Pull request: <https://github.com/VVVu1511/AdvancedWeb/pull/8>
-- Current local result: 105 offline tests pass on Node.js 22 or newer.
+- Current local result: 109 offline tests pass on Node.js 22 or newer.
 - PA03 CI workflow: `.github/workflows/pa03-quality-gate.yml`.
 - Required-check request for the repository owner: <https://github.com/VVVu1511/AdvancedWeb/pull/8#issuecomment-7537311595>.
-- Durable plan adapter: `src/json-map-store.mjs`. It writes atomic JSON snapshots and reloads them after restart.
+- Durable state adapter: `src/json-map-store.mjs`. It atomically stores groups, drafts, and shared plans and reloads them after restart.
 - Session and application wiring: `src/session-api.mjs`, `src/application.mjs`, and `src/server.mjs`.
 - Agent handoff contract: `docs/confirmation-contract.md`.
 

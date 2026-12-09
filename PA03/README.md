@@ -21,7 +21,7 @@ The same command runs in `.github/workflows/pa03-quality-gate.yml` for pull requ
 npm start
 ```
 
-The server loads the published data, creates the four public test accounts in `config/test-accounts.json`, seeds one capped group, and stores drafts under `PA3_STATE_DIR`. `.env.example` documents the available environment variables. Login uses an HttpOnly same-site cookie. Development mode starts without an agent so the browser, sessions, groups, and health check can be tested. An agent call fails with a controlled error.
+The server loads the published data, creates the four public test accounts in `config/test-accounts.json`, seeds one capped group, and stores groups, drafts, and shared plans under `PA3_STATE_DIR`. Group IDs, memberships, caps, and invite links are restored before seeding, so saved group plans remain accessible after a restart. `.env.example` documents the available environment variables. Login uses an HttpOnly same-site cookie. Development mode starts without an agent so the browser, sessions, groups, and health check can be tested. An agent call fails with a controlled error.
 
 Production mode requires `PA3_INTEGRATION_MODULE`. That module must export `buildSchedule` and the fixed `validateForSave`; the server refuses to start without both. This prevents an incomplete deployment from being used as submission evidence.
 
