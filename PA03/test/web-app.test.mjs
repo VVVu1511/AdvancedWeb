@@ -33,6 +33,8 @@ test('the deployment serves the confirmation UI as HTML without JSON quoting', a
   assert.match(body, /Wikimedia/);
   assert.match(body, /Open-Meteo/);
   assert.match(body, /class="item-options"/);
+  assert.match(body, /id="group-spending"/);
+  assert.match(body, /id="spending-limits"/);
   assert.equal(body.startsWith('"'), false);
 }));
 
