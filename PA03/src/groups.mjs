@@ -75,6 +75,10 @@ export class GroupStore {
     return { id: group.id, ownerId: group.ownerId, totalCapVnd: group.totalCapVnd, members: [...group.members.values()].map((member) => ({ ...member })) };
   }
 
+  groupsOf(userId) {
+    return [...this.#groups.values()].filter((group) => group.members.has(userId)).map((group) => this.view(group.id, userId));
+  }
+
   findOwned(ownerId) {
     const group = [...this.#groups.values()].find((candidate) => candidate.ownerId === ownerId);
     return group ? this.view(group.id, ownerId) : null;
