@@ -4,22 +4,27 @@ import { createTools } from './agent-tools.mjs';
 import { RULES } from './plan-schema.mjs';
 import { createPlanValidator } from './plan-validation.mjs';
 import { validatePlanForSave } from './plan-validator.mjs';
-import { tripWindowIssues, validateTripRequest } from './trip-request.mjs';
+import { requestIssues, validateTripRequest } from './trip-request.mjs';
+import { formatVietnamInstant } from './vn-time.mjs';
 
 // The agent service (docs/contracts.md C11, docs/confirmation-contract.md).
 //
 //   POST /plans  { request: { dates, dayStart, dayEnd, interests?, start? },
 //                  party: 'group', groupId? }   or   { request, party: 'solo', budgetVnd }
 //
-// runs phase A (get_profile, search_places, get_menu, then the model scores)
-// and stores a private draft in the confirmation API's draft store. When the
-// owner confirms, the confirmation API calls buildSchedule, which runs phase B
-// on the same draft with the counters carried over. validateForSave is the
-// backend validator with the current weather, used by Save.
+// runs phase A (get_profile, search_places for each date, then the model
+// scores and frames the places) and stores a private draft in the
+// confirmation API's draft store. When the owner confirms, the confirmation
+// API calls buildSchedule, which runs phase B (code places the times) on the
+// same draft with the counters carried over. validateForSave is the backend
+// validator with the current weather, used by Save.
 //
 // The user comes from the authenticated session. The group and its caps come
 // from the group store, so a request body can never set an owner, a group
-// member or a cap. The model sees interests and place data only.
+// member or a cap. The server sets asOf, the day the plan is made in Vietnam,
+// so the forecast window is never the client's. The model sees members by
+// label (me, or m1, m2... in group order) with their interests, and place
+// data only.
 
 const problemBase = 'https://ai-travel-planner.example/problems/';
 const bodyKeys = new Set(['request', 'party', 'groupId', 'budgetVnd']);
@@ -55,6 +60,7 @@ export function createAgentService({
   newId = randomUUID,
   now,
   limits,
+  today = () => formatVietnamInstant(Date.now()).slice(0, 10),
   log = () => {}
 }) {
   if (!data || !groups || !drafts || !profiles || !model) throw new TypeError('The agent service needs data, groups, drafts, profiles and a model.');
@@ -63,9 +69,9 @@ export function createAgentService({
 
   const groupMembers = (groupId, userId) => groups.view(groupId, userId)?.members.map((member) => member.userId) ?? null;
 
-  function agentFor({ planId, start }) {
+  function agentFor({ planId, request }) {
     const forecast = currentWeather();
-    const tools = createTools({ data, profiles, groupMembers, weather: forecast, validatePlan: createValidator({ data, weather: forecast, start: start ?? null }) });
+    const tools = createTools({ data, profiles, groupMembers, weather: forecast, validatePlan: createValidator({ data, weather: forecast, start: request.start ?? null, request }) });
     return createAgent({
       tools,
       model,
@@ -97,6 +103,14 @@ export function createAgentService({
     return { budget: { kind: 'group', totalVnd: group.totalCapVnd, memberCapsVnd: group.members.map((member) => member.spendingCapVnd) }, groupId: group.id };
   }
 
+  // The session's member label and the party by label, in group order, with
+  // each member's own interests from their profile.
+  function partyFor(userId, groupId) {
+    const userIds = groupId ? groupMembers(groupId, userId) ?? [userId] : [userId];
+    const party = userIds.map((memberId, index) => ({ label: groupId ? `m${index + 1}` : 'me', interests: profiles.get(memberId).interests }));
+    return { member: party[userIds.indexOf(userId)].label, party };
+  }
+
   async function startPlan(userId, body) {
     if (!isPlainObject(body)) return problem(422, 'invalid-plan-request', 'The body must be an object.');
     const unknown = Object.keys(body).filter((key) => !bodyKeys.has(key));
@@ -104,10 +118,11 @@ export function createAgentService({
     if (body.party !== 'group' && body.party !== 'solo') return problem(422, 'invalid-plan-request', 'party must be "group" or "solo".');
     if (!isPlainObject(body.request)) return problem(422, 'invalid-plan-request', 'request must be an object.');
     if (Object.hasOwn(body.request, 'budget')) return problem(422, 'invalid-plan-request', 'The budget comes from your group caps or from budgetVnd, not from the request.');
+    if (Object.hasOwn(body.request, 'asOf')) return problem(422, 'invalid-plan-request', 'asOf is set by the server: it is the day the plan is made.');
 
     const found = budgetFor(userId, body);
     if (found.error) return found.error;
-    const request = { ...structuredClone(body.request), budget: found.budget };
+    const request = { ...structuredClone(body.request), budget: found.budget, asOf: today() };
     const checked = validateTripRequest(request, { data });
     if (!checked.ok) return problem(422, 'invalid-plan-request', checked.issues.map((issue) => `${issue.path}: ${issue.detail}`).join(' '), { issues: checked.issues });
 
@@ -115,10 +130,10 @@ export function createAgentService({
     running.add(userId);
     try {
       const planId = newId();
-      const ctx = { userId, groupId: found.groupId, budget: found.budget };
+      const ctx = { userId, groupId: found.groupId, budget: found.budget, ...partyFor(userId, found.groupId) };
       let proposal;
       try {
-        proposal = await agentFor({ planId, start: request.start }).proposeCandidates({ ctx, request });
+        proposal = await agentFor({ planId, request }).proposeCandidates({ ctx, request });
       } catch (error) {
         if (error instanceof AgentError) return problem(502, 'agent-failed', 'The agent could not propose places for this trip. Try again.', { code: error.code });
         throw error;
@@ -165,8 +180,8 @@ export function createAgentService({
       const kept = new Set((candidates ?? []).map((candidate) => candidate.placeId));
       const proposed = draft.candidates.map(agentCandidate);
       const removedPlaceIds = proposed.filter((candidate) => !kept.has(candidate.placeId)).map((candidate) => candidate.placeId);
-      const ctx = { userId: draft.ownerId, groupId: draft.groupId, budget: draft.budget };
-      const built = await agentFor({ planId, start: draft.start }).buildSchedule({
+      const ctx = { userId: draft.ownerId, groupId: draft.groupId, budget: draft.budget, ...partyFor(draft.ownerId, draft.groupId) };
+      const built = await agentFor({ planId, request: draft.request }).buildSchedule({
         ctx,
         request: draft.request,
         candidates: proposed,
@@ -180,11 +195,12 @@ export function createAgentService({
     },
 
     // Save's backend validation (contract C10) with the current forecast.
-    // The trip-window rule is checked once the schedule has the right shape.
+    // The request's rules (trip window, the ride from the start place, a stop
+    // every day) are checked once the schedule has the right shape.
     validateForSave({ plan, data: savedData = data, budget, group, draft }) {
       const issues = validatePlanForSave({ plan, data: savedData, weather: currentWeather(), budget, group, start: draft?.start ?? undefined });
       if (!draft?.request || issues.some((issue) => issue.rule === RULES.SCHEMA)) return issues;
-      return [...tripWindowIssues(plan, draft.request), ...issues];
+      return [...requestIssues(plan, draft.request, savedData), ...issues];
     }
   });
 }
