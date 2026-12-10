@@ -33,7 +33,8 @@ export function createHttpServer(app, { authenticate = () => null, maxBodyBytes 
       if (reply.destroyed) return;
       let body;
       try { body = chunks.length ? JSON.parse(Buffer.concat(chunks).toString('utf8')) : undefined; } catch { body = undefined; }
-      const userId = await authenticate(request);
+      const identity = await authenticate(request);
+      const userId = typeof identity === 'string' ? identity : identity?.userId ?? null;
       if (request.aborted) {
         send(reply, 400, 'The request was aborted.');
         return;
@@ -46,7 +47,10 @@ export function createHttpServer(app, { authenticate = () => null, maxBodyBytes 
       }
       if (reply.destroyed || reply.writableEnded) return;
       reply.writeHead(result.status, result.headers);
-      reply.end(JSON.stringify(result.body));
+      const payload = typeof result.body === 'string' || Buffer.isBuffer(result.body)
+        ? result.body
+        : JSON.stringify(result.body);
+      reply.end(payload);
     } catch (error) {
       if (reply.destroyed || reply.writableEnded) return;
       if (request.aborted) {

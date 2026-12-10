@@ -1,0 +1,38 @@
+name: PA03 quality gate
+
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+    tags: [pa3]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: pa03-quality-gate-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    name: PA03 test
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    defaults:
+      run:
+        shell: bash
+        working-directory: PA03
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v7
+
+      - name: Set up Node.js 22
+        uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          package-manager-cache: false
+
+      - name: Run offline tests
+        run: npm test
