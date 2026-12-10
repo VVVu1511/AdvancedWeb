@@ -1,0 +1,15 @@
+{
+  "model": "claude-opus-5-5",
+  "dataDir": "shared-data",
+  "weatherSource": "travel-eval/dev-set/weather.json",
+  "requests": 12,
+  "planned": 12,
+  "ok": 12,
+  "limitWarnings": 0,
+  "errors": 0,
+  "inputTokens": 91004,
+  "outputTokens": 17885,
+  "costUsd": 0.721716,
+  "costPerPlanUsd": 0.060143,
+  "costArithmetic": "91004 input tokens × $4/M + 17885 output tokens × $20/M = $0.721716; divided by 12 plans = $0.060143 per plan"
+}
