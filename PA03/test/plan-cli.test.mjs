@@ -122,3 +122,18 @@ test('a missing weather file is reported, and every hour is unknown rather than 
   const [solo] = await readJsonl(join(paths.outDir, 'plans.jsonl'));
   assert.equal(solo.status, 'ok', 'the stand-in validator passes unknown weather; the real one reports it');
 });
+
+test('without a stand-in the command checks plans with the backend validator (contract C10)', async () => {
+  const paths = await prepare({ weather: { hourly: [{ hour: '2026-12-11T15:00:00+07:00', rainProbability: 0.9 }], holidays: [] } });
+  await runPlanFile({ ...paths, model: fakeModel });
+  const [solo] = await readJsonl(join(paths.outDir, 'plans.jsonl'));
+  assert.equal(solo.requestId, 'solo');
+  assert.deepEqual(solo.issues.map((issue) => issue.rule), ['rain'], 'the outdoor stop at 15:00 is in rain');
+});
+
+test('the validator of each request knows that request\'s start place', async () => {
+  const paths = await prepare();
+  const starts = [];
+  await runPlanFile({ ...paths, model: fakeModel, createValidator: ({ start }) => { starts.push(start); return () => []; } });
+  assert.deepEqual(starts, [null, null], 'one validator per planned request; neither request has a start');
+});
