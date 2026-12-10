@@ -4,7 +4,7 @@ import test from 'node:test';
 import { fileURLToPath } from 'node:url';
 import { evalStopProblems, inForecast, instantOf, readEvalRequest, toEvalStop, toInternalStop, weatherFromEval } from '../src/eval-format.mjs';
 import { loadPlaceData } from '../src/place-data.mjs';
-import { validateTripRequest } from '../src/trip-request.mjs';
+import { requestIssues, validateTripRequest } from '../src/trip-request.mjs';
 
 // Contract C5: the lecturer's formats (travel-eval/README.md) and ours.
 const data = await loadPlaceData(fileURLToPath(new URL('../shared-data/', import.meta.url)));
@@ -62,6 +62,7 @@ test('a large group is read however many interests its members have together', (
   assert.equal(read.ok, true, read.detail);
   assert.equal(read.request.interests.length, 12);
   assert.deepEqual(read.party.map((member) => member.interests), lists);
+  assert.deepEqual(requestIssues({ stops: [] }, read.request, data).map((issue) => issue.rule), ['empty-day'], 'the validator checks its plans too');
 });
 
 test('a request the planner cannot read is refused with its id and the reason', () => {
