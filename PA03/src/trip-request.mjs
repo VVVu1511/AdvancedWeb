@@ -105,9 +105,11 @@ function vietnamIso(ms) {
   return `${local}+07:00`;
 }
 
-// The window the planner may fill on each day, as absolute instants.
+// The window the planner may fill on each day, as absolute instants. The
+// windows do not depend on the interests, so the request is checked without
+// them: an eval group may hold more than the ten one user chooses.
 export function dayWindows(request) {
-  const check = validateTripRequest(request);
+  const check = validateTripRequest({ ...request, interests: undefined });
   if (!check.ok) throw new TypeError(check.issues.map((issue) => `${issue.path}: ${issue.detail}`).join(' '));
   const dayStart = parseClock(request.dayStart);
   const dayEnd = parseClock(request.dayEnd);
