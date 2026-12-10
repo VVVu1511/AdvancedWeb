@@ -1,5 +1,6 @@
 import { fromVietnamInputValue, toVietnamInputValue } from './schedule-form.mjs';
 import { logoutSession, SessionRequestScope } from './session-generation.mjs';
+import { buildPlanRequest, FORM_INTERESTS } from './trip-request-form.mjs';
 
 const planId = new URLSearchParams(window.location.search).get('plan');
 const signIn = document.querySelector('#sign-in');
@@ -25,6 +26,12 @@ const spendingLimits = document.querySelector('#spending-limits');
 const addStopButton = document.querySelector('#add-stop');
 const updateEstimateButton = document.querySelector('#update-estimate');
 const saveButton = document.querySelector('#save-schedule');
+const tripRequest = document.querySelector('#trip-request');
+const tripForm = document.querySelector('#trip-form');
+const tripError = document.querySelector('#trip-error');
+const tripInterests = document.querySelector('#trip-interests');
+const tripBudget = document.querySelector('#trip-budget-label');
+const tripSubmit = document.querySelector('#trip-submit');
 const decisions = new Map();
 let placeOptions = [];
 let rowSequence = 0;
@@ -196,6 +203,74 @@ function renderSchedule(body) {
   }
 }
 
+function showTripRequest() {
+  if (!tripInterests.childElementCount) {
+    for (const interest of FORM_INTERESTS) {
+      const label = document.createElement('label');
+      const box = document.createElement('input');
+      box.type = 'checkbox';
+      box.name = 'interests';
+      box.value = interest;
+      label.append(box, ` ${interest.replace('_', ' ')}`);
+      tripInterests.append(label);
+    }
+  }
+  const startDate = tripForm.elements.startDate;
+  if (!startDate.value) startDate.value = new Date(Date.now() + 86_400_000).toISOString().slice(0, 10);
+  candidateReview.hidden = true;
+  scheduleReview.hidden = true;
+  tripRequest.hidden = false;
+  document.querySelector('#page-title').textContent = 'Plan a trip with the agent';
+  setStatus('Describe the trip. The agent proposes 8 to 12 places for you to pin or remove.');
+}
+
+tripForm.addEventListener('change', () => {
+  tripBudget.hidden = tripForm.elements.party.value !== 'solo';
+});
+
+tripForm.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const form = new FormData(tripForm);
+  const built = buildPlanRequest({
+    startDate: form.get('startDate'),
+    days: form.get('days'),
+    dayStart: form.get('dayStart'),
+    dayEnd: form.get('dayEnd'),
+    interests: form.getAll('interests'),
+    party: form.get('party'),
+    budgetVnd: form.get('budgetVnd')
+  });
+  if (!built.ok) {
+    tripError.textContent = built.error;
+    tripError.hidden = false;
+    return;
+  }
+  tripError.hidden = true;
+  tripSubmit.disabled = true;
+  const generation = sessionRequests.generation;
+  setStatus('The agent is choosing places. This can take up to 90 seconds.');
+  try {
+    const response = await sessionRequests.fetch('/plans', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify(built.body)
+    }, generation);
+    const body = await response.json();
+    if (!sessionRequests.isCurrent(generation)) return;
+    if (!response.ok) {
+      setStatus('The agent did not return places.', 'alert-danger');
+      tripError.textContent = body.detail ?? 'The plan request failed. Try again.';
+      tripError.hidden = false;
+      return;
+    }
+    window.location.assign(`/?plan=${encodeURIComponent(body.planId)}`);
+  } catch (error) {
+    if (requestFailed(error, generation)) setStatus('The server could not be reached. Try again.', 'alert-danger');
+  } finally {
+    tripSubmit.disabled = false;
+  }
+});
+
 async function loadCandidates(generation) {
   if (!planId) {
     setStatus('Open this page with a plan query parameter, for example ?plan=your-plan-id.', 'alert-danger');
@@ -302,7 +377,7 @@ saveButton.addEventListener('click', async () => {
 
 async function initialize(generation) {
   if (!planId) {
-    await loadCandidates(generation);
+    showTripRequest();
     return;
   }
   const response = await sessionRequests.fetch(`/plans/${encodeURIComponent(planId)}`, {}, generation);
@@ -358,6 +433,7 @@ logoutButton.addEventListener('click', async () => {
   sessionRequests.renew();
   candidateReview.hidden = true;
   scheduleReview.hidden = true;
+  tripRequest.hidden = true;
   showSignIn();
 });
 
