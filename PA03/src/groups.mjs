@@ -36,6 +36,13 @@ export class GroupStore {
   invite(groupId, actorId) {
     const group = this.#groups.get(groupId);
     if (!group || group.ownerId !== actorId) return null;
+    // Return the existing invite token if one already exists for this group,
+    // so invite IDs are stable across restarts.
+    for (const [token, linkedGroupId] of this.#links) {
+      if (linkedGroupId === groupId) {
+        return token;
+      }
+    }
     const token = randomUUID();
     this.#links.set(token, groupId);
     this.#persist();

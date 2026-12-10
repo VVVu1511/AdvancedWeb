@@ -1,6 +1,6 @@
 # AI usage log
 
-## Hàng Linh workstream
+## Hùng Linh workstream
 
 Tool: OpenAI Codex
 
@@ -32,6 +32,29 @@ Commits `be12f81`, `7c5b35d`, and `9b41e94` have the same timestamp because Code
 5. Rejected changing `data/dataset.json` to fabricate eight candidate places for a demo. Candidate confirmation accepts the real agent's 8 to 12 candidates, while final Save still resolves every stop against the checked catalog.
 6. Rejected claiming a deployment URL, four accounts, recording, or agent run before those artifacts exist. `PA3.md` marks each one as pending.
 7. Rejected deploying the current branch only because Fly credentials were available. The branch still has no real agent or CLI run, so that URL would not satisfy L3 and could incur hosting cost without producing valid evidence.
+
+## Vũ workstream
+
+Tool: OpenAI Codex
+
+Parts: dataset loading/search, groups/caps, backend validator, direct-request tests, catalog deep-clone tests, GroupStore.findOwned() tests, GroupStore + JsonMapStore persistence tests
+
+### Changed
+
+1. Fixed `src/http.mjs` line 15: `maxBytes` was referenced but never defined. Corrected to `maxBodyBytes`, the destructured parameter defaulting to 1 MiB. The undefined reference caused `createHttpServer()` to throw `ReferenceError`, failing all HTTP server tests (9 tests across `http.test.mjs`, `web-app.test.mjs`, `application.test.mjs`).
+2. Resolved the merge conflict in `src/groups.mjs`: kept `spendingCapVnd: null` (PA03-Vu default — members start uncapped, set later via `setPersonalCap`) instead of `spendingCapVnd: totalCapVnd` (main's version). Preserved main's persistence layer: `#storage` field, constructor accepting `{ storage }`, `#persist()` after create/invite/join/setPersonalCap, and `findOwned()`.
+3. Added V4 direct-request validator tests in `test/final-save-validation.test.mjs`: closed place (opening-hours), over-lowest-cap member (spending), short travel gap (travel-gap), invented place (place-or-item-exists), item from another place (place-or-item-exists), rainy outdoor stop (rain), and start place that cannot reach first stop (travel-gap).
+4. Added V1 catalog search tests in `test/catalog.test.mjs`: search by category, type, price level, combined filters, deep clones of detail/menu, empty results, unknown place id.
+5. Added `GroupStore.findOwned()` tests in `test/groups.test.mjs`: owned groups, groups belonging to other users, users with no groups, multiple owned groups.
+6. Added `GroupStore` + `JsonMapStore` persistence tests in `test/groups.test.mjs`: group creation, invitations, joining, and personal spending caps survive storage restart.
+
+### Rejected
+
+1. Rejected `spendingCapVnd: totalCapVnd` (main's version for join/create) — starting every member with the full group total defeats per-member caps; members should start uncapped (`null`) and set caps individually via `setPersonalCap`.
+2. Rejected exposing a draft to anyone who belongs to the group. Group membership grants read access only after a validated Save. Before Save, only the verified draft owner can read candidates or the schedule.
+3. Rejected trusting a browser or model-provided user ID. Every confirmation route uses the `userId` supplied by the authenticated HTTP boundary.
+4. Rejected calculating spending in the model or trusting a total sent by the browser. The server resolves each checked place and menu item and calculates cost in code via C2 `computeSpending`.
+5. Rejected changing `data/dataset.json` to fabricate eight candidate places for a demo. Candidate confirmation accepts the real agent's 8 to 12 candidates, while final Save still resolves every stop against the checked catalog.
 
 ## Remaining team entries
 
