@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { fileURLToPath } from 'node:url';
 import { loadPlaceData } from '../src/place-data.mjs';
-import { dayWindows, tripWindowIssues, validateTripRequest } from '../src/trip-request.mjs';
+import { dayWindows, emptyDayIssues, requestIssues, startTravelIssues, tripWindowIssues, validateTripRequest } from '../src/trip-request.mjs';
 
 const data = await loadPlaceData(fileURLToPath(new URL('./fixtures/atp-mini/', import.meta.url)));
 const request = (overrides = {}) => ({
@@ -86,4 +86,45 @@ test('every stop must lie inside one day of the trip, between its day start and 
   ] }, trip);
   assert.deepEqual(issues.map((issue) => [issue.rule, issue.stopIndex]), [['trip-window', 0], ['trip-window', 1], ['trip-window', 2]]);
   assert.match(issues[0].detail, /18\/12|2026-12-18/);
+});
+
+test('asOf is the planning day: a real date, never after the first trip date', () => {
+  assert.deepEqual(validateTripRequest(request({ asOf: '2026-12-10' })), { ok: true, issues: [] });
+  assert.deepEqual(validateTripRequest(request({ asOf: '2026-12-11' })), { ok: true, issues: [] });
+  assert.deepEqual(paths(validateTripRequest(request({ asOf: '2026-12-12' }))), ['$.asOf']);
+  assert.deepEqual(paths(validateTripRequest(request({ asOf: '2026-02-30' }))), ['$.asOf']);
+});
+
+// The eval's TRAVEL_TIME rule includes the first stop of each day: the trip
+// leaves the start place at the day start (travel-eval/README.md, The rules).
+test('each day starts at the start place at the day start, so the first stop must leave time to ride there', () => {
+  const trip = request({ dates: ['2026-12-11', '2026-12-12'], start: { placeId: 'f03' } });
+  const stop = (placeId, startAt, endAt) => ({ placeId, itemIds: ['x'], startAt, endAt });
+  // f03 → f02 is 11 minutes, f03 → f05 is 13.
+  assert.deepEqual(startTravelIssues({ stops: [
+    stop('f02', '2026-12-11T08:11:00+07:00', '2026-12-11T09:00:00+07:00'),
+    stop('f05', '2026-12-12T09:00:00+07:00', '2026-12-12T10:00:00+07:00')
+  ] }, trip, data), []);
+  const issues = startTravelIssues({ stops: [
+    stop('f02', '2026-12-11T08:10:00+07:00', '2026-12-11T09:00:00+07:00'),
+    stop('f05', '2026-12-11T09:30:00+07:00', '2026-12-11T10:00:00+07:00'),
+    stop('f05', '2026-12-12T08:12:00+07:00', '2026-12-12T09:00:00+07:00')
+  ] }, trip, data);
+  assert.deepEqual(issues.map((issue) => [issue.rule, issue.stopIndex]), [['travel-gap', 0], ['travel-gap', 2]]);
+  assert.match(issues[0].detail, /11 min/);
+  assert.deepEqual(startTravelIssues({ stops: [stop('f02', '2026-12-11T08:00:00+07:00', '2026-12-11T09:00:00+07:00')] }, request(), data), [], 'no start place, no rule');
+});
+
+test('every trip date needs at least one stop (empty-day)', () => {
+  const trip = request({ dates: ['2026-12-11', '2026-12-12'] });
+  const stop = (startAt, endAt) => ({ placeId: 'f05', itemIds: ['f05-m1'], startAt, endAt });
+  assert.deepEqual(emptyDayIssues({ stops: [stop('2026-12-11T09:00:00+07:00', '2026-12-11T10:00:00+07:00'), stop('2026-12-12T09:00:00+07:00', '2026-12-12T10:00:00+07:00')] }, trip), []);
+  const issues = emptyDayIssues({ stops: [stop('2026-12-11T09:00:00+07:00', '2026-12-11T10:00:00+07:00')] }, trip);
+  assert.deepEqual(issues.map((issue) => [issue.rule, issue.date]), [['empty-day', '2026-12-12']]);
+});
+
+test('requestIssues gathers the trip window, the ride from the start and empty days', () => {
+  const trip = request({ dates: ['2026-12-11', '2026-12-12'], start: { placeId: 'f03' } });
+  const issues = requestIssues({ stops: [{ placeId: 'f02', itemIds: ['f02-m1'], startAt: '2026-12-11T07:00:00+07:00', endAt: '2026-12-11T08:30:00+07:00' }] }, trip, data);
+  assert.deepEqual(issues.map((issue) => issue.rule).sort(), ['empty-day', 'travel-gap', 'trip-window']);
 });

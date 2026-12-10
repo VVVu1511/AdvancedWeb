@@ -41,3 +41,12 @@ test('the budget comes from the caller and the start from the trip, never from t
 test('a validator needs the place data', () => {
   assert.throws(() => createPlanValidator({ weather: rainyAfternoon }), TypeError);
 });
+
+test('given the trip request, the validator also checks the trip window, the ride from the start and empty days', () => {
+  const trip = { dates: ['2026-12-11', '2026-12-12'], dayStart: '15:00', dayEnd: '20:00', budget, start: { placeId: 'f05' } };
+  const validatePlan = createPlanValidator({ data, weather: createWeatherTable([]), request: trip });
+  // f05 → f03 is 15 minutes, but the stop starts at 15:00 sharp; 12/12 has no stop.
+  const issues = validatePlan({ plan: { stops: [outdoorStop] }, budget });
+  assert.deepEqual(issues.map((issue) => issue.rule).sort(), ['empty-day', 'travel-gap']);
+  assert.deepEqual(createPlanValidator({ data, request: trip })({ plan: { stops: [{ ...outdoorStop, placeId: 7 }] }, budget }).map((issue) => issue.rule), ['schema'], 'a schedule with the wrong shape stops at the schema');
+});
