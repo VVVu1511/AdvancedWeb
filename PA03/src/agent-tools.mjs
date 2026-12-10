@@ -296,6 +296,13 @@ export function createTools({ data, profiles, groupMembers, weather, validatePla
   };
 
   return Object.freeze({
+    // The code behind compute_cost, for the scheduler to check money while it
+    // places stops. It is not a tool call: the model never reaches it, and the
+    // agent still logs the compute_cost call on the plan it returns.
+    spendingOf(stops, ctx) {
+      return computeSpending({ stops, data, budget: sessionBudget(ctx) });
+    },
+
     call(name, args, ctx) {
       try {
         if (!Object.hasOwn(handlers, name)) throw new ToolError('unknown-tool', `There is no tool named ${String(name)}.`);
