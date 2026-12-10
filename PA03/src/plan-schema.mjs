@@ -18,6 +18,7 @@ export const RULES = Object.freeze({
   SCHEMA: 'schema',
   SELECTION: 'selection',
   TRIP_WINDOW: 'trip-window',
+  EMPTY_DAY: 'empty-day',
   LIMIT_WARNING: 'limit-warning'
 });
 

@@ -1,12 +1,20 @@
 import { validatePlanForSave } from './plan-validator.mjs';
+import { RULES } from './plan-schema.mjs';
+import { requestIssues } from './trip-request.mjs';
 
-// Contract C10 (version 3). The agent's validate_plan tool, the agent command
-// and Save all run the backend validator, validatePlanForSave in
-// src/plan-validator.mjs. This binds the published data, the weather table and
-// the trip's start place to it, so the agent checks a plan the same way Save
-// does. The budget always comes from the caller (the session), never from the
-// plan.
-export function createPlanValidator({ data, weather = null, start = null, validate = validatePlanForSave } = {}) {
+// The validator of one trip (contract C10): the backend validator that Save
+// runs, bound to the published data, the weather and the trip's start place.
+// Given the trip request, it also runs the request rules (trip window, ride
+// from the start place, empty day) once the schedule has the right shape.
+// The agent's validate_plan tool and the agent command use it, so the agent
+// is held to exactly the rules Save applies. The budget always comes from the
+// caller (the session), never from the plan.
+export function createPlanValidator({ data, weather = null, start = null, request = null, validate = validatePlanForSave } = {}) {
   if (!data || typeof data.place !== 'function') throw new TypeError('Published place data is required.');
-  return ({ plan, budget }) => validate({ plan: { stops: plan?.stops }, data, weather, budget, start: start ?? undefined });
+  const startPlace = start ?? request?.start ?? null;
+  return ({ plan, budget }) => {
+    const issues = validate({ plan: { stops: plan?.stops }, data, weather, budget, start: startPlace ?? undefined });
+    if (!request || issues.some((issue) => issue.rule === RULES.SCHEMA)) return issues;
+    return [...issues, ...requestIssues({ stops: plan.stops }, request, data)];
+  };
 }

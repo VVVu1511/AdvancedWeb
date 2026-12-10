@@ -6,18 +6,20 @@ import { VIETNAM_OFFSET_MINUTES, WEEKDAYS, parseClock, parseInstant } from './vn
 //
 //   { dates: ['YYYY-MM-DD', ...1-3], dayStart: 'HH:MM', dayEnd: 'HH:MM',
 //     budget: { kind: 'individual', amountVnd } | { kind: 'group', totalVnd, memberCapsVnd },
-//     interests?: [string], start?: { placeId } }
+//     interests?: [string], start?: { placeId }, asOf?: 'YYYY-MM-DD' }
 //
 // Dates and clock times are local Vietnam time. The request is strict: user,
 // group and member identity are never read from it. The server takes the
 // user from the session and the group from the route (contract C7).
 //
-// The start place is optional until the lecturer's travel-eval package says
-// how a trip starts; when given, it must be a place in the travel matrix.
+// The start place is optional; when given, it must be a place in the travel
+// matrix, and each day starts there at dayStart (travel-eval: startingPoint).
+// asOf is the planning day, which decides the 7-day forecast window; the
+// server sets it from its clock, the agent command from the eval request.
 
 export const TRIP_LIMITS = Object.freeze({ maxDays: 3, maxInterests: 10, maxInterestLength: 40 });
 
-const requestKeys = new Set(['dates', 'dayStart', 'dayEnd', 'budget', 'interests', 'start']);
+const requestKeys = new Set(['dates', 'dayStart', 'dayEnd', 'budget', 'interests', 'start', 'asOf']);
 const startKeys = new Set(['placeId']);
 const datePattern = /^(\d{4})-(\d{2})-(\d{2})$/;
 const minuteMs = 60_000;
@@ -56,6 +58,13 @@ export function validateTripRequest(request, { data } = {}) {
       else if (previous !== null && ms <= previous) add(`$.dates[${index}]`, 'Dates must be unique and in order.');
       if (ms !== null) previous = ms;
     }
+  }
+
+  if (request.asOf !== undefined) {
+    const asOf = dateToUtcMs(request.asOf);
+    const first = Array.isArray(dates) ? dateToUtcMs(dates[0]) : null;
+    if (asOf === null) add('$.asOf', 'asOf must be a real YYYY-MM-DD day.');
+    else if (first !== null && asOf > first) add('$.asOf', 'asOf, the planning day, cannot come after the first trip date.');
   }
 
   const dayStart = parseClock(request.dayStart);
@@ -128,4 +137,54 @@ export function tripWindowIssues({ stops }, request) {
     issues.push({ rule: RULES.TRIP_WINDOW, stopIndex, detail: `Stop ${stopIndex + 1} is outside the trip. Schedule it within ${allowed} (Vietnam time).` });
   }
   return issues;
+}
+
+// The local Vietnam date of an instant, YYYY-MM-DD.
+function localDate(ms) {
+  return new Date(ms + VIETNAM_OFFSET_MINUTES * minuteMs).toISOString().slice(0, 10);
+}
+
+// The eval's TRAVEL_TIME rule for the first stop of each day: the trip leaves
+// the start place at dayStart, so the first stop of a date may begin only
+// after the motorbike ride from there. Stops between two places are the
+// backend validator's travel-gap rule.
+export function startTravelIssues({ stops }, request, data) {
+  const startId = request.start?.placeId;
+  if (!startId) return [];
+  const windows = new Map(dayWindows(request).map((day) => [day.date, parseInstant(day.startAt)]));
+  const firstOfDay = new Map();
+  for (const [stopIndex, stop] of (stops ?? []).entries()) {
+    const start = parseInstant(stop?.startAt);
+    if (start === null) continue;
+    const date = localDate(start);
+    if (!windows.has(date)) continue;
+    const first = firstOfDay.get(date);
+    if (!first || start < first.start) firstOfDay.set(date, { stopIndex, start, placeId: stop.placeId });
+  }
+  const issues = [];
+  for (const [date, first] of firstOfDay) {
+    const need = data.travelMinutes(startId, first.placeId);
+    const gap = (first.start - windows.get(date)) / minuteMs;
+    if (!Number.isInteger(need)) {
+      issues.push({ rule: RULES.TRAVEL_GAP, stopIndex: first.stopIndex, detail: `Stop ${first.stopIndex + 1} cannot be reached from the start place.` });
+    } else if (gap < need) {
+      issues.push({ rule: RULES.TRAVEL_GAP, stopIndex: first.stopIndex, detail: `Stop ${first.stopIndex + 1} is the first of ${date}: the ride from the start place takes ${need} min, but the day starts only ${gap} min before it.` });
+    }
+  }
+  return issues.sort((first, second) => first.stopIndex - second.stopIndex);
+}
+
+// The eval's EMPTY_DAY rule: every trip date has at least one stop.
+export function emptyDayIssues({ stops }, request) {
+  const used = new Set((stops ?? []).map((stop) => parseInstant(stop?.startAt)).filter((ms) => ms !== null).map(localDate));
+  return request.dates
+    .filter((date) => !used.has(date))
+    .map((date) => ({ rule: RULES.EMPTY_DAY, date, detail: `${date} has no stop. Every day of the trip needs at least one.` }));
+}
+
+// The rules a schedule must meet for its own trip request, on top of the
+// backend validator: the trip window, the ride from the start place and no
+// empty day. The agent, validate_plan and Save all run them.
+export function requestIssues(plan, request, data) {
+  return [...tripWindowIssues(plan, request), ...startTravelIssues(plan, request, data), ...emptyDayIssues(plan, request)];
 }
