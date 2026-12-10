@@ -1,4 +1,5 @@
 import { readFile } from 'node:fs/promises';
+import { weatherFromEval } from './eval-format.mjs';
 import { createWeatherTable } from './weather.mjs';
 
 // The forecast the server plans and saves with (contract C9).
@@ -40,9 +41,8 @@ export function createWeatherFeed({ load, isUsable = () => true, ttlMs = 60 * 60
   });
 }
 
-// A fixed forecast file: { hourly: [{ hour, rainProbability }], holidays: [{ date, name }] },
-// as in runs/team/weather.json.
+// A fixed forecast file in the eval's format, { days: { date: { holiday, rain: [24 percents] } } },
+// as in travel-eval/dev-set/weather.json and runs/team/weather.json. Every day is kept.
 export async function readWeatherFile(path) {
-  const parsed = JSON.parse(await readFile(path, 'utf8'));
-  return createWeatherTable(parsed.hourly ?? [], { holidays: parsed.holidays ?? [] });
+  return weatherFromEval(JSON.parse(await readFile(path, 'utf8')));
 }

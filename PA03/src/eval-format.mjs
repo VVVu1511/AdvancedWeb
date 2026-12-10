@@ -169,7 +169,8 @@ export function readEvalRequest(text, { data } = {}) {
 
 // Eval weather for one request: the hours of its 7-day forecast window only.
 // Past asOf + 6 there is no forecast, so no hour is rainy (the eval's rule).
-export function weatherFromEval(weather, { asOf }) {
+// Without asOf (a fixed forecast for a demonstration) every day is kept.
+export function weatherFromEval(weather, { asOf = null } = {}) {
   if (!isPlainObject(weather) || !isPlainObject(weather.days)) throw new TypeError('weather.json needs "days", an object keyed by date.');
   const entries = [];
   const holidays = [];
@@ -178,7 +179,7 @@ export function weatherFromEval(weather, { asOf }) {
     if (!isPlainObject(day) || !Array.isArray(day.rain) || day.rain.length !== 24) throw new TypeError(`weather.json: ${date} needs 24 rain values.`);
     if (!day.rain.every((value) => value === null || (Number.isFinite(value) && value >= 0 && value <= 100))) throw new TypeError(`weather.json: ${date} has a rain value outside 0..100.`);
     if (typeof day.holiday === 'string' && day.holiday !== '') holidays.push({ date, name: day.holiday });
-    if (!inForecast(asOf, date)) continue;
+    if (asOf !== null && !inForecast(asOf, date)) continue;
     day.rain.forEach((percent, hour) => {
       if (percent !== null) entries.push({ hour: instantOf(date, hhmm(hour * 60)), rainProbability: percent / 100 });
     });
