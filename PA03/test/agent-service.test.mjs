@@ -6,7 +6,6 @@ import { createConfirmationApi } from '../src/confirmation-api.mjs';
 import { GroupStore } from '../src/groups.mjs';
 import { loadPlaceData } from '../src/place-data.mjs';
 import { createProfileStore } from '../src/profiles.mjs';
-import { parseInstant, formatVietnamInstant } from '../src/vn-time.mjs';
 import { createWeatherTable } from '../src/weather.mjs';
 
 // The agent service (contract C11): POST /plans runs phase A and stores a
@@ -20,26 +19,20 @@ const profiles = createProfileStore([
 ], { data });
 const trip = { dates: ['2026-12-18'], dayStart: '08:00', dayEnd: '21:00', interests: ['view'] };
 
-// Scores every searched place; schedules the pinned place (or the first
-// proposed one) for an hour from its first opening.
+// Scores every searched place and frames it on its first open date. The
+// model has one task: the times are placed by code (docs/agent.md).
 function fakeModel({ fail = false } = {}) {
   const calls = [];
   return {
     calls,
     async generate({ task, system, prompt, input }) {
-      calls.push({ task, system, prompt });
+      calls.push({ task, system, prompt, input });
       if (fail) throw new Error('overloaded');
-      if (task === 'score') {
-        return {
-          output: { candidates: input.places.map((place, index) => ({ placeId: place.placeId, date: input.trip.dates[0], partOfDay: ['morning', 'afternoon', 'evening'][index % 3], scores: input.members.map(() => Math.max(0, 9 - Math.floor(index / 2))), reasoning: `${place.name} fits the group's interests.` })) },
-          usage: { inputTokens: 1_000, outputTokens: 300 },
-          model: 'fake-model'
-        };
-      }
-      const place = input.places.find((candidate) => input.pinnedPlaceIds.includes(candidate.placeId)) ?? input.places[0];
-      const startAt = place.openings[0].opensAt;
-      const stop = { placeId: place.placeId, itemIds: [place.menu[0].itemId], startAt, endAt: formatVietnamInstant(parseInstant(startAt) + 60 * 60_000) };
-      return { output: { stops: [stop] }, usage: { inputTokens: 1_000, outputTokens: 200 }, model: 'fake-model' };
+      return {
+        output: { candidates: input.places.map((place, index) => ({ placeId: place.placeId, date: Object.keys(place.openings)[0], partOfDay: ['morning', 'afternoon', 'evening'][index % 3], scores: input.members.map(() => Math.max(0, 9 - Math.floor(index / 2))), reasoning: `${place.name} fits the group's interests.` })) },
+        usage: { inputTokens: 1_000, outputTokens: 300 },
+        model: 'fake-model'
+      };
     }
   };
 }
@@ -52,7 +45,7 @@ function setup({ caps = [1_500_000, 1_000_000], model = fakeModel(), weather = c
   if (caps[1] !== null) groups.setPersonalCap(groupId, 'demo-thai', 'demo-thai', caps[1]);
   const drafts = new Map();
   let sequence = 0;
-  const service = createAgentService({ data, groups, drafts, profiles, model, weather: () => weather, newId: () => `plan-${(sequence += 1)}` });
+  const service = createAgentService({ data, groups, drafts, profiles, model, weather: () => weather, newId: () => `plan-${(sequence += 1)}`, today: () => '2026-12-10' });
   const confirmation = createConfirmationApi({ groups, drafts, data, buildSchedule: service.buildSchedule, validateForSave: service.validateForSave });
   return { service, confirmation, groups, groupId, drafts, model };
 }
@@ -69,7 +62,8 @@ test('a member asks for a group plan: phase A stores a private draft with 8 to 1
   assert.equal(draft.groupId, groupId);
   assert.equal(draft.phase, 'candidate-review');
   assert.deepEqual(draft.budget, { kind: 'group', totalVnd: 3_000_000, memberCapsVnd: [1_500_000, 1_000_000] }, 'caps come from the group store');
-  assert.equal(draft.run.toolCalls, 3);
+  assert.equal(draft.run.toolCalls, 2, 'get_profile and one search_places for the one date');
+  assert.equal(draft.request.asOf, '2026-12-10', 'the server sets the day the plan is made');
   assert.deepEqual(JSON.parse(JSON.stringify(draft)), draft, 'the draft survives the JSON store');
 
   const owner = await confirmation.handle({ method: 'GET', path: '/plans/plan-1/candidates', userId: 'demo-thai' });
@@ -95,7 +89,8 @@ test('confirming runs phase B: pins kept, removals gone, counters carried across
   const placeIds = response.body.schedule.stops.map((stop) => stop.placeId);
   assert.ok(placeIds.includes(pinned));
   assert.ok(!placeIds.includes(removed));
-  assert.ok(response.body.run.toolCalls >= 7 && response.body.run.toolCalls <= 12);
+  assert.ok(response.body.run.toolCalls >= 6 && response.body.run.toolCalls <= 12);
+  assert.equal(response.body.run.modelCalls, 1, 'phase B places the times in code');
   assert.equal(response.body.run.limitHit, null);
   assert.equal(typeof response.body.perPersonSpendingVnd, 'number');
 });
@@ -135,7 +130,9 @@ test('identity and caps never come from the request body', async () => {
     { request: trip, party: 'solo' },
     { request: trip, party: 'solo', budgetVnd: -1 },
     { request: trip, party: 'everyone' },
-    { request: { ...trip, dates: ['2026-12-18', '2026-12-19', '2026-12-20', '2026-12-21'] }, party: 'group' }
+    { request: { ...trip, dates: ['2026-12-18', '2026-12-19', '2026-12-20', '2026-12-21'] }, party: 'group' },
+    { request: { ...trip, asOf: '2026-12-18' }, party: 'group' },
+    { request: { ...trip, dates: ['2026-12-09'] }, party: 'group' }
   ]) {
     const response = await post(service, 'demo-thai', body);
     assert.equal(response.status, 422, JSON.stringify(body));
@@ -160,13 +157,14 @@ test('a group plan needs membership and every member\'s cap', async () => {
   assert.equal((await post(service, 'demo-linh', { request: trip, party: 'group', groupId: other.id })).status, 409, 'that group has unset caps too');
 });
 
-test('the model sees interests and places, never account ids', async () => {
+test('the model sees members by label with their own interests, never account ids', async () => {
   const { service, confirmation, drafts, model } = setup();
   await post(service, 'demo-thai', { request: trip, party: 'group' });
   const { candidates } = drafts.get('plan-1');
   await confirmation.handle({ method: 'POST', path: '/plans/plan-1/candidates/confirm', userId: 'demo-thai', body: { pinnedPlaceIds: [candidates[0].placeId], removedPlaceIds: [] } });
-  assert.ok(model.calls.length >= 2);
-  for (const call of model.calls) assert.doesNotMatch(`${call.system}\n${call.prompt}`, /demo-|plan-1|@/);
+  assert.equal(model.calls.length, 1);
+  assert.deepEqual(model.calls[0].input.members.map(({ member, interests }) => [member, interests]), [['m1', ['history', 'food']], ['m2', ['cafe']]], 'group order: the owner, then demo-thai');
+  for (const call of model.calls) assert.doesNotMatch(`${call.system}\n${call.prompt}\n${JSON.stringify(call.input)}`, /demo-|plan-1|@/);
 });
 
 test('a failed model call stores no draft and answers 502', async () => {
@@ -200,6 +198,17 @@ test('phase B refuses a draft the caller does not own', async () => {
 test('other routes are not the service\'s', async () => {
   const { service } = setup();
   assert.equal(await service.handle({ method: 'GET', path: '/plans', userId: 'demo-thai' }), null);
+});
+
+test('Save refuses a plan that leaves no time to ride from the start place', async () => {
+  const { service, drafts } = setup();
+  await post(service, 'demo-thai', { request: { ...trip, start: { placeId: 'p014' } }, party: 'group' });
+  const draft = drafts.get('plan-1');
+  const place = draft.candidates.find((candidate) => data.travelMinutes('p014', candidate.placeId) > 0 && data.place(candidate.placeId).opening_hours.fri[0]?.[0] <= '08:00');
+  const item = data.menuOf(place.placeId)[0].item_id;
+  const plan = { stops: [{ placeId: place.placeId, itemIds: [item], startAt: '2026-12-18T08:00:00+07:00', endAt: '2026-12-18T09:00:00+07:00' }] };
+  const issues = await service.validateForSave({ plan, data, budget: draft.budget, group: null, draft });
+  assert.ok(issues.some((issue) => issue.rule === 'travel-gap' && issue.stopIndex === 0), JSON.stringify(issues));
 });
 
 test('Save refuses a stop moved outside the requested days and hours', async () => {
