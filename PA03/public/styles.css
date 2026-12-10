@@ -19,6 +19,10 @@
 * { box-sizing: border-box; }
 body { margin: 0; min-width: 320px; }
 button { font: inherit; }
+.header-actions { display: flex; align-items: center; gap: 16px; }
+.header-actions > span:not(.step-label) { color: var(--muted); font-size: 0.9rem; }
+.text-button { padding: 6px 0; border: 0; background: transparent; color: var(--brand-dark); font-weight: 750; cursor: pointer; text-decoration: underline; text-underline-offset: 3px; }
+.text-button:hover { color: var(--brand); }
 
 .site-header {
   min-height: 68px;
@@ -33,6 +37,14 @@ button { font: inherit; }
 .brand { color: var(--ink); font-weight: 800; text-decoration: none; letter-spacing: -0.02em; }
 .step-label, .time-chip { color: var(--muted); font-size: 0.82rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.08em; }
 main { width: min(1120px, 90vw); margin: 0 auto; padding: 64px 0 96px; }
+.sign-in { max-width: 520px; margin: 4vh auto 0; padding: 32px; border: 1px solid var(--line); border-radius: 20px; background: var(--surface); box-shadow: var(--shadow); }
+.sign-in h1 { font-size: clamp(2rem, 5vw, 3.5rem); }
+.sign-in form { display: grid; gap: 10px; margin-top: 28px; }
+.sign-in label { font-weight: 750; }
+.sign-in input { width: 100%; padding: 12px; border: 1px solid var(--line); border-radius: 9px; background: #fbfcfa; color: var(--ink); font: inherit; }
+.sign-in input:focus-visible { outline: 3px solid rgb(24 99 75 / 18%); border-color: var(--brand); }
+.sign-in button { margin-top: 10px; }
+.form-error { margin: 4px 0 0; color: var(--danger); font-weight: 650; }
 .intro { max-width: 760px; margin-bottom: 36px; }
 .eyebrow { margin: 0 0 10px; color: var(--brand); font-size: 0.78rem; font-weight: 800; letter-spacing: 0.12em; text-transform: uppercase; }
 h1, h2, h3 { margin-top: 0; line-height: 1.08; letter-spacing: -0.035em; }
@@ -98,6 +110,8 @@ h3 { margin-bottom: 12px; font-size: 1.25rem; }
   .spending-summary { grid-template-columns: 1fr; }
   .spending-summary > p { grid-column: auto; text-align: left; }
   .site-footer { align-items: flex-start; flex-direction: column; }
+  .header-actions { gap: 10px; }
+  #session-user { display: none; }
 }
 
 @media (prefers-reduced-motion: reduce) {

@@ -33,7 +33,8 @@ export function createHttpServer(app, { authenticate = () => null, maxBodyBytes 
       if (reply.destroyed) return;
       let body;
       try { body = chunks.length ? JSON.parse(Buffer.concat(chunks).toString('utf8')) : undefined; } catch { body = undefined; }
-      const userId = await authenticate(request);
+      const identity = await authenticate(request);
+      const userId = typeof identity === 'string' ? identity : identity?.userId ?? null;
       if (request.aborted) {
         send(reply, 400, 'The request was aborted.');
         return;

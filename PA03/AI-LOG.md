@@ -1,6 +1,6 @@
 # AI usage log
 
-## Hùng Linh workstream
+## Hàng Linh workstream
 
 Tool: OpenAI Codex
 
@@ -17,6 +17,9 @@ Parts: candidate confirmation, schedule confirmation, sharing and Save gate, dep
 7. After the product owners' data arrived, Thái's required-fixes review showed that phase-B warnings were lost and manual edits could restore removed places. Tests in `49a866a` reproduce those paths. `790e0bf` stores the C6 run record, blocks warning drafts, and applies C3 plus selection checks to generation, edits, and Save.
 8. The first review total used the fallback ticket field and one item. Tests in `1ab888c` move the flow to the published-data fixture, cover several `itemIds`, group limits, and individual trips. `c7bbe13` replaces the local arithmetic with C2 `computeSpending`.
 9. Browser times previously followed the viewer's time zone and rows exposed raw IDs. Tests in `bcfd43a` fix the expected Vietnam display and menu delivery. `a8d497a` uses C4 time conversion, sends `+07:00`, and renders retained places with priced menu checkboxes. Tests `4c832d2` and fix `2bb2d95` add visible group totals and both spending limits.
+10. The repository had no C7 session implementation or application router. I added test-first coverage for generic credential failures, HttpOnly cookies, expiry, logout, owner-only draft access, and shared group routing. The browser now keeps the workspace hidden until `/session` confirms the user.
+11. I added four public `@example.test` accounts and a real `npm start` entry point. Development mode supports UI, login, groups, persistence, and health checks. Production mode refuses to start until `PA3_INTEGRATION_MODULE` exports both the real schedule builder and fixed Save validator, so an incomplete deployment cannot look valid.
+12. Copilot found five session and restart hazards after the branch rename. I added failing tests first, then introduced browser request generations with abort signals, kept the workspace active when logout fails, moved password checks to asynchronous scrypt, swept expired tokens on login, and persisted group IDs, memberships, caps, and invite links alongside plans. The full suite increased to 109 tests.
 
 Commits `be12f81`, `7c5b35d`, and `9b41e94` have the same timestamp because Codex ran three sequential `git commit` commands in one automated terminal batch and Git records commit time to the second. Their parent chain and separate diffs preserve the actual order. The history was not rebased, rebuilt, or force-pushed.
 

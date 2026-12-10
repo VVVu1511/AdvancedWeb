@@ -1,6 +1,13 @@
 import { fromVietnamInputValue, toVietnamInputValue } from './schedule-form.mjs';
+import { logoutSession, SessionRequestScope } from './session-generation.mjs';
 
 const planId = new URLSearchParams(window.location.search).get('plan');
+const signIn = document.querySelector('#sign-in');
+const signInForm = document.querySelector('#sign-in-form');
+const signInError = document.querySelector('#sign-in-error');
+const workspace = document.querySelector('#workspace');
+const sessionUser = document.querySelector('#session-user');
+const logoutButton = document.querySelector('#logout');
 const status = document.querySelector('#status');
 const warning = document.querySelector('#limit-warning');
 const candidateReview = document.querySelector('#candidate-review');
@@ -21,11 +28,35 @@ const saveButton = document.querySelector('#save-schedule');
 const decisions = new Map();
 let placeOptions = [];
 let rowSequence = 0;
+const sessionRequests = new SessionRequestScope();
+
+function requestFailed(error, generation) {
+  return sessionRequests.isCurrent(generation) && error?.name !== 'AbortError';
+}
 
 function setStatus(message, kind = '') {
   status.textContent = message;
   status.className = `alert ${kind}`.trim();
   status.hidden = false;
+}
+
+function showSignIn(message = '') {
+  workspace.hidden = true;
+  signIn.hidden = false;
+  logoutButton.hidden = true;
+  sessionUser.hidden = true;
+  document.querySelector('#step-label').hidden = true;
+  signInError.textContent = message;
+  signInError.hidden = !message;
+}
+
+function showWorkspace(userId) {
+  signIn.hidden = true;
+  workspace.hidden = false;
+  logoutButton.hidden = false;
+  sessionUser.textContent = userId;
+  sessionUser.hidden = false;
+  document.querySelector('#step-label').hidden = false;
 }
 
 function updateSummary() {
@@ -46,6 +77,7 @@ function setDecision(placeId, next, card) {
 }
 
 function renderCandidates(candidates) {
+  decisions.clear();
   candidateGrid.replaceChildren();
   for (const candidate of candidates) {
     decisions.set(candidate.placeId, 'kept');
@@ -156,7 +188,7 @@ function renderSchedule(body) {
   }
   if (body.phase === 'shared') {
     scheduleReview.dataset.shared = 'true';
-    scheduleRows.querySelectorAll('input, button').forEach((control) => { control.disabled = true; });
+    scheduleRows.querySelectorAll('input, select, button').forEach((control) => { control.disabled = true; });
     addStopButton.hidden = true;
     updateEstimateButton.hidden = true;
     saveButton.hidden = true;
@@ -164,13 +196,14 @@ function renderSchedule(body) {
   }
 }
 
-async function loadCandidates() {
+async function loadCandidates(generation) {
   if (!planId) {
     setStatus('Open this page with a plan query parameter, for example ?plan=your-plan-id.', 'alert-danger');
     return;
   }
-  const response = await fetch(`/plans/${encodeURIComponent(planId)}/candidates`);
+  const response = await sessionRequests.fetch(`/plans/${encodeURIComponent(planId)}/candidates`, {}, generation);
   const body = await response.json();
+  if (!sessionRequests.isCurrent(generation)) return;
   if (!response.ok) {
     setStatus(body.detail ?? 'The candidate draft could not be loaded.', 'alert-danger');
     return;
@@ -185,6 +218,7 @@ async function loadCandidates() {
 }
 
 confirmButton.addEventListener('click', async () => {
+  const generation = sessionRequests.generation;
   confirmButton.disabled = true;
   setStatus('Building a schedule from your confirmed places...');
   const pinnedPlaceIds = [];
@@ -194,12 +228,13 @@ confirmButton.addEventListener('click', async () => {
     if (decision === 'removed') removedPlaceIds.push(placeId);
   }
   try {
-    const response = await fetch(`/plans/${encodeURIComponent(planId)}/candidates/confirm`, {
+    const response = await sessionRequests.fetch(`/plans/${encodeURIComponent(planId)}/candidates/confirm`, {
       method: 'POST',
       headers: { 'content-type': 'application/json' },
       body: JSON.stringify({ pinnedPlaceIds, removedPlaceIds })
-    });
+    }, generation);
     const body = await response.json();
+    if (!sessionRequests.isCurrent(generation)) return;
     if (!response.ok) {
       setStatus(body.detail ?? 'The shortlist could not be confirmed.', 'alert-danger');
       return;
@@ -207,73 +242,141 @@ confirmButton.addEventListener('click', async () => {
     candidateReview.hidden = true;
     renderSchedule(body);
     setStatus('Shortlist confirmed.', 'alert-success');
-  } catch {
-    setStatus('The server could not be reached. Try again.', 'alert-danger');
+  } catch (error) {
+    if (requestFailed(error, generation)) setStatus('The server could not be reached. Try again.', 'alert-danger');
   } finally {
-    confirmButton.disabled = false;
+    if (sessionRequests.isCurrent(generation)) confirmButton.disabled = false;
   }
 });
 
 addStopButton.addEventListener('click', () => addScheduleRow());
 
 updateEstimateButton.addEventListener('click', async () => {
+  const generation = sessionRequests.generation;
   updateEstimateButton.disabled = true;
   try {
-    const response = await fetch(`/plans/${encodeURIComponent(planId)}/schedule`, {
+    const response = await sessionRequests.fetch(`/plans/${encodeURIComponent(planId)}/schedule`, {
       method: 'PUT',
       headers: { 'content-type': 'application/json' },
       body: JSON.stringify(readSchedule())
-    });
+    }, generation);
     const body = await response.json();
+    if (!sessionRequests.isCurrent(generation)) return;
     if (!response.ok) {
       setStatus(body.detail ?? 'The estimate could not be updated.', 'alert-danger');
       return;
     }
     renderSpending(body.spending);
     setStatus('Draft and spending estimate updated.', 'alert-success');
-  } catch {
-    setStatus('The server could not be reached. Try again.', 'alert-danger');
+  } catch (error) {
+    if (requestFailed(error, generation)) setStatus('The server could not be reached. Try again.', 'alert-danger');
   } finally {
-    updateEstimateButton.disabled = false;
+    if (sessionRequests.isCurrent(generation)) updateEstimateButton.disabled = false;
   }
 });
 
 saveButton.addEventListener('click', async () => {
+  const generation = sessionRequests.generation;
   saveButton.disabled = true;
   setStatus('Validating the exact schedule before sharing...');
   try {
-    const response = await fetch(`/plans/${encodeURIComponent(planId)}/save`, {
+    const response = await sessionRequests.fetch(`/plans/${encodeURIComponent(planId)}/save`, {
       method: 'POST',
       headers: { 'content-type': 'application/json' },
       body: JSON.stringify(readSchedule())
-    });
+    }, generation);
     const body = await response.json();
+    if (!sessionRequests.isCurrent(generation)) return;
     if (!response.ok) {
       setStatus(body.rule ? `${body.detail} Rule: ${body.rule}.` : body.detail ?? 'Save failed.', 'alert-danger');
       return;
     }
     renderSchedule(body);
     setStatus('Saved once and shared with your group.', 'alert-success');
-  } catch {
-    setStatus('The server could not be reached. Try again.', 'alert-danger');
+  } catch (error) {
+    if (requestFailed(error, generation)) setStatus('The server could not be reached. Try again.', 'alert-danger');
   } finally {
-    if (!scheduleReview.dataset.shared) saveButton.disabled = false;
+    if (sessionRequests.isCurrent(generation) && !scheduleReview.dataset.shared) saveButton.disabled = false;
   }
 });
 
-async function initialize() {
+async function initialize(generation) {
   if (!planId) {
-    await loadCandidates();
+    await loadCandidates(generation);
     return;
   }
-  const response = await fetch(`/plans/${encodeURIComponent(planId)}`);
+  const response = await sessionRequests.fetch(`/plans/${encodeURIComponent(planId)}`, {}, generation);
+  if (!sessionRequests.isCurrent(generation)) return;
   if (response.ok) {
     const body = await response.json();
+    if (!sessionRequests.isCurrent(generation)) return;
     renderSchedule(body);
     status.hidden = true;
     return;
   }
-  await loadCandidates();
+  await loadCandidates(generation);
 }
 
-initialize().catch(() => setStatus('The server could not be reached. Try again.', 'alert-danger'));
+signInForm.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const submit = signInForm.querySelector('button[type="submit"]');
+  submit.disabled = true;
+  signInError.hidden = true;
+  let generation = null;
+  try {
+    const form = new FormData(signInForm);
+    const response = await fetch('/session/login', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ email: form.get('email'), password: form.get('password') })
+    });
+    const body = await response.json();
+    if (!response.ok) {
+      showSignIn(body.detail ?? 'The email or password is incorrect.');
+      return;
+    }
+    signInForm.reset();
+    generation = sessionRequests.renew();
+    showWorkspace(body.userId);
+    await initialize(generation);
+  } catch (error) {
+    if (generation === null) showSignIn('The server could not be reached. Try again.');
+    else if (requestFailed(error, generation)) setStatus('The server could not be reached. Try again.', 'alert-danger');
+  } finally {
+    submit.disabled = false;
+  }
+});
+
+logoutButton.addEventListener('click', async () => {
+  logoutButton.disabled = true;
+  const loggedOut = await logoutSession();
+  logoutButton.disabled = false;
+  if (!loggedOut) {
+    setStatus('Sign out could not be confirmed. Try again.', 'alert-danger');
+    return;
+  }
+  sessionRequests.renew();
+  candidateReview.hidden = true;
+  scheduleReview.hidden = true;
+  showSignIn();
+});
+
+async function boot() {
+  let generation = null;
+  try {
+    const response = await fetch('/session');
+    if (!response.ok) {
+      showSignIn();
+      return;
+    }
+    const body = await response.json();
+    generation = sessionRequests.renew();
+    showWorkspace(body.userId);
+    await initialize(generation);
+  } catch (error) {
+    if (generation === null) showSignIn('The server could not be reached. Try again.');
+    else if (requestFailed(error, generation)) setStatus('The server could not be reached. Try again.', 'alert-danger');
+  }
+}
+
+boot();

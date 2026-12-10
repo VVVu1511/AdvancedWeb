@@ -5,10 +5,10 @@ Status: integration in progress. Do not use this file for submission until every
 ## Deployment and test accounts
 
 - Deployment URL: PENDING. Requires the team hosting account and the merged agent service.
-- Group account 1: PENDING.
-- Group account 2: PENDING.
-- Group account 3: PENDING.
-- Group account 4: PENDING.
+- Group account 1: `linh1@example.test` / `PA3-Linh-2026!`
+- Group account 2: `thai2@example.test` / `PA3-Thai-2026!`
+- Group account 3: `vu3@example.test` / `PA3-Vu-2026!`
+- Group account 4: `member4@example.test` / `PA3-Member-2026!`
 
 The four accounts must contain no real personal data. Verify candidate review with one account, draft privacy with a second account, and group visibility with both accounts after Save.
 
@@ -34,12 +34,13 @@ Do not edit the published data or `eval.mjs`. Re-score the committed output with
 - Maximum length: 5 minutes.
 - Required path: request, 8 to 12 scored candidates, pin and remove, first confirmation, schedule and per-person spending review, manual edit, Save, then visibility from a second member account.
 
-## Local verification
+## Local verification and startup
 
 From this directory:
 
 ```sh
 npm test
+npm start
 ```
 
 The Linh workstream currently covers candidate confirmation, editable schedule review, code-calculated per-person spending, private drafts, exact-payload backend validation, idempotent Save, post-Save group visibility, blocked sharing for limit-warning drafts, static UI delivery, and `/healthz`.
@@ -47,17 +48,18 @@ The Linh workstream currently covers candidate confirmation, editable schedule r
 ## Repository evidence
 
 - Pull request: <https://github.com/VVVu1511/AdvancedWeb/pull/8>
-- Current local result: 95 offline tests pass on Node.js 22 or newer.
+- Current local result: 109 offline tests pass on Node.js 22 or newer.
 - PA03 CI workflow: `.github/workflows/pa03-quality-gate.yml`.
 - Required-check request for the repository owner: <https://github.com/VVVu1511/AdvancedWeb/pull/8#issuecomment-7537311595>.
-- Durable plan adapter: `src/json-map-store.mjs`. It writes atomic JSON snapshots and reloads them after restart.
+- Durable state adapter: `src/json-map-store.mjs`. It atomically stores groups, drafts, and shared plans and reloads them after restart.
+- Session and application wiring: `src/session-api.mjs`, `src/application.mjs`, and `src/server.mjs`.
 - Agent handoff contract: `docs/confirmation-contract.md`.
 
 ## Final release checklist
 
 - Merge the real agent and connect its draft output through `docs/contracts.md` C6 and `docs/confirmation-contract.md`.
 - Configure `JsonMapStore` for both draft and shared-plan files in the production runtime, on persistent storage supplied by the host.
-- Add the production start command and hosting configuration after agent integration.
+- Set `PA3_INTEGRATION_MODULE` to the merged real scheduler and fixed validator integration.
 - Verify all four test accounts on the public URL.
 - Search delivered browser JavaScript for model keys and public environment variables.
 - Record and link the walkthrough.
