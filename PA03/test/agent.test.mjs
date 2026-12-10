@@ -235,3 +235,12 @@ test('every member\'s interests reach the search, however many members there are
   const searched = toolLog.find((entry) => entry.tool === 'search_places').args.interests;
   for (const interest of ['art', 'nature', 'food']) assert.ok(searched.includes(interest), interest);
 });
+
+test('a stop outside the requested days and hours is repaired (trip-window)', async () => {
+  const early = goodStops.map((stop, index) => (index === 0 ? { ...stop, startAt: '2026-12-11T06:00:00+07:00', endAt: '2026-12-11T07:00:00+07:00' } : stop));
+  const { built, model } = await bothPhases({ handlers: { schedule: () => ({ stops: early }), repair: () => ({ stops: goodStops }) } });
+  assert.equal(built.run.repairRounds, 1);
+  const repair = model.calls.find((call) => call.task === 'repair');
+  assert.deepEqual(repair.input.issues.map((issue) => issue.rule), ['trip-window']);
+  assert.deepEqual(built.issues, []);
+});

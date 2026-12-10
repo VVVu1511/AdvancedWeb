@@ -201,3 +201,14 @@ test('other routes are not the service\'s', async () => {
   const { service } = setup();
   assert.equal(await service.handle({ method: 'GET', path: '/plans', userId: 'demo-thai' }), null);
 });
+
+test('Save refuses a stop moved outside the requested days and hours', async () => {
+  const { service, drafts } = setup();
+  await post(service, 'demo-thai', { request: trip, party: 'group' });
+  const draft = drafts.get('plan-1');
+  const place = draft.candidates[0];
+  const item = data.menuOf(place.placeId)[0].item_id;
+  const outside = { stops: [{ placeId: place.placeId, itemIds: [item], startAt: '2026-12-19T10:00:00+07:00', endAt: '2026-12-19T11:00:00+07:00' }] };
+  const issues = await service.validateForSave({ plan: outside, data, budget: draft.budget, group: null, draft });
+  assert.ok(issues.some((issue) => issue.rule === 'trip-window'), JSON.stringify(issues));
+});

@@ -78,7 +78,8 @@ test('search_places reads opening hours in Vietnam time, with every opening peri
   const window = { dates: ['2026-12-11'], from: '21:30', to: '23:30' };
   const evening = tools.call('search_places', { openOn: window }, solo).result.places;
   assert.deepEqual(evening.map((place) => place.placeId).sort(), ['f04', 'f05']);
-  assert.deepEqual(evening.find((place) => place.placeId === 'f04').openings, [{ opensAt: '2026-12-11T19:00:00+07:00', closesAt: '2026-12-12T02:00:00+07:00' }]);
+  // Only the open time inside the asked window: the bar opens at 19:00 and closes at 02:00.
+  assert.deepEqual(evening.find((place) => place.placeId === 'f04').openings, [{ opensAt: '2026-12-11T21:30:00+07:00', closesAt: '2026-12-11T23:30:00+07:00' }]);
 });
 
 test('search_places matches the published district names, old and new', () => {

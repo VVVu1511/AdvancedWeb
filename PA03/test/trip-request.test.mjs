@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { fileURLToPath } from 'node:url';
 import { loadPlaceData } from '../src/place-data.mjs';
-import { dayWindows, validateTripRequest } from '../src/trip-request.mjs';
+import { dayWindows, tripWindowIssues, validateTripRequest } from '../src/trip-request.mjs';
 
 const data = await loadPlaceData(fileURLToPath(new URL('./fixtures/atp-mini/', import.meta.url)));
 const request = (overrides = {}) => ({
@@ -69,4 +69,21 @@ test('day windows are absolute instants with the Vietnam offset', () => {
     { date: '2026-12-12', weekday: 'sat', startAt: '2026-12-12T08:00:00+07:00', endAt: '2026-12-13T00:00:00+07:00' }
   ]);
   assert.throws(() => dayWindows(request({ dates: [] })), TypeError);
+});
+
+test('every stop must lie inside one day of the trip, between its day start and day end', () => {
+  const trip = { dates: ['2026-12-18', '2026-12-19'], dayStart: '08:00', dayEnd: '21:00', budget: { kind: 'individual', amountVnd: 1 } };
+  const stop = (startAt, endAt) => ({ placeId: 'p001', itemIds: ['x'], startAt, endAt });
+  assert.deepEqual(tripWindowIssues({ stops: [
+    stop('2026-12-18T08:00:00+07:00', '2026-12-18T09:00:00+07:00'),
+    stop('2026-12-19T20:00:00+07:00', '2026-12-19T21:00:00+07:00'),
+    stop('2026-12-18T01:00:00Z', '2026-12-18T02:00:00Z')
+  ] }, trip), []);
+  const issues = tripWindowIssues({ stops: [
+    stop('2026-12-17T10:00:00+07:00', '2026-12-17T11:00:00+07:00'),
+    stop('2026-12-18T07:30:00+07:00', '2026-12-18T08:30:00+07:00'),
+    stop('2026-12-18T20:30:00+07:00', '2026-12-19T08:30:00+07:00')
+  ] }, trip);
+  assert.deepEqual(issues.map((issue) => [issue.rule, issue.stopIndex]), [['trip-window', 0], ['trip-window', 1], ['trip-window', 2]]);
+  assert.match(issues[0].detail, /18\/12|2026-12-18/);
 });
