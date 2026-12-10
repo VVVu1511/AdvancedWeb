@@ -7,4 +7,4 @@ The checked class dataset must credit the following sources in the product UI an
 - [Open-Meteo](https://open-meteo.com/) for forecast input.
 - [OSRM](https://project-osrm.org/) for the travel-time matrix routing source.
 
-`data/dataset.json` is a retired minimal team fallback. The checked `atp-data-export/` is the data source; do not edit or replace it.
+`data/dataset.json` is a retired minimal team fallback. The product owners' `shared-data/` (their `data/` at commit `50d277c`) is the data source; do not edit or replace it.

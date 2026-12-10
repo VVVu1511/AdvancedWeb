@@ -29,7 +29,7 @@ The team's module is `src/team-integration.mjs`. With it, and `ANTHROPIC_API_KEY
 
 ## Data
 
-The current dataset is `atp-data-export/`, checked on 24/11/2026 and exported on 03/12/2026. It contains 150 places, 602 menu items, and the asymmetric motorbike travel matrix. `test/published-data.test.mjs` pins the published files by SHA-256 so formatting or line-ending changes fail the test suite.
+The current dataset is `shared-data/`: the product owners' `data/` folder at commit `50d277c` (checked 24/11/2026), the version the lecturer's dev set names, and the dev set's frozen `weather.json`. It contains 150 places, 602 menu items, and the asymmetric motorbike travel matrix. The lecturer's eval package is in `travel-eval/`. `test/published-data.test.mjs` pins every file of both folders by SHA-256 so formatting or line-ending changes fail the test suite.
 
 The browser credits OpenStreetMap, Wikimedia, Open-Meteo, and OSRM.
 
@@ -55,7 +55,8 @@ Pass both stores to `createConfirmationApi`. The host must persist that director
 ## Agent command and deployment
 
 - **Model:** Claude Opus 5.5 (`claude-opus-5-5`), server side only, through `@anthropic-ai/sdk`. Override with `ATP_MODEL`.
-- **Agent command:** `npm run plan -- --data atp-data-export --requests <requests.jsonl> --out <folder> [--weather <file>]`. It writes `plans.jsonl`, `tool-log.jsonl`, `model-log.jsonl` and `summary.json`. `npm run plan:team` runs the six team requests in `runs/team/`.
-- **Cost per plan:** estimated at about $0.14 (14,000 input tokens × $4/M + 4,000 output tokens × $20/M); see `docs/agent.md`. The measured figure from the committed run's `summary.json` replaces this estimate.
+- **Agent command:** `npm run plan -- --data shared-data --requests <requests.jsonl> --out <folder> [--weather <file>]`. It reads the lecturer's request and weather formats and writes `plans.jsonl` and `tool-log.jsonl` in the eval's formats, plus `model-log.jsonl` and `summary.json`. `npm run plan:dev` then `npm run eval:dev` run it and the published `eval.mjs` on the dev set; `plan:team` and `eval:team` do the same for the six team requests in `runs/team/`.
+- **Agent design:** the brief's fallback. Code calls the seven tools with the eval's arguments, the model scores and frames the places, and greedy code places the times within 12 tool calls. A fake-model run on the dev set passes `eval.mjs` with no violation (`test/plan-cli.test.mjs`).
+- **Cost per plan:** estimated at about $0.06 (one model call: 4,500 input tokens × $4/M + 2,000 output tokens × $20/M); see `docs/agent.md`. The measured figure from the committed run's `summary.json` replaces this estimate.
 
 The committed real run, the deployment URL and the recording remain pending. The four public test accounts are configured and ready for deployment.

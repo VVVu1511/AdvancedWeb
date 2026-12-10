@@ -60,7 +60,7 @@ Parts: dataset loading/search, groups/caps, backend validator, direct-request te
 
 Tool: Claude Code (Claude Opus 5.5)
 
-Parts: shared contracts C0 to C11, member profiles, the seven agent tools, the agent loop and its three limits, the server-side model adapter, the agent command, the agent service behind `POST /plans`, the deployment integration, the trip request form, tests.
+Parts: shared contracts C0 to C11, member profiles, the seven agent tools, the agent loop and its three limits, the scheduler, the server-side model adapter, the adapter to the lecturer's eval formats, the agent command, the agent service behind `POST /plans`, the deployment integration, the trip request form, tests.
 
 ### Changed
 
@@ -72,12 +72,20 @@ Parts: shared contracts C0 to C11, member profiles, the seven agent tools, the a
 6. The confirmation API refused any run over 90 000 ms with `502`, but the agent stops at its first check after 90 seconds, so a time-limited run measured a few milliseconds more and its best draft was lost. Test `46f5b49`, fix `65c31fb`: over 90 seconds is valid only with `limitHit: 'time'`.
 7. The seed profiles used ids that no test account had, so `get_profile` would have returned empty profiles in the deployment. Test `6fe86fc` ties the seed to `config/test-accounts.json`; fix `17bbe00`.
 8. Only a group's owner could be found from the session (`findOwned`), so a member who joined could not plan for the group. Test `5faa49a`, then `groupsOf` in `0d2e2a8`.
+9. `eval.mjs --check-data` refused the trimmed `atp-data-export/` copy (no `checked_at`). I moved to the product owners' `data/` at `50d277c`, the version the dev set names, pinned by hash. Tests `4caf78f` and `b44e992`, then `525ac4d` and `74e45b9`.
+10. The published tool-call log takes one place or one pair per call (`get_menu { place }`, `get_travel_time { from, to }`), so the batch arguments the first tools used would all have had the wrong structure. Tests `5d0ef0a`, then `c5391b9`: the tools take exactly the eval's arguments.
+11. With those arguments, the model could not be given every menu and travel time to place the times within 12 calls. I moved to the brief's other fallback: the model scores and frames, greedy code places the times and counts its calls. Tests `5110a3b`, then `7c67939`.
+12. Claude's first budget test for that agent expected the wrong stop: on a solo trip the market outranks the cafe, so the walk never reached a stop the budget refuses. I fixed the test in its own commit (`7361815`) so it tests the rule, not a guess.
+13. A run in the service dropped a pinned 850,000 VND set menu, because the stops walked before it had spent the money. Test `4e28f7d`, then `3cd528a`: the pinned places' menus come first and their money is kept.
+14. Converting the team requests to the eval's format showed that a group of four with twelve interests together was refused by the app's ten-interest rule, first when reading the request, then in the validator. Tests `979e306` and `a236e64`, fixes `402543b` and `04a63ef`.
 
 ### Rejected
 
-1. Rejected letting the model call tools freely. Code calls the tools in a fixed order and the model scores, schedules and repairs through structured JSON (the brief's section 5 fallback). A run makes at most 11 tool calls, and `tool-log.jsonl` always matches `toolCalls`.
+1. Rejected letting the model call tools freely, and then letting it place the times. Code calls the tools in a fixed order, the model scores and frames the places through structured JSON, and code places the times (the brief's section 5 fallback). A run never makes a thirteenth call, and `tool-log.jsonl` always matches `toolCalls`.
 2. Rejected writing a stand-in validator inside the agent while Vũ's was pending. The command refused to run until the backend validator was merged, so `validate_plan` and Save never disagree.
 3. Rejected taking an owner, group members, caps or a budget from a request body or from the model. `POST /plans` takes the user from the session and the caps from the group store, and refuses those fields with `422`.
 4. Rejected clamping `elapsedMs` to 90 000 to pass the confirmation check. That would misreport the run time; contract C6 states the exception instead.
-5. Rejected committing an estimated run or running the team requests with a placeholder key. The measured cost per plan and `runs/team/output/` wait for the team's model key; `docs/agent.md` gives the estimate with its arithmetic and says it is an estimate.
+5. Rejected committing an estimated run or running the team requests with a placeholder key. The measured cost per plan, `runs/dev/` and `runs/team/output/` wait for the team's model key; `docs/agent.md` gives the estimate with its arithmetic and says it is an estimate.
 6. Rejected sending model prompts to the server log. Tool calls and token usage are logged with the plan id; prompts stay in the agent command's `model-log.jsonl`, which holds place data and interests only.
+7. Rejected editing `eval.mjs`, the dev set or the data, or adding our own fields to eval requests. The team requests were converted to the eval's format instead, and the agent command keeps every proposed place as the user's first confirmation.
+8. Rejected reporting the agent's own clock as `seconds`, or any count other than the logged calls as `toolCalls`. `seconds` is the wall time of the whole request, so an independent measurement cannot find less.

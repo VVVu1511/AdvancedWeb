@@ -4,7 +4,7 @@ These modules are the PA#3 contracts supplied to the agent and confirmation/save
 
 ## Checked-place catalog
 
-The authoritative shared contracts are in [`contracts.md`](contracts.md). `loadDataset(directory)` loads the checked `atp-data-export/` through C1 and `createCatalog(data)` exposes:
+The authoritative shared contracts are in [`contracts.md`](contracts.md). `loadDataset(directory)` loads the product owners' `shared-data/` through C1 and `createCatalog(data)` exposes:
 
 - `search({ type, district, priceLevel, openAt })`, returning only eligible places;
 - `detail(placeId)` and `menu(placeId)` for an eligible place;
