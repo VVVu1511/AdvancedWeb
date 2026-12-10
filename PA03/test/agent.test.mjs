@@ -170,11 +170,13 @@ test('an outdoor stop moves past an hour above 60% rain', async () => {
 });
 
 test('a stop that would go over the budget is left out; money comes from compute_cost', async () => {
-  const solo = { userId: 'u-owner', groupId: null, budget: { kind: 'individual', amountVnd: 60_000 }, member: 'me', party: [{ label: 'me', interests: ['history', 'cafe'] }] };
+  const solo = { userId: 'u-owner', groupId: null, budget: { kind: 'individual', amountVnd: 55_000 }, member: 'me', party: [{ label: 'me', interests: ['history', 'cafe'] }] };
   const trip = { ...request, budget: solo.budget };
-  const { built } = await bothPhases({}, {}, { context: solo, trip });
-  assert.deepEqual(built.schedule.stops.map((stop) => stop.placeId), ['f01', 'f02'], 'the 25,000 VND market would take the plan to 85,000');
-  assert.deepEqual(built.spending.perPersonCost, { me: 60_000 });
+  // The museum ticket is 30,000 VND: the 30,000 VND cafe would take the plan
+  // to 60,000, so it is left out; the 25,000 VND market still fits.
+  const { built } = await bothPhases({}, { removedPlaceIds: ['f03'] }, { context: solo, trip });
+  assert.deepEqual(built.schedule.stops.map((stop) => stop.placeId), ['f01', 'f05']);
+  assert.deepEqual(built.spending.perPersonCost, { me: 55_000 });
   assert.deepEqual(built.issues, []);
 });
 
@@ -269,5 +271,5 @@ test('every member\'s interests reach the model and the ranking, however many me
   const four = { kind: 'group', totalVnd: 4_000_000, memberCapsVnd: [1_000_000, 1_000_000, 1_000_000, 1_000_000] };
   const proposal = await agent.proposeCandidates({ ctx: { userId: 'a', groupId: 'g', budget: four, member: 'm1', party: widened }, request: { ...request, budget: four, interests: widened.flatMap((member) => member.interests) } });
   assert.deepEqual(model.calls[0].input.members.map((member) => member.interests), widened.map((member) => member.interests));
-  assert.deepEqual(proposal.candidates.map((candidate) => candidate.placeId), ['f01', 'f03', 'f04', 'f05', 'f02'], 'the park matches m4's nature and m2's photography, so it ranks above the cafe');
+  assert.deepEqual(proposal.candidates.map((candidate) => candidate.placeId), ['f01', 'f03', 'f04', 'f05', 'f02'], 'the park matches nature (m4) and photography (m2), so it ranks above the cafe');
 });
