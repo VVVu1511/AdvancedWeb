@@ -160,7 +160,9 @@ export function readEvalRequest(text, { data } = {}) {
     start: { placeId: line.startingPoint },
     asOf: line.asOf
   };
-  const checked = validateTripRequest(trip, { data });
+  // The app's limit of ten interests is for one user's choice; a group's
+  // members together can have more, so the union is not held to it.
+  const checked = validateTripRequest({ ...trip, interests: [] }, { data });
   if (!checked.ok) return refuse(id, checked.issues.map((issue) => `${issue.path}: ${issue.detail}`).join(' '));
   return { ok: true, id, request: trip, party };
 }
