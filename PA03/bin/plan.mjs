@@ -10,6 +10,9 @@ import { parseArgs } from 'node:util';
 import { createClaudeModel } from '../src/claude-model.mjs';
 import { runPlanFile } from '../src/plan-cli.mjs';
 
+// validate_plan runs the backend validator that Save uses
+// (src/plan-validator.mjs, docs/contracts.md C10).
+
 const { values } = parseArgs({
   options: {
     data: { type: 'string' },
@@ -25,21 +28,12 @@ if (!values.data || !values.requests || !values.out) {
   process.exit(2);
 }
 
-// validate_plan runs the backend validator, the same one Save uses
-// (docs/contracts.md, C10). It is owned by the validator workstream.
-const validator = await import('../src/plan-validator.mjs');
-if (typeof validator.createPlanValidator !== 'function') {
-  console.error('src/plan-validator.mjs does not export createPlanValidator({ data, weather }) yet (docs/contracts.md, C10). The command cannot validate plans without it.');
-  process.exit(2);
-}
-
 const model = createClaudeModel({ model: values.model ?? process.env.ATP_MODEL ?? undefined });
 const summary = await runPlanFile({
   dataDir: values.data,
   requestsPath: values.requests,
   outDir: values.out,
   weatherPath: values.weather,
-  model,
-  createValidator: validator.createPlanValidator
+  model
 });
 console.log(JSON.stringify(summary, null, 2));

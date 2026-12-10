@@ -4,6 +4,7 @@ import { join } from 'node:path';
 import { AgentError, createAgent } from './agent.mjs';
 import { createTools } from './agent-tools.mjs';
 import { loadPlaceData } from './place-data.mjs';
+import { createPlanValidator } from './plan-validation.mjs';
 import { createProfileStore } from './profiles.mjs';
 import { validateTripRequest } from './trip-request.mjs';
 import { createWeatherTable } from './weather.mjs';
@@ -85,10 +86,11 @@ function statusOf(built) {
 
 const round6 = (value) => Number(value.toFixed(6));
 
-export async function runPlanFile({ dataDir, requestsPath, outDir, weatherPath, model, createValidator, now }) {
+// createValidator({ data, weather, start }) returns the validate_plan check of
+// one request; by default it is the backend validator (contract C10).
+export async function runPlanFile({ dataDir, requestsPath, outDir, weatherPath, model, createValidator = createPlanValidator, now }) {
   const data = await loadPlaceData(dataDir);
   const { weather, source } = await loadWeather(dataDir, weatherPath);
-  const validatePlan = createValidator({ data, weather });
   await mkdir(outDir, { recursive: true });
   const files = Object.fromEntries(['plans', 'tool-log', 'model-log'].map((name) => [name, join(outDir, `${name}.jsonl`)]));
   for (const path of Object.values(files)) await writeFile(path, '');
@@ -108,6 +110,7 @@ export async function runPlanFile({ dataDir, requestsPath, outDir, weatherPath, 
       id = parsed.id;
       plan.requestId = id;
       const { request, ctx, profiles, groupMembers, confirm } = prepareRequest(parsed, data);
+      const validatePlan = createValidator({ data, weather, start: request.start ?? null });
       const tools = createTools({ data, profiles, groupMembers, weather, validatePlan });
       const agent = createAgent({
         tools,
