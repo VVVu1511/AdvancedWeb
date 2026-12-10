@@ -3,21 +3,25 @@ import { createHash } from 'node:crypto';
 import { readFile } from 'node:fs/promises';
 import test from 'node:test';
 
-// SHA-256 of the files exactly as the product owners published them in
-// atp-data-export.zip (checked 2026-11-24, export dated 2026-12-03).
-// The rubric compares the repository data with the published copy, so any
-// change to these bytes (reformatting, line endings, a "fixed" price) must
-// fail the suite. Report data errors to the product owners instead.
+// SHA-256 of the product owners' shared data, exactly as published in their
+// repository (DuyITLOR/ai-travel-planner, data/ at commit 50d277c, 2026-12-09),
+// which is the data the lecturer's eval reads (travel-eval/README.md and
+// dev-set/README.md). weather.json is the dev set's frozen forecast, copied
+// into the folder as the dev-set README says. The rubric compares these files
+// with the published ones, so any change to these bytes (reformatting, line
+// endings, a "fixed" price) must fail the suite. Report data errors to the
+// product owners instead.
 const publishedSha256 = {
-  'README.md': 'cae5ae329e0ab99f6e5f46861bd0da2ec8e6ee68b4df20d362fa29da3fba1dd7',
-  'menu_items.json': '39614f40b9ee016cd1ba3cf79878c4f6db7780c322bb644f7c0c4f0db355a26c',
-  'places.json': 'b2ef9a68dfea5e76dc16f535cecaf60f80e956f94b5debb6eba4499e729c6730',
-  'travel_time_matrix.json': '9a00dd2ccc3e06c3c570f0761e1c9503e12f9b0cb90346dfef3d80eb08be7a46'
+  'README.md': '32e7993e36034436fa8dce8562a881b24ea2daab5bed53cfddb6592d7550b276',
+  'menu_items.json': 'a230b0e51f1d59d7be6ec67123cc74960dff837198d6bcb8d4050b6937eb2e95',
+  'places.json': 'c74c2d8543827468af44302c95888900240e30e171746a4960c4184cdcd0434b',
+  'travel_time_matrix.json': '98d14d6369938a35e51482ca44207a649cb75052dfa5ca80a9ed8d59e751f535',
+  'weather.json': 'cc53fbc7231e155473d54e9ebecdb3c8b510e378043b3aa8d8774d365ea559b9'
 };
 
 for (const [file, expected] of Object.entries(publishedSha256)) {
-  test(`published place data ${file} is byte-for-byte unchanged`, async () => {
-    const bytes = await readFile(new URL(`../atp-data-export/${file}`, import.meta.url));
+  test(`published shared data ${file} is byte-for-byte unchanged`, async () => {
+    const bytes = await readFile(new URL(`../shared-data/${file}`, import.meta.url));
     assert.equal(createHash('sha256').update(bytes).digest('hex'), expected);
   });
 }
