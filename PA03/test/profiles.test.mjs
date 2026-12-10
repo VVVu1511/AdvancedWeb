@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { readFile } from 'node:fs/promises';
 import test from 'node:test';
 import { fileURLToPath } from 'node:url';
 import { loadPlaceData } from '../src/place-data.mjs';
@@ -11,9 +12,11 @@ test('the interests are the seventeen of the product owners README', () => {
   assert.deepEqual([...INTERESTS].sort(), ['architecture', 'art', 'cafe', 'culture', 'entertainment', 'family', 'food', 'history', 'local_life', 'music', 'nature', 'nightlife', 'photography', 'religion', 'shopping', 'street_food', 'view']);
 });
 
-test('the seed profiles load against the published places', async () => {
+test('every configured test account has a seed profile on the published places', async () => {
   const store = await loadProfiles(fileURLToPath(new URL('../data/profiles.json', import.meta.url)), { data: published });
-  for (const userId of ['demo-member-1', 'demo-member-2', 'demo-member-3', 'demo-member-4']) {
+  const accounts = JSON.parse(await readFile(new URL('../config/test-accounts.json', import.meta.url), 'utf8'));
+  assert.equal(accounts.length, 4);
+  for (const { userId } of accounts) {
     const { interests, visitedPlaceIds } = store.get(userId);
     assert.ok(interests.length > 0, userId);
     assert.ok(visitedPlaceIds.every((placeId) => published.place(placeId)), userId);
