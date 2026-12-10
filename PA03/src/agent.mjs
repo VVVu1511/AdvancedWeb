@@ -373,7 +373,11 @@ export function createAgent({ tools, model, limits = AGENT_LIMITS, now = () => D
       const item = cheapestItem(menus.get(placeId));
       if (!item) return false;
       const entry = { placeId, itemId: item.item, partOfDay, ...times };
-      const spending = tools.spendingOf([...allStops(), internalStop(date, entry)], toolCtx);
+      // Money is kept for the pinned places still to come.
+      const placed = placedIds();
+      const held = pinned.filter((id) => id !== placeId && !placed.has(id) && menus.has(id))
+        .map((id) => ({ placeId: id, itemIds: [cheapestItem(menus.get(id))?.item].filter(Boolean), startAt: instantOf(date, '00:00'), endAt: instantOf(date, '00:30') }));
+      const spending = tools.spendingOf([...allStops(), internalStop(date, entry), ...held], toolCtx);
       if (spending.issues.length > 0) return false;
       day.push(entry);
       return true;
@@ -425,8 +429,13 @@ export function createAgent({ tools, model, limits = AGENT_LIMITS, now = () => D
     });
 
     try {
-      // Walk each date along the model's frame: morning, afternoon, evening;
-      // pinned places first, then by score.
+      // The pinned places' menus first, so their money is kept while other
+      // stops are added. Then walk each date along the model's frame:
+      // morning, afternoon, evening; pinned places first, then by score.
+      for (const placeId of pinned) {
+        if (s.run.toolCalls + 1 + FINAL_CALLS > limits.maxToolCalls) break;
+        if (!menus.has(placeId)) menus.set(placeId, (await s.tool('get_menu', { place: placeId })).items);
+      }
       const order = (first, second) => PARTS_OF_DAY.indexOf(first.partOfDay) - PARTS_OF_DAY.indexOf(second.partOfDay)
         || Number(pinnedSet.has(second.placeId)) - Number(pinnedSet.has(first.placeId))
         || second.score - first.score;
