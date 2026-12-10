@@ -6,6 +6,9 @@ import { loadPlaceData } from '../src/place-data.mjs';
 import { createProfileStore } from '../src/profiles.mjs';
 import { createWeatherTable } from '../src/weather.mjs';
 
+// Contract C4 (version 4): the seven tools take exactly the arguments of the
+// lecturer's tool-call log (travel-eval/README.md, Tool-call log). The user,
+// the group, the budget and the trip hours come from the session (ctx).
 const data = await loadPlaceData(fileURLToPath(new URL('./fixtures/atp-mini/', import.meta.url)));
 const published = await loadPlaceData(fileURLToPath(new URL('../shared-data/', import.meta.url)));
 const profiles = createProfileStore([
@@ -23,141 +26,161 @@ const weather = createWeatherTable(
 const validatorCalls = [];
 const validatePlan = (input) => { validatorCalls.push(input); return [{ rule: 'travel-gap', stopIndex: 1, detail: 'fake' }]; };
 const tools = createTools({ data, profiles, groupMembers, weather, validatePlan });
-const solo = { userId: 'u-owner', groupId: null, budget: { kind: 'individual', amountVnd: 500_000 } };
-const group = { userId: 'u-owner', groupId: 'g1', budget: { kind: 'group', totalVnd: 1_000_000, memberCapsVnd: [400_000, 300_000] } };
+const trip = { dayStart: '08:00', dayEnd: '22:00' };
+const solo = { userId: 'u-owner', groupId: null, budget: { kind: 'individual', amountVnd: 500_000 }, trip };
+const group = { userId: 'u-owner', groupId: 'g1', budget: { kind: 'group', totalVnd: 1_000_000, memberCapsVnd: [400_000, 300_000] }, trip };
 const stops = [
-  { placeId: 'f01', itemIds: ['f01-m1'], startAt: '2026-12-11T09:00:00+07:00', endAt: '2026-12-11T10:30:00+07:00' },
-  { placeId: 'f02', itemIds: ['f02-m1', 'f02-m3'], startAt: '2026-12-11T15:00:00+07:00', endAt: '2026-12-11T16:00:00+07:00' }
+  { date: '2026-12-11', place: 'f01', start: '09:00', end: '10:30', items: [{ item: 'f01-m1' }] },
+  { date: '2026-12-11', place: 'f02', start: '15:00', end: '16:00', items: [{ item: 'f02-m1' }, { item: 'f02-m3' }] }
 ];
 const errorCode = (outcome) => (outcome.ok ? null : outcome.error.code);
+const ids = (outcome) => outcome.result.places.map((place) => place.placeId);
 
-test('there are exactly the seven tools of the brief, each with a strict JSON schema', () => {
+test('there are exactly the seven tools, each with the eval\'s arguments and no other', () => {
   assert.deepEqual(TOOL_NAMES, ['get_profile', 'search_places', 'get_menu', 'get_travel_time', 'get_weather', 'compute_cost', 'validate_plan']);
-  for (const name of TOOL_NAMES) {
+  const argumentsOf = Object.fromEntries(TOOL_NAMES.map((name) => {
     const { description, input_schema: schema } = TOOL_DEFINITIONS[name];
     assert.ok(description.length > 20, name);
     assert.equal(schema.type, 'object', name);
     assert.equal(schema.additionalProperties, false, name);
-  }
+    return [name, { required: [...schema.required].sort(), all: Object.keys(schema.properties).sort() }];
+  }));
+  assert.deepEqual(argumentsOf, {
+    get_profile: { required: ['member'], all: ['member'] },
+    search_places: { required: [], all: ['date', 'district', 'priceLevel', 'setting', 'time', 'type'] },
+    get_menu: { required: ['place'], all: ['place'] },
+    get_travel_time: { required: ['from', 'to'], all: ['from', 'to'] },
+    get_weather: { required: ['date'], all: ['date', 'hour'] },
+    compute_cost: { required: ['stops'], all: ['stops'] },
+    validate_plan: { required: ['stops'], all: ['stops'] }
+  });
   assert.equal(errorCode(tools.call('read_database', {}, solo)), 'unknown-tool');
 });
 
-test('get_profile reads the session user and group, never an id from the arguments', () => {
-  const outcome = tools.call('get_profile', {}, group);
-  assert.deepEqual(outcome, { ok: true, result: { members: [
-    { member: 1, interests: ['history', 'culture'], visitedPlaceIds: ['f01'] },
-    { member: 2, interests: ['cafe'], visitedPlaceIds: [] }
-  ] } });
-  assert.doesNotMatch(JSON.stringify(outcome), /u-owner|u-friend/, 'user ids never reach the model');
-  assert.equal(tools.call('get_profile', {}, solo).result.members.length, 1);
-  for (const injected of [{ userId: 'u-stranger' }, { groupId: 'g2' }, { member: 2 }]) {
+test('get_profile reads one member of the session\'s party by label, never an account id', () => {
+  assert.deepEqual(tools.call('get_profile', { member: 'me' }, solo), { ok: true, result: { member: 'me', interests: ['history', 'culture'], visitedPlaceIds: ['f01'] } });
+  assert.deepEqual(tools.call('get_profile', { member: 'm2' }, group).result, { member: 'm2', interests: ['cafe'], visitedPlaceIds: [] });
+  for (const injected of [{ member: 'u-stranger' }, { member: 'u-friend' }, { member: 'm3' }, { member: 'me' }]) {
     assert.equal(errorCode(tools.call('get_profile', injected, group)), 'invalid-arguments', JSON.stringify(injected));
   }
-  assert.equal(errorCode(tools.call('get_profile', {}, { ...group, groupId: 'g2' })), 'forbidden', 'not a member of g2');
-  assert.equal(errorCode(tools.call('get_profile', {}, { userId: null, groupId: null })), 'forbidden', 'no session');
+  for (const injected of [{}, { member: 'm1', userId: 'u-stranger' }, { member: 'm1', groupId: 'g2' }, { member: 1 }]) {
+    assert.equal(errorCode(tools.call('get_profile', injected, group)), 'invalid-arguments', JSON.stringify(injected));
+  }
+  assert.equal(errorCode(tools.call('get_profile', { member: 'm1' }, { ...group, groupId: 'g2' })), 'forbidden', 'not a member of g2');
+  assert.equal(errorCode(tools.call('get_profile', { member: 'me' }, { userId: null, groupId: null })), 'forbidden', 'no session');
+  const labelled = createTools({ data, profiles, groupMembers, weather, validatePlan, memberLabels: () => ['alpha', 'beta'] });
+  assert.deepEqual(labelled.call('get_profile', { member: 'beta' }, group).result.interests, ['cafe'], 'the agent command labels members with the request\'s ids');
 });
 
-test('search_places offers only eligible places, with filters checked', () => {
-  const all = tools.call('search_places', {}, solo).result.places.map((place) => place.placeId);
-  assert.deepEqual([...all].sort(), ['f01', 'f02', 'f03', 'f04', 'f05'], 'f06 has no menu and is never a candidate');
-  assert.deepEqual(tools.call('search_places', { category: 'cafe' }, solo).result.places.map((place) => place.placeId), ['f02']);
-  assert.deepEqual(tools.call('search_places', { priceLevelMax: 1, district: 'quan 5' }, solo).result.places.map((place) => place.placeId), ['f05']);
-  const ranked = tools.call('search_places', { interests: ['nightlife', 'local_life'] }, solo).result.places.map((place) => place.placeId);
-  assert.deepEqual(ranked.slice(0, 2), ['f04', 'f05'], 'best interest match first');
-  assert.equal(tools.call('search_places', { limit: 2 }, solo).result.places.length, 2);
-  for (const bad of [{ category: 'casino' }, { priceLevelMax: 5 }, { interests: ['karaoke'] }, { limit: 0 }, { userId: 'u-stranger' }, { openAt: '2026-12-11T09:00:00' }]) {
+test('search_places offers only eligible places, filtered by type, district, setting and price level', () => {
+  assert.deepEqual(ids(tools.call('search_places', {}, solo)).sort(), ['f01', 'f02', 'f03', 'f04', 'f05'], 'f06 has no menu and is never a candidate');
+  assert.deepEqual(ids(tools.call('search_places', { type: 'cafe' }, solo)), ['f02']);
+  assert.deepEqual(ids(tools.call('search_places', { priceLevel: 1, district: 'quan 5' }, solo)), ['f05']);
+  assert.deepEqual(ids(tools.call('search_places', { setting: 'outdoor' }, solo)).sort(), ['f03', 'f04']);
+  assert.deepEqual(ids(tools.call('search_places', {}, { ...solo, userId: 'u-stranger', interests: ['local_life'] })).slice(0, 2), ['f04', 'f05'], 'the party\'s and the trip\'s interests, from the session, rank the places');
+  for (const bad of [{ type: 'casino' }, { priceLevel: 5 }, { setting: 'rooftop' }, { time: '09:00' }, { date: '2026-02-30' }, { date: '2026-12-11', time: '9am' }, { interests: ['nightlife'] }, { userId: 'u-stranger' }, { limit: 3 }]) {
     assert.equal(errorCode(tools.call('search_places', bad, solo)), 'invalid-arguments', JSON.stringify(bad));
   }
 });
 
-test('search_places reads opening hours in Vietnam time, with every opening period', () => {
-  const openMondayMorning = tools.call('search_places', { openAt: '2026-12-14T09:00:00+07:00' }, solo).result.places.map((place) => place.placeId);
-  assert.ok(!openMondayMorning.includes('f01'), 'the museum is closed on Monday');
-  const openAtNoon = tools.call('search_places', { openAt: '2026-12-11T05:00:00Z' }, solo).result.places.map((place) => place.placeId);
-  assert.ok(!openAtNoon.includes('f02'), '05:00Z is 12:00 in Vietnam, during the cafe midday break');
-  const window = { dates: ['2026-12-11'], from: '21:30', to: '23:30' };
-  const evening = tools.call('search_places', { openOn: window }, solo).result.places;
-  assert.deepEqual(evening.map((place) => place.placeId).sort(), ['f04', 'f05']);
-  // Only the open time inside the asked window: the bar opens at 19:00 and closes at 02:00.
-  assert.deepEqual(evening.find((place) => place.placeId === 'f04').openings, [{ opensAt: '2026-12-11T21:30:00+07:00', closesAt: '2026-12-11T23:30:00+07:00' }]);
+test('search_places with a date gives the opening periods of that date inside the trip hours; with a time, the places open then', () => {
+  const monday = ids(tools.call('search_places', { date: '2026-12-14' }, solo));
+  assert.ok(!monday.includes('f01'), 'the museum is closed on Monday');
+  assert.ok(!ids(tools.call('search_places', { date: '2026-12-11', time: '12:00' }, solo)).includes('f02'), 'the cafe has a midday break');
+  const evening = tools.call('search_places', { date: '2026-12-11' }, { ...solo, trip: { dayStart: '21:30', dayEnd: '23:30' } }).result;
+  assert.equal(evening.date, '2026-12-11');
+  assert.deepEqual(evening.places.map((place) => place.placeId).sort(), ['f04', 'f05']);
+  // Only the open time inside the trip hours: the bar opens at 19:00 and closes at 02:00.
+  assert.deepEqual(evening.places.find((place) => place.placeId === 'f04').openings, [{ from: '21:30', to: '23:30' }]);
+  const cafe = tools.call('search_places', { date: '2026-12-11', type: 'cafe' }, solo).result.places[0];
+  assert.deepEqual(cafe.openings, [{ from: '08:00', to: '11:00' }, { from: '14:00', to: '20:00' }], 'every opening period');
+  assert.equal(cafe.openingHours, undefined, 'with a date, the periods of that date only');
+  const late = tools.call('search_places', { date: '2026-12-11', type: 'market' }, { ...solo, trip: { dayStart: '20:00', dayEnd: '24:00' } }).result.places[0];
+  assert.deepEqual(late.openings, [{ from: '20:00', to: '24:00' }], 'open until midnight is written 24:00');
 });
 
 test('search_places matches the published district names, old and new', () => {
   const quan1 = published.eligiblePlaces().filter((place) => place.district === 'Quận 1').length;
   const tools2 = createTools({ data: published, profiles, groupMembers, weather, validatePlan });
-  const found = tools2.call('search_places', { district: '1', limit: 30 }, solo).result.places;
-  assert.equal(found.length, Math.min(quan1, 30));
-  assert.ok(found.every((place) => place.district === 'Quận 1'), '"1" is Quận 1, not Quận 10');
-  const thuDuc = tools2.call('search_places', { district: 'Thu Duc', limit: 30 }, solo).result.places;
+  const found = tools2.call('search_places', { district: '1' }, solo).result;
+  assert.equal(found.total, quan1);
+  assert.ok(found.places.every((place) => place.district === 'Quận 1'), '"1" is Quận 1, not Quận 10');
+  const thuDuc = tools2.call('search_places', { district: 'Thu Duc' }, solo).result.places;
   assert.deepEqual([...new Set(thuDuc.map((place) => place.district))].sort(), ['Thủ Đức', 'Thủ Đức (Quận 2)', 'Thủ Đức (Quận 9)']);
 });
 
-test('get_menu returns the items of several eligible places at once', () => {
-  const { menus } = tools.call('get_menu', { placeIds: ['f02', 'f03'] }, solo).result;
-  assert.deepEqual(menus, [
-    { placeId: 'f02', items: [
-      { itemId: 'f02-m1', name: data.item('f02-m1').name, kind: 'drink', priceVnd: 30_000 },
-      { itemId: 'f02-m2', name: data.item('f02-m2').name, kind: 'drink', priceVnd: 45_000 },
-      { itemId: 'f02-m3', name: data.item('f02-m3').name, kind: 'food', priceVnd: 50_000 }
-    ] },
-    { placeId: 'f03', items: [{ itemId: 'f03-m1', name: data.item('f03-m1').name, kind: 'ticket', priceVnd: 0 }] }
-  ]);
-  for (const bad of [{ placeIds: [] }, { placeIds: ['f06'] }, { placeIds: ['nope'] }, { placeIds: ['f02', 'f02'] }, { placeIds: Array.from({ length: 21 }, (_, i) => `f${i}`) }]) {
+test('get_menu returns the items and tickets of one eligible place', () => {
+  assert.deepEqual(tools.call('get_menu', { place: 'f02' }, solo).result, { place: 'f02', items: [
+    { item: 'f02-m1', name: data.item('f02-m1').name, kind: 'drink', priceVnd: 30_000 },
+    { item: 'f02-m2', name: data.item('f02-m2').name, kind: 'drink', priceVnd: 45_000 },
+    { item: 'f02-m3', name: data.item('f02-m3').name, kind: 'food', priceVnd: 50_000 }
+  ] });
+  for (const bad of [{}, { place: 'f06' }, { place: 'nope' }, { place: ['f02'] }, { place: 'f02', placeIds: ['f03'] }]) {
     assert.equal(errorCode(tools.call('get_menu', bad, solo)), 'invalid-arguments', JSON.stringify(bad));
   }
 });
 
-test('get_travel_time returns motorbike minutes in each direction', () => {
-  const { placeIds, minutes } = tools.call('get_travel_time', { placeIds: ['f01', 'f02', 'f03'] }, solo).result;
-  assert.deepEqual(placeIds, ['f01', 'f02', 'f03']);
-  assert.deepEqual(minutes, [[0, 9, 13], [11, 0, 9], [15, 11, 0]], 'the matrix is not symmetric');
-  assert.equal(errorCode(tools.call('get_travel_time', { placeIds: ['f01'] }, solo)), 'invalid-arguments');
-  assert.equal(errorCode(tools.call('get_travel_time', { placeIds: ['f01', 'nope'] }, solo)), 'invalid-arguments');
+test('get_travel_time returns motorbike minutes in one direction, from any place in the matrix', () => {
+  assert.deepEqual(tools.call('get_travel_time', { from: 'f01', to: 'f02' }, solo).result, { from: 'f01', to: 'f02', minutes: 9 });
+  assert.equal(tools.call('get_travel_time', { from: 'f02', to: 'f01' }, solo).result.minutes, 11, 'the matrix is not symmetric');
+  assert.equal(tools.call('get_travel_time', { from: 'f06', to: 'f01' }, solo).result.minutes, 27, 'a start place need not be a candidate');
+  for (const bad of [{ from: 'f01' }, { from: 'f01', to: 'nope' }, { placeIds: ['f01', 'f02'] }]) {
+    assert.equal(errorCode(tools.call('get_travel_time', bad, solo)), 'invalid-arguments', JSON.stringify(bad));
+  }
 });
 
-test('get_weather returns hourly rain in Vietnam time and the public holidays', () => {
-  assert.deepEqual(tools.call('get_weather', { dates: ['2026-12-11', '2026-12-25'] }, solo).result, {
-    hourly: [
-      { hour: '2026-12-11T08:00:00+07:00', rainProbability: 0.8 },
-      { hour: '2026-12-11T09:00:00+07:00', rainProbability: 0.9 },
-      { hour: '2026-12-11T10:00:00+07:00', rainProbability: 1 }
-    ],
-    holidays: [{ date: '2026-12-25', name: 'Christmas' }],
-    hoursWithoutForecast: 45,
-    rainThreshold: 0.6
+test('get_weather returns the hourly chance of rain in percent and the holiday of one date', () => {
+  assert.deepEqual(tools.call('get_weather', { date: '2026-12-11' }, solo).result, {
+    date: '2026-12-11',
+    holiday: null,
+    forecast: true,
+    rain: [{ hour: 8, percent: 80 }, { hour: 9, percent: 90 }, { hour: 10, percent: 100 }],
+    rainAbovePercentBlocksOutdoor: 60
   });
-  assert.equal(errorCode(tools.call('get_weather', { dates: ['2026-02-30'] }, solo)), 'invalid-arguments');
-  assert.equal(errorCode(tools.call('get_weather', { dates: ['2026-12-11', '2026-12-12', '2026-12-13', '2026-12-14'] }, solo)), 'invalid-arguments');
+  assert.deepEqual(tools.call('get_weather', { date: '2026-12-11', hour: 9 }, solo).result.rain, [{ hour: 9, percent: 90 }]);
+  assert.deepEqual(tools.call('get_weather', { date: '2026-12-25' }, solo).result, { date: '2026-12-25', holiday: 'Christmas', forecast: false, rain: [], rainAbovePercentBlocksOutdoor: 60 });
+  for (const bad of [{ date: '2026-02-30' }, { dates: ['2026-12-11'] }, { date: '2026-12-11', hour: 24 }, { date: '2026-12-11', hour: '9' }]) {
+    assert.equal(errorCode(tools.call('get_weather', bad, solo)), 'invalid-arguments', JSON.stringify(bad));
+  }
 });
 
-test('compute_cost is plain code over the session budget; the model cannot pass totals or budgets', () => {
+test('compute_cost is plain code over the session budget, with the cost of each member by label', () => {
   const { result } = tools.call('compute_cost', { stops }, group);
-  assert.deepEqual(result.perStop.map((stop) => stop.perPersonVnd), [60_000, 80_000], 'the ticket is counted once');
+  assert.deepEqual(result.perStop, [{ place: 'f01', perPersonVnd: 60_000 }, { place: 'f02', perPersonVnd: 80_000 }], 'the ticket is counted once');
   assert.equal(result.perPersonVnd, 140_000);
+  assert.deepEqual(result.perPersonCost, { m1: 140_000, m2: 140_000 });
   assert.equal(result.groupTotalVnd, 280_000);
-  assert.equal(result.perPersonLimitVnd, 300_000);
+  assert.equal(result.perPersonLimitVnd, 300_000, 'the lowest cap binds everyone');
   assert.deepEqual(result.issues, []);
   assert.equal(errorCode(tools.call('compute_cost', { stops, budget: { kind: 'individual', amountVnd: 1e9 } }, group)), 'invalid-arguments');
   assert.equal(errorCode(tools.call('compute_cost', { stops: [{ ...stops[0], totalVnd: 0 }] }, group)), 'invalid-arguments');
+  assert.equal(errorCode(tools.call('compute_cost', { stops: [{ ...stops[0], items: [{ item: 'f01-m1', qty: 2 }] }] }, group)), 'invalid-arguments');
   assert.equal(errorCode(tools.call('compute_cost', { stops }, { ...group, budget: undefined })), 'forbidden', 'no budget in the session');
+  const unknown = tools.call('compute_cost', { stops: [{ ...stops[0], items: [{ item: 'f02-m1' }] }] }, solo).result;
+  assert.equal(unknown.perPersonCost, null, 'an item from another place leaves no cost to report');
 });
 
-test('validate_plan checks the schema, then runs the backend validator with the session budget', () => {
+test('validate_plan checks the stops, then runs the trip\'s validator with the session budget', () => {
   validatorCalls.length = 0;
   const outcome = tools.call('validate_plan', { stops }, group);
   assert.deepEqual(outcome, { ok: true, result: { valid: false, issues: [{ rule: 'travel-gap', stopIndex: 1, detail: 'fake' }] } });
   assert.equal(validatorCalls.length, 1);
-  assert.deepEqual(validatorCalls[0].plan, { stops });
+  assert.deepEqual(validatorCalls[0].plan, { stops: [
+    { placeId: 'f01', itemIds: ['f01-m1'], startAt: '2026-12-11T09:00:00+07:00', endAt: '2026-12-11T10:30:00+07:00' },
+    { placeId: 'f02', itemIds: ['f02-m1', 'f02-m3'], startAt: '2026-12-11T15:00:00+07:00', endAt: '2026-12-11T16:00:00+07:00' }
+  ] });
   assert.equal(validatorCalls[0].budget, group.budget);
   assert.equal(validatorCalls[0].groupId, 'g1');
-  const shape = tools.call('validate_plan', { stops: [{ ...stops[0], itemId: 'f01-m1' }] }, group);
-  assert.equal(shape.result.valid, false);
-  assert.ok(shape.result.issues.every((issue) => issue.rule === 'schema'));
+  for (const broken of [[{ ...stops[0], start: '9am' }], [{ ...stops[0], items: [] }], [{ ...stops[0], itemId: 'f01-m1' }]]) {
+    const shape = tools.call('validate_plan', { stops: broken }, group);
+    assert.equal(shape.result.valid, false, JSON.stringify(broken));
+    assert.ok(shape.result.issues.length > 0 && shape.result.issues.every((issue) => issue.rule === 'schema'));
+  }
   assert.equal(validatorCalls.length, 1, 'a schedule with the wrong shape never reaches the validator');
 });
 
 test('tool results are copies: a caller cannot change the shared data', () => {
-  const { result } = tools.call('get_menu', { placeIds: ['f02'] }, solo);
-  result.menus[0].items[0].priceVnd = 1;
-  assert.equal(tools.call('get_menu', { placeIds: ['f02'] }, solo).result.menus[0].items[0].priceVnd, 30_000);
+  const { result } = tools.call('get_menu', { place: 'f02' }, solo);
+  result.items[0].priceVnd = 1;
+  assert.equal(tools.call('get_menu', { place: 'f02' }, solo).result.items[0].priceVnd, 30_000);
 });
