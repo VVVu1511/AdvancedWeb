@@ -5,7 +5,7 @@ import { isOpenAt, openingsBetween, parseInstant } from './vn-time.mjs';
 import { RAIN_THRESHOLD } from './weather.mjs';
 
 // The seven JSON tools of the brief (section 3), the only way the model
-// reaches data (docs/agent.md; docs/contracts.md, contract C4 version 4).
+// reaches data (docs/agent.md; docs/contracts.md, C5 and C7).
 // Their arguments are exactly those of the lecturer's tool-call log
 // (travel-eval/README.md), so every logged call has the structure the eval
 // checks. Every call:

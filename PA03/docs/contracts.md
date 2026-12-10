@@ -1,10 +1,10 @@
 # Shared contracts (Part C)
 
-Owner: Thái. Status: v3, 10/12/2026. Applies to every PA#3 module written by Vũ, Hùng Linh and Thái.
+Owner: Thái. Status: v4, 10/12/2026. Applies to every PA#3 module written by Vũ, Hùng Linh and Thái.
 
 These contracts sit between the product owners' published data and everything the team builds on it: the seven model tools, the backend validator, the confirmation and Save flow, the CLI and the UI. Each contract has one module and one test file. Code elsewhere calls the module and never repeats its logic, so the validator, the `compute_cost` tool and the review screen cannot disagree.
 
-The lecturer's `travel-eval` package (`eval.mjs`, its format README and the dev set) has not been published yet. Section C5 lists what is waiting for it and what may change when it arrives. Everything else is fixed by the rubric, the brief and the product owners' README, and does not depend on it.
+The lecturer's `travel-eval` package (`eval.mjs`, its format README and the dev set, version of 10/12/2026) is in `travel-eval/` byte for byte. Section C5 is the adapter between its formats and ours. Everything else is fixed by the rubric, the brief and the product owners' README.
 
 | Id | Contract | Module | Test |
 | --- | --- | --- | --- |
@@ -13,7 +13,7 @@ The lecturer's `travel-eval` package (`eval.mjs`, its format README and the dev 
 | C2 | Money: one spending calculation | `src/spending.mjs` | `test/spending.test.mjs` |
 | C3 | Schedule shape and rule names | `src/plan-schema.mjs` | `test/plan-schema.test.mjs` |
 | C4 | Time: Vietnam local time and opening hours | `src/vn-time.mjs` | `test/vn-time.test.mjs` |
-| C5 | Alignment with the lecturer's `eval.mjs` | pending | pending |
+| C5 | The lecturer's eval formats: requests, plans, tool log, weather | `src/eval-format.mjs`, used by `src/plan-cli.mjs` and `src/agent-tools.mjs` | `test/eval-format.test.mjs`, `test/plan-cli.test.mjs`, `test/agent-tools.test.mjs` |
 | C6 | Agent run accounting and limit warnings | `src/agent.mjs`; stored by `src/confirmation-api.mjs` | `test/agent.test.mjs`, `test/candidate-confirmation.test.mjs` |
 | C7 | Identity from the session | contract only (Linh) | to be written by the implementer |
 | C8 | Trip request | `src/trip-request.mjs` | `test/trip-request.test.mjs` |
@@ -32,7 +32,9 @@ Run all of them with `cd PA03 && node --test`. None needs a network, a model key
 
 ## C1. Published data
 
-The product owners' export (checked 24/11/2026, export dated 03/12/2026) lives in `atp-data-export/` exactly as published: `README.md`, `places.json`, `menu_items.json`, `travel_time_matrix.json`. The files use CRLF line endings. `.gitattributes` marks them `-text`, so Git never converts them, and `test/published-data.test.mjs` checks their SHA-256 hashes. Rubric criterion 5 requires them to be byte-for-byte identical. Never edit, reformat or re-save them. The `travel-eval/` folder gets the same protection when it arrives.
+The product owners' data (checked 24/11/2026) lives in `shared-data/` exactly as published in `data/` of their repository at commit `50d277c`, the version the dev set names: `README.md`, `places.json`, `menu_items.json`, `travel_time_matrix.json`. `shared-data/weather.json` is a byte-for-byte copy of `travel-eval/dev-set/weather.json`, so the data folder holds the weather the agent command reads. `.gitattributes` marks `shared-data/` and `travel-eval/` `-text`, so Git never converts them, and `test/published-data.test.mjs` checks the SHA-256 hash of every file in both. Rubric criterion 5 requires them to be byte-for-byte identical. Never edit, reformat or re-save them. `eval.mjs --check-data` on `shared-data/`: 150 places, 150 can be candidates, 0 warnings.
+
+The earlier `atp-data-export/` copy is removed: `eval.mjs` refuses it (no `checked_at`), and its hours, menus, prices and travel times are the same as in `shared-data/`.
 
 `loadPlaceData(directory)` reads the three JSON files and returns a frozen object:
 
@@ -69,7 +71,8 @@ validateBudget(budget) → { ok, issues }
 - Budgets are `{ kind: 'individual', amountVnd }` (one person) or `{ kind: 'group', totalVnd, memberCapsVnd: [cap, …] }`. Each member must stay within the **lowest** cap and the group within `totalVnd` (rubric criterion 4). Budgets carry amounts only: no names, emails or user ids.
 - An item must belong to the stop's own place. A free item from another place cannot replace a ticket.
 - If any stop has an unknown place or item, no total is reported (`null`): an incomplete total is never shown as a price.
-- The validator's spending rule, the `compute_cost` tool and every per-person figure in the UI call this function. Nothing else adds up money.
+- The validator's spending rule, the `compute_cost` tool, the scheduler's money check (`tools.spendingOf`) and every per-person figure in the UI call this function. Nothing else adds up money.
+- `eval.mjs` reads the product owners' data the same way: the cost of a stop is the menu items chosen, the ticket being a menu item, and every member stays within the lowest cap set in the group.
 
 ## C3. Schedule shape and rule names
 
@@ -96,6 +99,7 @@ Rule names, exported as `RULES`, are shared by the validator, the API's problem 
 | `schema` | The schedule or request has the wrong shape. |
 | `selection` | A pin is missing or a removed place came back. |
 | `trip-window` | A stop is not inside one requested day, between its day start and day end (C8). |
+| `empty-day` | A requested date has no stop (C8). |
 | `limit-warning` | The run hit a limit; the draft cannot be shared. |
 
 ## C4. Time
@@ -110,19 +114,42 @@ All opening hours are local Vietnam time (UTC+7, no daylight saving). A closing 
 | `hasOpeningPeriods(hours)` | All seven day keys present and at least one valid period. |
 | `isOpenAt(hours, iso)` | Open at that instant; periods are `[open, close)`. |
 | `isOpenThroughout(hours, startIso, endIso)` | The whole visit fits in one continuous opening, including periods that run past midnight. |
+| `openingsBetween(hours, startIso, endIso)` | The concrete opening periods inside a window, as instants. `search_places` clips them to the trip hours. |
 
-Never read a weekday or an hour with `getUTCDay`, `getUTCHours`, `getDay` or `getHours`, and never format with the server's or the browser's time zone. On the published data, a search for places open on Friday 11/12/2026 at 09:00 finds 101 places when read in Vietnam time, but only 9 when read in UTC. At 23:00 it is 14 against 135.
+Never read a weekday or an hour with `getUTCDay`, `getUTCHours`, `getDay` or `getHours`, and never format with the server's or the browser's time zone. On the published data, a search for places open on Friday 11/12/2026 at 09:00 finds 101 places when read in Vietnam time, but only 9 when read in UTC. At 23:00 it is 21 against 139.
 
-## C5. Alignment with the lecturer's eval.mjs (pending)
+## C5. The lecturer's eval formats
 
-Waiting for the `travel-eval` package. When it arrives, Thái:
+`travel-eval/README.md` fixes four formats. `src/eval-format.mjs` converts each to ours; nothing else reads them.
 
-1. Copies it to `PA03/travel-eval/` byte for byte and adds its hashes to `test/published-data.test.mjs`.
-2. Reads its format README and writes adapters from its request, plan and log formats to C3, C8 and C6. Our internal shapes stay as they are; only adapters are added.
-3. Compares its Spending reading with C2 and its rule names with C3. Any difference is fixed **in `spending.mjs` or `plan-schema.mjs` only**, by a versioned change to this file.
-4. Fixes the start point (C8 `start`) and the CLI output (`plans.jsonl`, `tool-log.jsonl`) to its format, and runs it on the dev set.
+| Eval format | Ours | Adapter |
+| --- | --- | --- |
+| Request `{ id, asOf, dates, hours: { from, to }, startingPoint, budget, interests: { member: [...] } }` | C8 request `{ dates, dayStart, dayEnd, budget, interests, start: { placeId }, asOf }` and the party `[{ label, interests }]` | `readEvalRequest(text, { data })` |
+| Budget `{ kind: 'individual', amount }`, `{ kind: 'group', total, members: [{ id, cap? }] }` | C2 `{ kind: 'individual', amountVnd }`, `{ kind: 'group', totalVnd, memberCapsVnd }`; a member with no cap gets the total, so the lowest cap set binds | `readEvalRequest` |
+| Stop `{ date, place, start: 'HH:MM', end, items: [{ item }] }` | C3 stop `{ placeId, itemIds, startAt, endAt }`, `+07:00` instants; `24:00` is the next midnight | `toInternalStop`, `toEvalStop`, `evalStopProblems` |
+| Weather `{ days: { date: { holiday, rain: [24 percents] } } }` | C9 table, only the request's forecast window `asOf`..`asOf + 6` | `weatherFromEval(json, { asOf })`, `inForecast(asOf, date)` |
+| Plan line `{ requestId, stops, perPersonCost: { member: VND }, toolCalls, seconds }` | the agent's schedule, `compute_cost`'s `perPersonCost` and the run (C6) | `src/plan-cli.mjs` |
+| Tool-log line `{ requestId, seq, tool, args }` | the agent's `onToolCall` entry | `src/plan-cli.mjs` |
 
-What may change: field names in the CLI output, the start point, and perhaps how Spending is read. What will not change: one module per contract, the published data, the rule list, identity from the session and the run limits, because they come from the rubric and the brief.
+- **Tool arguments are the eval's** (`docs/agent.md`, "The seven tools"): `get_profile { member }`, `search_places { type?, district?, setting?, date?, time?, priceLevel? }`, `get_menu { place }`, `get_travel_time { from, to }`, `get_weather { date, hour? }`, `compute_cost { stops }`, `validate_plan { stops }`, with stops in the plan format. Any other argument is refused by the tool, so every logged call has the structure the eval checks.
+- **Members** are named by label: `me` on an individual budget, the request's member ids in a group. In the app they are `me` or `m1`, `m2`… in group order.
+- **Items:** every member takes each item of a stop once, so a stop never has `qty` or `for`. A stop always has at least one item (C3), so `NO_ITEM` cannot happen.
+- **Counts:** `toolCalls` is the number of lines logged for the request, and `seconds` is the wall time of the whole request, so neither can disagree with an independent measurement.
+- **Rules.** The eval's rules are ours under other names:
+
+| Eval | Ours (C3) |
+| --- | --- |
+| `PLACE_NOT_FOUND`, `PLACE_NOT_CANDIDATE`, `ITEM_NOT_FOUND` | `place-or-item-exists` |
+| `CLOSED` | `opening-hours` |
+| `TRAVEL_TIME`, including the first stop of each day from `startingPoint` at `hours.from` | `travel-gap` |
+| `RAIN`, above 60% inside the forecast window | `rain` (no forecast outside the window) |
+| `OVER_AMOUNT`, `OVER_CAP`, `OVER_TOTAL` | `spending` |
+| `OUTSIDE_REQUEST` | `trip-window` |
+| `EMPTY_DAY` | `empty-day` |
+| `SCHEMA` | `schema` |
+| `TOOL_LIMIT`, `TIME_LIMIT` | the run limits (C6) |
+
+A fake-model run of the agent command on the dev set passes `eval.mjs` (`test/plan-cli.test.mjs`): no violation, every tool call with the correct structure. The real run, with the model, goes in `runs/dev/` with its report (`npm run plan:dev`, then `npm run eval:dev`).
 
 ## C6. Agent run accounting (implemented in `src/agent.mjs`; Linh stores it)
 
@@ -138,11 +165,12 @@ draft.run = { toolCalls, repairRounds, elapsedMs, limitHit: null | 'tool-calls' 
 - The review screen shows a red warning whenever `draft.run.limitHit` is set. Save refuses such a draft with `409` and `rule: 'limit-warning'`.
 - Pins are always kept and removed places never come back. A schedule that breaks this is refused with `rule: 'selection'` and is not stored. A pin that cannot fit is reported to the user as a validation problem (`422`), not as a server error (`502`).
 - The counters written to `plans.jsonl` and `tool-log.jsonl` by the CLI are the same numbers as `draft.run`.
+- The scheduler plans its calls: it keeps two for the final `compute_cost` and `validate_plan`, enough for every date's first stop and every pinned place, and two for one repair before it adds any other stop. A run therefore ends with the limits unbroken, or with the best draft and a warning.
 
 ## C7. Identity from the session (contract for Linh)
 
 - `authenticate(request)` returns `{ userId }` from a verified session, or `null`. Unauthenticated calls get `401`.
-- Every tool receives a server-built context `{ userId, groupId, budget }`. The model never supplies a user id, a group id or a budget, and `get_profile` reads only the caller's group.
+- Every tool receives a server-built context `{ userId, groupId, budget, member, party, trip, interests }`: `member` is the caller's label, `party` the trip's members by label with their interests, `trip` the day start and end. The model never supplies a user id, a group id, a budget or the trip hours, and `get_profile { member }` reads only a member of the caller's own party.
 - Request bodies never contain identity. C8 refuses `userId`, `groupId`, `email`, `members` and `ownerId`. For `POST /plans` (C11) the group is the caller's group in the group store; an optional `groupId` only chooses among the caller's own groups.
 - Nothing is visible to other members before Save succeeds. Members get `404` for a draft they do not own.
 
@@ -154,7 +182,8 @@ draft.run = { toolCalls, repairRounds, elapsedMs, limitHit: null | 'tool-calls' 
   dayStart: 'HH:MM', dayEnd: 'HH:MM', // local Vietnam time; dayEnd ≤ 24:00
   budget: { kind: 'individual', amountVnd } | { kind: 'group', totalVnd, memberCapsVnd },
   interests?: [string],            // at most 10, each 1–40 characters
-  start?: { placeId }              // optional until C5; must be a known place
+  start?: { placeId },             // a place in the travel matrix; each day starts there at dayStart
+  asOf?: 'YYYY-MM-DD'              // the planning day; not after the first date
 }
 ```
 
@@ -162,6 +191,9 @@ draft.run = { toolCalls, repairRounds, elapsedMs, limitHit: null | 'tool-calls' 
 - `dayWindows(request)` returns `[{ date, weekday, startAt, endAt }]` with `+07:00` instants, for the planner and the prompt.
 - Multi-day plans use the same schedule shape (C3): stops on later days simply have later dates.
 - `tripWindowIssues({ stops }, request)` returns a `trip-window` issue for each stop that is not inside one of the day windows. The agent repairs it; Save refuses it.
+- `startTravelIssues` returns a `travel-gap` issue when the first stop of a day leaves less time after `dayStart` than the ride from `start`, and `emptyDayIssues` an `empty-day` issue for each date with no stop. `requestIssues(plan, request, data)` runs all three; the validator of C10 adds them when it knows the request.
+- `asOf` decides the 7-day forecast window (C9). The server sets it to the Vietnam date on which the plan is made and refuses one in the request body; the agent command takes it from the eval request.
+- The windows do not depend on the interests, so `dayWindows` checks the request without them: an eval group may have more than ten interests together.
 
 ## C9. Weather, holidays and the rain rule
 
@@ -178,6 +210,7 @@ RAIN_THRESHOLD = 0.6; isRainy(p) is p > 0.6
 - A visit is judged on the **worst hour it touches**, not on its start time only. A visit with any hour outside the forecast is "unknown": it is listed in `unknownStopIndexes`, never treated as dry, and the UI shows that the forecast is missing.
 - Only `indoor_outdoor: "outdoor"` places can break the rain rule (45 of 150).
 - Holidays come from the same provider; the product owners' `opening_hours_note` is shown to the user but is not parsed.
+- A fixed forecast (`travel-eval/dev-set/weather.json`, `runs/team/weather.json`, `PA3_WEATHER_FILE`) is in the eval's format and read by `weatherFromEval` (C5): for one eval request only its forecast window, for the deployment every day.
 - Open-Meteo is credited (CC BY 4.0) in the UI and `docs/data-credits.md`.
 
 ## C10. The backend validator's entry point
@@ -186,13 +219,13 @@ RAIN_THRESHOLD = 0.6; isRainy(p) is p > 0.6
 
 ```js
 validatePlanForSave({ plan, data, weather, budget, group, start }) → issues[]
-createPlanValidator({ data, weather, start }) → validatePlan({ plan, budget }) → issues[]   // src/plan-validation.mjs
+createPlanValidator({ data, weather, start, request }) → validatePlan({ plan, budget }) → issues[]   // src/plan-validation.mjs
 ```
 
 - `data` is C1, `weather` is a C9 table, `budget` is a C2 budget taken from the session or the group, never from the request body. `start` is the trip's optional start place (C8).
 - `issues` are `{ rule, stopIndex?, detail }` with the rule names of C3. An empty list means the plan passes.
 - It is synchronous and makes no network call. It runs the shape check (C3) first, then the rules, using C2, C4 and C9 instead of its own copies.
-- `createPlanValidator` binds the data, the forecast and the start of one trip, so the agent's `validate_plan` tool and the agent command call it with the plan and the session budget only. The deployment's Save calls `validateForSave` of C11, which adds the `trip-window` rule and the current forecast.
+- `createPlanValidator` binds the data, the forecast, the start and the request of one trip, so the agent's `validate_plan` tool and the agent command call it with the plan and the session budget only. With a request, a plan of the right shape is also checked with `requestIssues` (C8). The deployment's Save calls `validateForSave` of C11, which adds the same rules and the current forecast.
 - Version 2 of this contract asked for a `createPlanValidator` export in `src/plan-validator.mjs`. Version 3 uses the merged validator as it is and binds it in `src/plan-validation.mjs` instead, so the validator workstream has nothing more to change.
 
 ## C11. The agent service (`POST /plans`)
@@ -217,14 +250,17 @@ The deployment sets `PA3_INTEGRATION_MODULE=./src/team-integration.mjs`. The ser
 
 - The budget of a group trip is `{ kind: 'group', totalVnd, memberCapsVnd }` from the group store at request time; each member sets their own cap first. A solo trip's budget is `{ kind: 'individual', amountVnd: budgetVnd }`.
 - Candidates keep the agent's fields (C6) and add `timeOfDay`, the screen's name for `partOfDay`.
+- The server adds `asOf`, the Vietnam date of the request, and refuses an `asOf` sent by the client. The agent gets the caller's label and the party in group order, each member with the interests of their own profile.
 
 **`buildSchedule({ planId, ownerId, candidates, pinnedPlaceIds, run })`** is the confirmation API's callback. It reads the owner's draft, runs phase B with the counters carried over and returns `{ schedule, run }`. Places missing from `candidates` are the user's removals.
 
-**`validateForSave({ plan, data, budget, group, draft })`** runs C10 with the current forecast, then the `trip-window` rule against the draft's trip.
+**`validateForSave({ plan, data, budget, group, draft })`** runs C10 with the current forecast, then the request rules of C8 (`trip-window`, the ride from the start, `empty-day`) against the draft's trip.
 
 The model key (`ANTHROPIC_API_KEY`) and the model id (`ATP_MODEL`) are server environment variables only. The integration refuses to start without a key. The forecast is the live Open-Meteo forecast, refreshed hourly, or the fixed file named by `PA3_WEATHER_FILE`.
 
 ## Change log
+
+- v4, 10/12/2026: C5 implemented for the published `travel-eval` (requests, plans, tool log, weather, rule names). C1 moves to `shared-data/` (the product owners' `data/` at 50d277c and the dev set's weather) and pins `travel-eval/`. The tools take the eval's arguments (C7 context gains the member label, party and trip hours). C8 adds `asOf`, the ride from the start place and `empty-day`; C3 adds `empty-day`. C9 reads fixed forecasts in the eval's format. C10's validator takes the request.
 
 - v3, 10/12/2026: C10 now names the merged validator, bound by `src/plan-validation.mjs`; VU-12 is no longer needed. C11 added: the agent service behind `POST /plans`. C3 and C8 add the `trip-window` rule. C6 allows a run that stopped at the time limit to measure slightly over 90 seconds.
 
