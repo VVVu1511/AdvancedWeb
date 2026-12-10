@@ -230,3 +230,25 @@ test('a phase B limit warning is shown and stored with the draft', async () => {
   assert.match(response.body.warning, /tool-call limit/i);
   assert.equal(drafts.get('plan-1').run.limitHit, 'tool-calls');
 });
+
+test('a draft stopped by the 90-second limit keeps its best schedule and its warning', async () => {
+  // The agent stops at the first check after 90 seconds, so the measured time
+  // of a run that hit the time limit can be a few milliseconds over it.
+  const stopped = (run) => fixture({
+    buildSchedule({ candidates }) {
+      return {
+        schedule: { stops: [{ placeId: candidates[0].placeId, itemIds: ['entry'], startAt: '2026-12-07T08:00:00+07:00', endAt: '2026-12-07T08:30:00+07:00' }] },
+        run
+      };
+    }
+  });
+  const body = { pinnedPlaceIds: [], removedPlaceIds: [] };
+  const timed = stopped({ toolCalls: 9, repairRounds: 1, elapsedMs: 90_004, limitHit: 'time' });
+  const response = await timed.api.handle({ method: 'POST', path: '/plans/plan-1/candidates/confirm', userId: 'linh', body });
+  assert.equal(response.status, 200);
+  assert.match(response.body.warning, /90-second limit/);
+
+  const unflagged = stopped({ toolCalls: 9, repairRounds: 1, elapsedMs: 90_004, limitHit: null });
+  const refused = await unflagged.api.handle({ method: 'POST', path: '/plans/plan-1/candidates/confirm', userId: 'linh', body });
+  assert.equal(refused.status, 502, 'a run over 90 seconds must say it hit the time limit');
+});
