@@ -184,3 +184,12 @@ test('tool results are copies: a caller cannot change the shared data', () => {
   result.items[0].priceVnd = 1;
   assert.equal(tools.call('get_menu', { place: 'f02' }, solo).result.items[0].priceVnd, 30_000);
 });
+
+test('the scheduler checks money with the same code as compute_cost, without a logged call', () => {
+  const ours = [{ placeId: 'f01', itemIds: ['f01-m1'], startAt: '2026-12-11T09:00:00+07:00', endAt: '2026-12-11T10:30:00+07:00' }];
+  const spending = tools.spendingOf(ours, group);
+  assert.equal(spending.perPersonVnd, 60_000);
+  assert.deepEqual(spending.issues, []);
+  assert.equal(tools.spendingOf([{ ...ours[0], itemIds: ['f01-m1', 'f01-m2'] }], { ...solo, budget: { kind: 'individual', amountVnd: 80_000 } }).issues[0].rule, 'spending');
+  assert.throws(() => tools.spendingOf(ours, { ...group, budget: undefined }));
+});
