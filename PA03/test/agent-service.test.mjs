@@ -31,7 +31,7 @@ function fakeModel({ fail = false } = {}) {
       if (fail) throw new Error('overloaded');
       if (task === 'score') {
         return {
-          output: { candidates: input.places.map((place, index) => ({ placeId: place.placeId, date: input.trip.dates[0], partOfDay: ['morning', 'afternoon', 'evening'][index % 3], scores: input.members.map(() => Math.max(0, 9 - index * 0.5)), reasoning: `${place.name} fits the group's interests.` })) },
+          output: { candidates: input.places.map((place, index) => ({ placeId: place.placeId, date: input.trip.dates[0], partOfDay: ['morning', 'afternoon', 'evening'][index % 3], scores: input.members.map(() => Math.max(0, 9 - Math.floor(index / 2))), reasoning: `${place.name} fits the group's interests.` })) },
           usage: { inputTokens: 1_000, outputTokens: 300 },
           model: 'fake-model'
         };
