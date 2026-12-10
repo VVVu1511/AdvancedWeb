@@ -5,5 +5,6 @@ The checked class dataset must credit the following sources in the product UI an
 - [OpenStreetMap](https://www.openstreetmap.org/copyright) for map/place context;
 - [Wikimedia Commons](https://commons.wikimedia.org/wiki/Commons:Reusing_content_outside_Wikimedia) for photos where used; and
 - [Open-Meteo](https://open-meteo.com/) for forecast input.
+- [OSRM](https://project-osrm.org/) for the travel-time matrix routing source.
 
-`data/dataset.json` is a minimal team fallback used only until the product owners' checked dataset is available. Its version is `team-fallback-2026-12-07`. Do not edit or replace the published evaluation data; when it is supplied, record its exact version in `PA3.md` and load it through `loadDataset`.
+`data/dataset.json` is a retired minimal team fallback. The checked `atp-data-export/` is the data source; do not edit or replace it.

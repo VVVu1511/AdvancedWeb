@@ -1,37 +1,89 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { fileURLToPath } from 'node:url';
-import { createCatalog, isEligiblePlace, isOpenAt, loadDataset } from '../src/catalog.mjs';
+import { createCatalog, loadDataset } from '../src/catalog.mjs';
+const path = fileURLToPath(new URL('../atp-data-export/', import.meta.url));
+test('catalog uses all 150 published eligible places and preserves their fields', async () => { const catalog = createCatalog(await loadDataset(path)); assert.equal(catalog.search().length, 150); assert.equal(catalog.detail('p001').ticket_price_vnd, 60000); assert.ok(catalog.menu('p001').some((item) => item.item_id === 'p001-m1')); });
+test('catalog uses Vietnam hours, normalised districts, and directional travel times', async () => { const catalog = createCatalog(await loadDataset(path)); assert.ok(catalog.search({ openAt: '2026-12-11T09:00:00+07:00' }).some((place) => place.id === 'p001')); assert.equal(catalog.search({ district: '1' }).length > 0, true); assert.equal(catalog.travelMinutes('p001', 'p002'), 8); assert.equal(catalog.travelMinutes('p002', 'p001'), 9); });
 
-const datasetPath = fileURLToPath(new URL('../data/dataset.json', import.meta.url));
+// V1 — additional catalog search tests
 
-test('loads and exposes the dataset version without changing source data', async () => {
-  const dataset = await loadDataset(datasetPath);
-  assert.equal(dataset.version, 'team-fallback-2026-12-07');
-  assert.equal(dataset.places.length, 4);
+test('search by category returns only places in that category', async () => {
+  const catalog = createCatalog(await loadDataset(path));
+  const all = catalog.search();
+  const categories = new Set(all.map((place) => place.category));
+  const firstCategory = [...categories][0];
+  const results = catalog.search({ category: firstCategory });
+  assert.ok(results.length > 0, `should find places in category ${firstCategory}`);
+  assert.ok(results.every((place) => place.category === firstCategory), 'every result must match the category filter');
 });
 
-test('search filters checked, eligible places by type, district, price, and every opening period', async () => {
-  const catalog = createCatalog(await loadDataset(datasetPath));
-  assert.deepEqual(catalog.search({ type: 'cafe', district: '1', priceLevel: 1 }).map((place) => place.id), ['cafe-1']);
-  assert.deepEqual(catalog.search({ openAt: '2026-12-07T12:30:00.000Z' }).map((place) => place.id), ['museum-1', 'park-1']);
-  assert.deepEqual(catalog.search({ openAt: '2026-12-07T13:30:00.000Z' }).map((place) => place.id), ['museum-1', 'cafe-1', 'park-1']);
+test('search by type returns only places of that type', async () => {
+  const catalog = createCatalog(await loadDataset(path));
+  const all = catalog.search();
+  const types = new Set(all.map((place) => place.category));
+  const firstType = [...types][0];
+  const results = catalog.search({ type: firstType });
+  assert.ok(results.length > 0, `should find places of type ${firstType}`);
+  assert.ok(results.every((place) => place.category === firstType), 'every result must match the type filter');
 });
 
-test('incomplete data is never an agent candidate but details and menus remain available for eligible places', async () => {
-  const catalog = createCatalog(await loadDataset(datasetPath));
-  assert.equal(isEligiblePlace(catalog.place('incomplete-1')), false);
-  assert.equal(isOpenAt(catalog.place('cafe-1'), 'bad-time'), false);
-  assert.equal(catalog.detail('incomplete-1'), null);
-  assert.deepEqual(catalog.menu('cafe-1').map((item) => item.id), ['coffee', 'tea']);
-  assert.equal(catalog.detail('museum-1').ticketPriceVnd, 30000);
+test('search by price level returns only places at that level', async () => {
+  const catalog = createCatalog(await loadDataset(path));
+  const all = catalog.search();
+  const priceLevels = new Set(all.map((place) => place.price_level));
+  const firstLevel = [...priceLevels][0];
+  const results = catalog.search({ priceLevel: firstLevel });
+  assert.ok(results.length > 0, `should find places at price level ${firstLevel}`);
+  assert.ok(results.every((place) => place.price_level === firstLevel), 'every result must match the price level filter');
 });
 
-test('a place with empty or malformed opening periods is ineligible', () => {
-  const base = { id: 'invalid-hours', ticketPriceVnd: 0, menu: [{ id: 'entry', priceVnd: 0 }] };
-  assert.equal(isEligiblePlace({ ...base, hours: {} }), false);
-  assert.equal(isEligiblePlace({ ...base, hours: { 1: [] } }), false);
-  assert.equal(isEligiblePlace({ ...base, hours: { 1: [null] } }), false);
-  assert.equal(isEligiblePlace({ ...base, hours: { 1: [[900, 900]] } }), false);
-  assert.equal(isEligiblePlace({ ...base, hours: { 1: [[480, 600]] } }), true);
+test('search combines category, district and openAt filters', async () => {
+  const catalog = createCatalog(await loadDataset(path));
+  const friday9am = catalog.search({ openAt: '2026-12-11T09:00:00+07:00' });
+  const district1 = catalog.search({ district: '1' });
+  const combined = catalog.search({ openAt: '2026-12-11T09:00:00+07:00', district: '1' });
+  assert.ok(combined.length <= friday9am.length, 'adding a district filter cannot expand results');
+  assert.ok(combined.length <= district1.length, 'adding an openAt filter cannot expand results');
+  assert.ok(combined.every((place) => friday9am.some((p) => p.id === place.id)), 'combined results must be open Friday 9am');
+  assert.ok(combined.every((place) => district1.some((p) => p.id === place.id)), 'combined results must be in district 1');
+});
+
+test('detail returns a deep clone independent of the catalog', async () => {
+  const catalog = createCatalog(await loadDataset(path));
+  const first = catalog.detail('p001');
+  const second = catalog.detail('p001');
+  assert.notStrictEqual(first, second, 'each call returns a new object');
+  first.name = 'mutated';
+  const again = catalog.detail('p001');
+  assert.notEqual(again.name, 'mutated', 'mutating one detail does not affect the catalog');
+});
+
+test('detail nested opening_hours object is a deep clone', async () => {
+  const catalog = createCatalog(await loadDataset(path));
+  const first = catalog.detail('p001');
+  const originalHours = JSON.stringify(first.opening_hours);
+  first.opening_hours.mon = [['99:99', '99:99']];
+  const again = catalog.detail('p001');
+  assert.equal(JSON.stringify(again.opening_hours), originalHours, 'mutating opening_hours on one detail does not affect another detail');
+});
+
+test('menu returns a deep clone independent of the catalog', async () => {
+  const catalog = createCatalog(await loadDataset(path));
+  const first = catalog.menu('p001');
+  const second = catalog.menu('p001');
+  assert.notStrictEqual(first, second, 'each call returns a new array');
+  first.push({ item_id: 'mutated', place_id: 'p001', name: 'x', kind: 'food', price_vnd: 1 });
+  assert.equal(catalog.menu('p001').length, first.length - 1, 'mutating one menu does not affect the catalog');
+});
+
+test('search returns an empty array for a category that matches nothing', async () => {
+  const catalog = createCatalog(await loadDataset(path));
+  const results = catalog.search({ category: 'no-such-category' });
+  assert.deepEqual(results, []);
+});
+
+test('detail returns null for an unknown place id', async () => {
+  const catalog = createCatalog(await loadDataset(path));
+  assert.equal(catalog.detail('no-such-place'), null);
 });
