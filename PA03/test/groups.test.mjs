@@ -152,3 +152,17 @@ test('joined members and personal caps survive storage restart', async () => wit
   const vu = found.members.find((m) => m.userId === 'vu');
   assert.equal(vu.spendingCapVnd, null);
 }));
+
+// GroupStore.groupsOf() tests: the agent finds a member's group from the session.
+
+test('groupsOf lists every group a user belongs to, owned or joined', () => {
+  const groups = new GroupStore();
+  const owned = groups.create({ ownerId: 'linh', totalCapVnd: 4_000_000, inviteToken: 'team' });
+  groups.join('team', 'thai');
+  const other = groups.create({ ownerId: 'vu', totalCapVnd: 1_000_000, inviteToken: 'other' });
+  groups.join('other', 'thai');
+  assert.deepEqual(groups.groupsOf('linh').map((group) => group.id), [owned.id]);
+  assert.deepEqual(groups.groupsOf('thai').map((group) => group.id).sort(), [owned.id, other.id].sort());
+  assert.deepEqual(groups.groupsOf('thai').find((group) => group.id === owned.id).members.map((member) => member.userId), ['linh', 'thai']);
+  assert.deepEqual(groups.groupsOf('nobody'), []);
+});
