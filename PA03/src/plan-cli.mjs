@@ -3,30 +3,31 @@ import { existsSync } from 'node:fs';
 import { join } from 'node:path';
 import { AgentError, createAgent } from './agent.mjs';
 import { createTools } from './agent-tools.mjs';
+import { readEvalRequest, toEvalStop, weatherFromEval } from './eval-format.mjs';
 import { loadPlaceData } from './place-data.mjs';
 import { createPlanValidator } from './plan-validation.mjs';
 import { createProfileStore } from './profiles.mjs';
-import { validateTripRequest } from './trip-request.mjs';
-import { createWeatherTable } from './weather.mjs';
 
-// The agent command (rubric, criterion 5; docs/agent.md). It reads a data
-// folder and a requests file and writes, in the output folder:
+// The agent command (rubric, criterion 5; docs/agent.md; contract C5). It
+// reads a data folder and a requests file in the lecturer's format
+// (travel-eval/README.md) and writes, in the output folder:
 //
-//   plans.jsonl      one line per request: candidates, schedule, spending,
-//                    issues, warning, and the run counters
-//   tool-log.jsonl   one line per tool call, as the agent made it
+//   plans.jsonl      one line per request: { requestId, stops, perPersonCost,
+//                    toolCalls, seconds } as the eval reads it, then our own
+//                    fields (status, issues, warning, candidates, counters)
+//   tool-log.jsonl   one line per tool call, as the agent made it:
+//                    { requestId, seq, tool, args } and the phase and time
 //   model-log.jsonl  one line per model call: prompt and answer
 //   summary.json     totals and the cost of one plan, with the arithmetic
 //
-// Weather comes from <data>/weather.json (or --weather), never from the live
-// forecast, so a run can be repeated offline. A request line is
+// Weather comes from <data>/weather.json (or --weather) in the eval's format,
+// never from the live forecast, so a run can be repeated offline. Each
+// request sees only the days of its own forecast window, asOf to asOf + 6.
 //
-//   { "id", "request": <trip request, contract C8>, "members": [{ "interests", "visitedPlaceIds" }],
-//     "confirm"?: { "pinnedPlaceIds", "removedPlaceIds" } }
-//
-// There is no person at the command line, so "confirm" stands for the user's
-// first confirmation; without it every proposed place is kept. The lecturer's
-// format will be adapted here when travel-eval is published (contract C5).
+// There is no person at the command line, so the user's first confirmation
+// keeps every proposed place. Each request runs in its own session: its
+// members are labelled with the request's member ids, and their account ids
+// exist only inside this process.
 
 export const MODEL_PRICES_USD_PER_MTOK = Object.freeze({
   'claude-opus-5-5': Object.freeze({ input: 4, output: 20 }),
@@ -34,48 +35,27 @@ export const MODEL_PRICES_USD_PER_MTOK = Object.freeze({
   'claude-haiku-5-5': Object.freeze({ input: 0.1, output: 0.5 })
 });
 
-const lineKeys = new Set(['id', 'request', 'members', 'confirm']);
-
 class RequestError extends Error {
   constructor(detail) { super(detail); this.code = 'invalid-request'; }
 }
 
 async function loadWeather(dataDir, weatherPath) {
   const path = weatherPath ?? join(dataDir, 'weather.json');
-  if (!existsSync(path)) return { weather: createWeatherTable([]), source: null };
-  const parsed = JSON.parse(await readFile(path, 'utf8'));
-  return { weather: createWeatherTable(parsed.hourly ?? [], { holidays: parsed.holidays ?? [] }), source: path };
+  if (!existsSync(path)) return { json: { days: {} }, source: null };
+  return { json: JSON.parse(await readFile(path, 'utf8')), source: path };
 }
 
-function parseLine(text, index) {
-  let line;
-  try { line = JSON.parse(text); } catch { throw new RequestError(`Line ${index + 1} is not JSON.`); }
-  if (!line || typeof line !== 'object' || Array.isArray(line)) throw new RequestError(`Line ${index + 1} must be an object.`);
-  const id = typeof line.id === 'string' && /^[A-Za-z0-9_.-]{1,64}$/.test(line.id) ? line.id : `line-${index + 1}`;
-  return { id, line };
-}
-
-function prepareRequest({ id, line }, data) {
-  for (const key of Object.keys(line)) if (!lineKeys.has(key)) throw new RequestError(`Unknown field ${key}.`);
-  const checked = validateTripRequest(line.request, { data });
-  if (!checked.ok) throw new RequestError(checked.issues.map((issue) => `${issue.path}: ${issue.detail}`).join(' '));
-  const { request } = line;
-  const members = Array.isArray(line.members) ? line.members : [];
-  const partySize = request.budget.kind === 'group' ? request.budget.memberCapsVnd.length : 1;
-  if (members.length !== partySize) throw new RequestError(`The request has ${members.length} members but the budget is for ${partySize}.`);
-  // Ids exist only inside this process, as a session would hold them.
-  const userIds = members.map((_, index) => `${id}-member-${index + 1}`);
-  let profiles;
-  try {
-    profiles = createProfileStore(members.map((member, index) => ({ userId: userIds[index], interests: member?.interests, visitedPlaceIds: member?.visitedPlaceIds })), { data });
-  } catch (error) {
-    throw new RequestError(error.message);
-  }
-  const groupId = request.budget.kind === 'group' ? `${id}-group` : null;
-  const ctx = { userId: userIds[0], groupId, budget: request.budget };
+// One request's session: members, profiles and the group, as a signed-in
+// session would hold them.
+function sessionFor(read, data) {
+  const { id, request, party } = read;
+  const userIds = party.map((_, index) => `${id}#user-${index + 1}`);
+  const profiles = createProfileStore(party.map((member, index) => ({ userId: userIds[index], interests: member.interests, visitedPlaceIds: [] })), { data });
+  const groupId = request.budget.kind === 'group' ? `${id}#group` : null;
   const groupMembers = (askedGroupId, userId) => (askedGroupId === groupId && userIds.includes(userId) ? [...userIds] : null);
-  const confirm = line.confirm ?? {};
-  return { request, ctx, profiles, groupMembers, confirm };
+  const labels = party.map((member) => member.label);
+  const ctx = { userId: userIds[0], groupId, budget: request.budget, member: labels[0], party: party.map((member) => ({ label: member.label, interests: [...member.interests] })) };
+  return { ctx, profiles, groupMembers, memberLabels: () => labels };
 }
 
 function statusOf(built) {
@@ -85,12 +65,13 @@ function statusOf(built) {
 }
 
 const round6 = (value) => Number(value.toFixed(6));
+const seconds = (ms) => Math.round(ms) / 1000;
 
-// createValidator({ data, weather, start }) returns the validate_plan check of
-// one request; by default it is the backend validator (contract C10).
-export async function runPlanFile({ dataDir, requestsPath, outDir, weatherPath, model, createValidator = createPlanValidator, now }) {
+// createValidator({ data, weather, start, request }) returns the validate_plan
+// check of one request; by default it is the backend validator (contract C10).
+export async function runPlanFile({ dataDir, requestsPath, outDir, weatherPath, model, createValidator = createPlanValidator, now = () => Date.now() }) {
   const data = await loadPlaceData(dataDir);
-  const { weather, source } = await loadWeather(dataDir, weatherPath);
+  const { json: weatherJson, source } = await loadWeather(dataDir, weatherPath);
   await mkdir(outDir, { recursive: true });
   const files = Object.fromEntries(['plans', 'tool-log', 'model-log'].map((name) => [name, join(outDir, `${name}.jsonl`)]));
   for (const path of Object.values(files)) await writeFile(path, '');
@@ -101,45 +82,41 @@ export async function runPlanFile({ dataDir, requestsPath, outDir, weatherPath, 
   let modelName = model.name ?? null;
 
   for (const [index, text] of texts.entries()) {
-    let id = `line-${index + 1}`;
+    const started = now();
     const toolEntries = [];
     const modelEntries = [];
-    const plan = { requestId: id, status: 'error', model: modelName, candidates: [], confirmed: null, schedule: null, spending: null, issues: [], warning: null, toolCalls: 0, repairRounds: 0, modelCalls: 0, seconds: 0, limitHit: null, inputTokens: 0, outputTokens: 0 };
+    const plan = { requestId: `line-${index + 1}`, stops: [], perPersonCost: {}, toolCalls: 0, seconds: 0, status: 'error', model: modelName, issues: [], warning: null, candidates: [], repairRounds: 0, modelCalls: 0, limitHit: null, inputTokens: 0, outputTokens: 0 };
     try {
-      const parsed = parseLine(text, index);
-      id = parsed.id;
-      plan.requestId = id;
-      const { request, ctx, profiles, groupMembers, confirm } = prepareRequest(parsed, data);
-      const validatePlan = createValidator({ data, weather, start: request.start ?? null });
-      const tools = createTools({ data, profiles, groupMembers, weather, validatePlan });
+      const read = readEvalRequest(text, { data });
+      if (read.id) plan.requestId = read.id;
+      if (!read.ok) throw new RequestError(read.detail);
+      const { request } = read;
+      const weather = weatherFromEval(weatherJson, { asOf: request.asOf });
+      const session = sessionFor(read, data);
+      const validatePlan = createValidator({ data, weather, start: request.start, request });
+      const tools = createTools({ data, profiles: session.profiles, groupMembers: session.groupMembers, weather, validatePlan, memberLabels: session.memberLabels });
       const agent = createAgent({
         tools,
         model,
         now,
-        onToolCall: (entry) => toolEntries.push({ requestId: id, ...entry }),
-        onModelCall: (entry) => { if (entry.model) modelName = entry.model; modelEntries.push({ requestId: id, ...entry }); }
+        onToolCall: ({ seq, tool, args, ...rest }) => toolEntries.push({ requestId: plan.requestId, seq, tool, args, ...rest }),
+        onModelCall: (entry) => { if (entry.model) modelName = entry.model; modelEntries.push({ requestId: plan.requestId, ...entry }); }
       });
 
-      const proposal = await agent.proposeCandidates({ ctx, request });
-      const proposed = new Set(proposal.candidates.map((candidate) => candidate.placeId));
-      const confirmed = {
-        pinnedPlaceIds: (confirm.pinnedPlaceIds ?? []).filter((placeId) => proposed.has(placeId)),
-        removedPlaceIds: (confirm.removedPlaceIds ?? []).filter((placeId) => proposed.has(placeId))
-      };
-      const built = await agent.buildSchedule({ ctx, request, candidates: proposal.candidates, memo: proposal.memo, run: proposal.run, ...confirmed });
+      const proposal = await agent.proposeCandidates({ ctx: session.ctx, request });
+      const built = proposal.warning
+        ? { schedule: null, spending: null, issues: [], run: proposal.run, warning: proposal.warning }
+        : await agent.buildSchedule({ ctx: session.ctx, request, candidates: proposal.candidates, memo: proposal.memo, run: proposal.run });
       Object.assign(plan, {
+        stops: built.schedule ? built.schedule.stops.map(toEvalStop) : [],
+        perPersonCost: built.spending?.perPersonCost ?? {},
         status: statusOf(built),
         model: modelName,
-        candidates: proposal.candidates.map(({ placeId, score, scores, reasoning, date, partOfDay }) => ({ placeId, score, scores, reasoning, date, partOfDay })),
-        confirmed,
-        schedule: built.schedule,
-        spending: built.spending && { perPersonVnd: built.spending.perPersonVnd, partySize: built.spending.partySize, groupTotalVnd: built.spending.groupTotalVnd, perStop: built.spending.perStop },
         issues: built.issues,
         warning: built.warning,
-        toolCalls: built.run.toolCalls,
+        candidates: proposal.candidates.map(({ placeId, score, scores, reasoning, date, partOfDay }) => ({ placeId, score, scores, reasoning, date, partOfDay })),
         repairRounds: built.run.repairRounds,
         modelCalls: built.run.modelCalls,
-        seconds: built.run.elapsedMs / 1000,
         limitHit: built.run.limitHit,
         inputTokens: built.run.inputTokens,
         outputTokens: built.run.outputTokens
@@ -147,10 +124,12 @@ export async function runPlanFile({ dataDir, requestsPath, outDir, weatherPath, 
     } catch (error) {
       if (!(error instanceof RequestError) && !(error instanceof AgentError)) throw error;
       plan.error = { code: error.code, detail: error.message };
-      plan.toolCalls = toolEntries.length;
       plan.modelCalls = modelEntries.length;
-      plan.seconds = toolEntries.length ? Math.max(...toolEntries.map((entry) => entry.elapsedMs)) / 1000 : 0;
     }
+    // The eval counts the log lines: toolCalls is exactly what was logged,
+    // and seconds is the wall time of the whole request.
+    plan.toolCalls = toolEntries.length;
+    plan.seconds = seconds(now() - started);
 
     for (const entry of toolEntries) await write('tool-log', entry);
     for (const entry of modelEntries) await write('model-log', entry);
