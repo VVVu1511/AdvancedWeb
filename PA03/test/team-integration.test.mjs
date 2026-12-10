@@ -69,3 +69,35 @@ test('the integration plans for a seeded account and validates Save with its wea
   const issues = await integration.validateForSave({ plan: { stops }, data, budget: { kind: 'individual', amountVnd: 5_000_000 }, group: null, draft: null });
   assert.ok(issues.some((issue) => issue.rule === 'rain'), JSON.stringify(issues));
 });
+
+test('an empty forecast from a failed download does not replace a good one', async () => {
+  let clock = 0;
+  const loads = [table(0.2), createWeatherTable([])];
+  let calls = 0;
+  const feed = createWeatherFeed({
+    load: async () => loads[calls++],
+    isUsable: (weather) => weather.rainProbabilityAt('2026-12-20T15:00:00+07:00') !== null,
+    ttlMs: 1_000,
+    now: () => clock
+  });
+  await feed.start();
+  clock = 2_000;
+  feed.current();
+  await feed.settled();
+  assert.equal(calls, 2);
+  assert.equal(feed.current().rainProbabilityAt('2026-12-20T15:00:00+07:00'), 0.2);
+});
+
+test('the deployment keeps the last forecast when Open-Meteo is down', async () => {
+  const forecasts = [table(0.3)];
+  const integration = await createIntegration({
+    data, groups: new GroupStore(), drafts: new Map(), env: {}, log: () => {},
+    model: { async generate() { throw new Error('unused'); } },
+    fetchWeather: async () => forecasts.shift() ?? createWeatherTable([]),
+    now: () => Date.parse('2026-12-20T08:00:00Z')
+  });
+  const outdoor = data.eligiblePlaces().find((place) => place.indoor_outdoor === 'outdoor' && data.menuOf(place.id).length);
+  const stops = [{ placeId: outdoor.id, itemIds: [data.menuOf(outdoor.id)[0].item_id], startAt: '2026-12-20T15:00:00+07:00', endAt: '2026-12-20T15:30:00+07:00' }];
+  const issues = await integration.validateForSave({ plan: { stops }, data, budget: { kind: 'individual', amountVnd: 5_000_000 }, group: null, draft: null });
+  assert.ok(!issues.some((issue) => issue.rule === 'rain'), 'the 0.3 forecast is in use');
+});
