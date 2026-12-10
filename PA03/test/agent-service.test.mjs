@@ -13,7 +13,7 @@ import { createWeatherTable } from '../src/weather.mjs';
 // private draft for the confirmation API; buildSchedule runs phase B when the
 // owner confirms. A fake model, no network.
 
-const data = await loadPlaceData(fileURLToPath(new URL('../atp-data-export/', import.meta.url)));
+const data = await loadPlaceData(fileURLToPath(new URL('../shared-data/', import.meta.url)));
 const profiles = createProfileStore([
   { userId: 'demo-linh', interests: ['history', 'food'], visitedPlaceIds: [] },
   { userId: 'demo-thai', interests: ['cafe'], visitedPlaceIds: [] }

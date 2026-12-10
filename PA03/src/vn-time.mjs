@@ -1,4 +1,4 @@
-// Time helpers for the product owners' data (atp-data-export/README.md).
+// Time helpers for the product owners' data (shared-data/README.md).
 //
 // Opening hours are local Vietnam time (UTC+7, no daylight saving), written
 // "HH:MM". A closing time past 24:00 belongs to the day the period starts:

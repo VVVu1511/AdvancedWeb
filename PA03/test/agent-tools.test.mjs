@@ -7,7 +7,7 @@ import { createProfileStore } from '../src/profiles.mjs';
 import { createWeatherTable } from '../src/weather.mjs';
 
 const data = await loadPlaceData(fileURLToPath(new URL('./fixtures/atp-mini/', import.meta.url)));
-const published = await loadPlaceData(fileURLToPath(new URL('../atp-data-export/', import.meta.url)));
+const published = await loadPlaceData(fileURLToPath(new URL('../shared-data/', import.meta.url)));
 const profiles = createProfileStore([
   { userId: 'u-owner', interests: ['history', 'culture'], visitedPlaceIds: ['f01'] },
   { userId: 'u-friend', interests: ['cafe'], visitedPlaceIds: [] },

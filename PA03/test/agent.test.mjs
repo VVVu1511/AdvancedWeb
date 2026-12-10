@@ -10,7 +10,7 @@ import { createWeatherTable } from '../src/weather.mjs';
 // Every test here uses a fake model and no network (rubric, criterion 2).
 
 const data = await loadPlaceData(fileURLToPath(new URL('./fixtures/atp-mini/', import.meta.url)));
-const published = await loadPlaceData(fileURLToPath(new URL('../atp-data-export/', import.meta.url)));
+const published = await loadPlaceData(fileURLToPath(new URL('../shared-data/', import.meta.url)));
 const profiles = createProfileStore([
   { userId: 'u-owner', interests: ['history', 'cafe'], visitedPlaceIds: [] },
   { userId: 'u-friend', interests: ['nightlife'], visitedPlaceIds: [] }

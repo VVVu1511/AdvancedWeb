@@ -7,7 +7,7 @@
     "start": "node src/server.mjs",
     "test": "node --test",
     "plan": "node bin/plan.mjs",
-    "plan:team": "node bin/plan.mjs --data atp-data-export --requests runs/team/requests.jsonl --weather runs/team/weather.json --out runs/team/output"
+    "plan:team": "node bin/plan.mjs --data shared-data --requests runs/team/requests.jsonl --weather runs/team/weather.json --out runs/team/output"
   },
   "engines": {
     "node": ">=22"

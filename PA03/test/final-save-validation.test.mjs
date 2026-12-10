@@ -4,7 +4,7 @@ import { fileURLToPath } from 'node:url';
 import { loadPlaceData } from '../src/place-data.mjs';
 import { validatePlanForSave } from '../src/plan-validator.mjs';
 import { createWeatherTable } from '../src/weather.mjs';
-const data = await loadPlaceData(fileURLToPath(new URL('../atp-data-export/', import.meta.url)));
+const data = await loadPlaceData(fileURLToPath(new URL('../shared-data/', import.meta.url)));
 const fixtureData = await loadPlaceData(fileURLToPath(new URL('./fixtures/atp-mini/', import.meta.url)));
 const museum = { placeId: 'p001', itemIds: ['p001-m1'], startAt: '2026-12-11T09:00:00+07:00', endAt: '2026-12-11T10:00:00+07:00' };
 test('published ticket costs 60000 once and individual budgets are accepted', () => assert.deepEqual(validatePlanForSave({ plan: { stops: [museum] }, data, budget: { kind: 'individual', amountVnd: 60000 } }), []));

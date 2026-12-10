@@ -11,7 +11,7 @@ import {
   toVietnamLocal
 } from '../src/vn-time.mjs';
 
-// Opening hours in the product owners' format (atp-data-export/README.md):
+// Opening hours in the product owners' format (shared-data/README.md):
 // local Vietnam time (UTC+7), "HH:MM", and a closing time past 24:00 belongs
 // to the day the period starts.
 const museum = { mon: [], tue: [['07:30', '17:30']], wed: [['07:30', '17:30']], thu: [['07:30', '17:30']], fri: [['07:30', '17:30']], sat: [['07:30', '17:30']], sun: [['07:30', '17:30']] };

@@ -5,7 +5,7 @@ import { loadPlaceData } from '../src/place-data.mjs';
 import { computeSpending, validateBudget } from '../src/spending.mjs';
 
 const data = await loadPlaceData(fileURLToPath(new URL('./fixtures/atp-mini/', import.meta.url)));
-const published = await loadPlaceData(fileURLToPath(new URL('../atp-data-export/', import.meta.url)));
+const published = await loadPlaceData(fileURLToPath(new URL('../shared-data/', import.meta.url)));
 const at = (hour) => ({ startAt: `2026-12-11T${String(hour).padStart(2, '0')}:00:00+07:00`, endAt: `2026-12-11T${String(hour).padStart(2, '0')}:45:00+07:00` });
 const museum = { placeId: 'f01', itemIds: ['f01-m1'], ...at(9) };
 const cafe = { placeId: 'f02', itemIds: ['f02-m2', 'f02-m3'], ...at(15) };

@@ -5,7 +5,7 @@ import { fileURLToPath } from 'node:url';
 import { createPlaceData, loadPlaceData, PlaceDataError } from '../src/place-data.mjs';
 
 const fixtureDirectory = fileURLToPath(new URL('./fixtures/atp-mini/', import.meta.url));
-const publishedDirectory = fileURLToPath(new URL('../atp-data-export/', import.meta.url));
+const publishedDirectory = fileURLToPath(new URL('../shared-data/', import.meta.url));
 
 async function fixtureFiles() {
   const read = async (file) => JSON.parse(await readFile(new URL(`./fixtures/atp-mini/${file}`, import.meta.url), 'utf8'));

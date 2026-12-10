@@ -10,7 +10,7 @@ import { createWeatherTable } from '../src/weather.mjs';
 // The deployment's agent integration (PA3_INTEGRATION_MODULE) and its weather
 // feed. A fake model and no network.
 
-const data = await loadPlaceData(fileURLToPath(new URL('../atp-data-export/', import.meta.url)));
+const data = await loadPlaceData(fileURLToPath(new URL('../shared-data/', import.meta.url)));
 const teamWeather = fileURLToPath(new URL('../runs/team/weather.json', import.meta.url));
 const table = (probability) => createWeatherTable([{ hour: '2026-12-20T15:00:00+07:00', rainProbability: probability }]);
 

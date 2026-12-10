@@ -5,7 +5,7 @@ import { fileURLToPath } from 'node:url';
 import { loadPlaceData } from '../src/place-data.mjs';
 import { INTERESTS, createProfileStore, loadProfiles } from '../src/profiles.mjs';
 
-const published = await loadPlaceData(fileURLToPath(new URL('../atp-data-export/', import.meta.url)));
+const published = await loadPlaceData(fileURLToPath(new URL('../shared-data/', import.meta.url)));
 const profile = (userId, overrides = {}) => ({ userId, interests: ['history'], visitedPlaceIds: [], ...overrides });
 
 test('the interests are the seventeen of the product owners README', () => {
