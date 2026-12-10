@@ -56,6 +56,28 @@ Parts: dataset loading/search, groups/caps, backend validator, direct-request te
 4. Rejected calculating spending in the model or trusting a total sent by the browser. The server resolves each checked place and menu item and calculates cost in code via C2 `computeSpending`.
 5. Rejected changing `data/dataset.json` to fabricate eight candidate places for a demo. Candidate confirmation accepts the real agent's 8 to 12 candidates, while final Save still resolves every stop against the checked catalog.
 
-## Remaining team entries
+## Thái workstream
 
-Thái and Vũ must add the tool used for their parts and specific Changed or Rejected decisions from their own work before submission. Generic summaries do not meet criterion 7.
+Tool: Claude Code (Claude Opus 5.5)
+
+Parts: shared contracts C0 to C11, member profiles, the seven agent tools, the agent loop and its three limits, the server-side model adapter, the agent command, the agent service behind `POST /plans`, the deployment integration, the trip request form, tests.
+
+### Changed
+
+1. The first contracts draft said 126 of 143 places are open at 09:00 on a Friday when read as UTC. Recounting on the published data gave 101 open in Vietnam time against 9 in UTC (and 14 against 135 at 23:00). I replaced the figure before Vũ and Linh used it. Evidence: `docs/required-fixes-vu-linh.md`, VU-2.
+2. The fake scorer in the agent tests gave negative scores from the eleventh place on, which the 0 to 10 check rightly refused. I fixed the fake in its own test commit without changing any assertion. Evidence: `cece93b`.
+3. A smoke run on the published data showed a group of four losing interests, because the search capped interests at 10. A failing test came first (`4ccae0e`), then the tool accepted every distinct interest of the seventeen and the agent stopped cutting them (`2fd2fdd`).
+4. Contract C10 version 2 asked Vũ for a new `createPlanValidator` export. PR #10 merged `validatePlanForSave({ plan, data, weather, budget, group, start })` instead, which already fits. I changed the agent side, not the validator: `src/plan-validation.mjs` binds it to the data, the forecast and the start, and the command uses it by default. Evidence: `00cc5f9`, `2f45a4d`.
+5. A browser check of the full flow scheduled a 24-hour market at 00:00 the day before the trip. `search_places` reported whole opening periods, and nothing checked the requested days and hours. Tests in `2d1322c`, then `2e4df3d`: the tool reports only the open time inside the window, and a `trip-window` rule makes the agent repair, and Save refuse, a stop outside the trip.
+6. The confirmation API refused any run over 90 000 ms with `502`, but the agent stops at its first check after 90 seconds, so a time-limited run measured a few milliseconds more and its best draft was lost. Test `46f5b49`, fix `65c31fb`: over 90 seconds is valid only with `limitHit: 'time'`.
+7. The seed profiles used ids that no test account had, so `get_profile` would have returned empty profiles in the deployment. Test `6fe86fc` ties the seed to `config/test-accounts.json`; fix `17bbe00`.
+8. Only a group's owner could be found from the session (`findOwned`), so a member who joined could not plan for the group. Test `5faa49a`, then `groupsOf` in `0d2e2a8`.
+
+### Rejected
+
+1. Rejected letting the model call tools freely. Code calls the tools in a fixed order and the model scores, schedules and repairs through structured JSON (the brief's section 5 fallback). A run makes at most 11 tool calls, and `tool-log.jsonl` always matches `toolCalls`.
+2. Rejected writing a stand-in validator inside the agent while Vũ's was pending. The command refused to run until the backend validator was merged, so `validate_plan` and Save never disagree.
+3. Rejected taking an owner, group members, caps or a budget from a request body or from the model. `POST /plans` takes the user from the session and the caps from the group store, and refuses those fields with `422`.
+4. Rejected clamping `elapsedMs` to 90 000 to pass the confirmation check. That would misreport the run time; contract C6 states the exception instead.
+5. Rejected committing an estimated run or running the team requests with a placeholder key. The measured cost per plan and `runs/team/output/` wait for the team's model key; `docs/agent.md` gives the estimate with its arithmetic and says it is an estimate.
+6. Rejected sending model prompts to the server log. Tool calls and token usage are logged with the plan id; prompts stay in the agent command's `model-log.jsonl`, which holds place data and interests only.

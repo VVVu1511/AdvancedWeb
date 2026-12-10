@@ -28,7 +28,7 @@ if (!values.data || !values.requests || !values.out) {
   process.exit(2);
 }
 
-const model = createClaudeModel({ model: values.model ?? process.env.ATP_MODEL ?? undefined });
+const model = createClaudeModel({ model: values.model || process.env.ATP_MODEL || undefined });
 const summary = await runPlanFile({
   dataDir: values.data,
   requestsPath: values.requests,

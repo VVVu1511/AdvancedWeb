@@ -21,10 +21,10 @@ The four accounts must contain no real personal data. Verify candidate review wi
 
 ## Agent command and committed run
 
-- Agent command: PENDING from T4.
-- Requests file: PENDING from T4.
+- Agent command: `npm run plan -- --data atp-data-export --requests runs/team/requests.jsonl --weather runs/team/weather.json --out runs/team/output` (also `npm run plan:team`). See `docs/agent.md`.
+- Requests file: `runs/team/requests.jsonl`, six team requests: a group of four with different caps, museums on a Monday (closed weekday), an outdoor trip on a rainy afternoon, two days, a tight individual budget, and a start place. Fixed forecast: `runs/team/weather.json`.
 - Committed run folder containing `plans.jsonl`, `tool-log.jsonl`, and the `eval.mjs` report: PENDING from T4.
-- Model and cost per plan: PENDING from T2 and the committed real run.
+- Model and cost per plan: Claude Opus 5.5 (`claude-opus-5-5`). Measured cost per plan: PENDING from the committed real run (estimate about $0.14, `docs/agent.md`).
 
 Do not edit the published data or `eval.mjs`. Re-score the committed output with the lecturer's copy before replacing these fields.
 
