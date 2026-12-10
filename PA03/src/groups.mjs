@@ -27,7 +27,7 @@ export class GroupStore {
   create({ ownerId, totalCapVnd, inviteToken = randomUUID() }) {
     if (typeof ownerId !== 'string' || !ownerId || !validAmount(totalCapVnd)) throw new TypeError('A group owner and non-negative total cap are required.');
     const id = randomUUID();
-    this.#groups.set(id, { id, ownerId, totalCapVnd, members: new Map([[ownerId, { userId: ownerId, spendingCapVnd: totalCapVnd }]]) });
+    this.#groups.set(id, { id, ownerId, totalCapVnd, members: new Map([[ownerId, { userId: ownerId, spendingCapVnd: null }]]) });
     this.#links.set(inviteToken, id);
     this.#persist();
     return { id, inviteToken };
@@ -36,6 +36,13 @@ export class GroupStore {
   invite(groupId, actorId) {
     const group = this.#groups.get(groupId);
     if (!group || group.ownerId !== actorId) return null;
+    // Return the existing invite token if one already exists for this group,
+    // so invite IDs are stable across restarts.
+    for (const [token, linkedGroupId] of this.#links) {
+      if (linkedGroupId === groupId) {
+        return token;
+      }
+    }
     const token = randomUUID();
     this.#links.set(token, groupId);
     this.#persist();
@@ -46,7 +53,7 @@ export class GroupStore {
     const group = this.#groups.get(this.#links.get(inviteToken));
     if (!group || typeof userId !== 'string' || !userId) return null;
     if (!group.members.has(userId)) {
-      group.members.set(userId, { userId, spendingCapVnd: group.totalCapVnd });
+      group.members.set(userId, { userId, spendingCapVnd: null });
       this.#persist();
     }
     return this.view(group.id, userId);
