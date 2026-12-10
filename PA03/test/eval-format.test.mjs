@@ -54,6 +54,16 @@ test('interests the planner does not know are dropped, never sent to the model a
   assert.deepEqual(read.request.interests, ['history']);
 });
 
+test('a large group is read however many interests its members have together', () => {
+  const lists = [['history', 'culture', 'food'], ['cafe', 'photography', 'view'], ['street_food', 'nightlife', 'local_life'], ['shopping', 'art', 'nature']];
+  const members = lists.map((_, index) => ({ id: `m${index + 1}` }));
+  const line = JSON.stringify({ ...JSON.parse(devLines[0]), budget: { kind: 'group', total: 4_000_000, members }, interests: Object.fromEntries(lists.map((list, index) => [`m${index + 1}`, list])) });
+  const read = readEvalRequest(line, { data });
+  assert.equal(read.ok, true, read.detail);
+  assert.equal(read.request.interests.length, 12);
+  assert.deepEqual(read.party.map((member) => member.interests), lists);
+});
+
 test('a request the planner cannot read is refused with its id and the reason', () => {
   const base = JSON.parse(devLines[0]);
   const refused = (change) => readEvalRequest(JSON.stringify({ ...base, ...change }), { data });
