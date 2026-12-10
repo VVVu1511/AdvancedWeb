@@ -1,39 +1,44 @@
-import { validatePlanShape } from './plan-schema.mjs';
-import { INTERESTS } from './profiles.mjs';
+import { evalStopProblems, instantOf, toInternalStop } from './eval-format.mjs';
+import { RULES, validatePlanShape } from './plan-schema.mjs';
 import { computeSpending, validateBudget } from './spending.mjs';
-import { formatVietnamInstant, isOpenAt, openingsBetween, parseClock, parseInstant } from './vn-time.mjs';
+import { isOpenAt, openingsBetween, parseInstant } from './vn-time.mjs';
 import { RAIN_THRESHOLD } from './weather.mjs';
 
 // The seven JSON tools of the brief (section 3), the only way the model
-// reaches data (docs/agent.md). Every call:
+// reaches data (docs/agent.md; docs/contracts.md, contract C4 version 4).
+// Their arguments are exactly those of the lecturer's tool-call log
+// (travel-eval/README.md), so every logged call has the structure the eval
+// checks. Every call:
 //
 //   tools.call(name, args, ctx) → { ok: true, result } | { ok: false, error: { code, detail } }
 //
 // ctx is built by the server from the verified session: { userId, groupId,
-// budget }. No tool reads a user, a group or a budget from args, and every
-// args object is strict, so an injected "userId" is refused, not ignored.
-// Results are fresh copies and never contain user ids, names or emails.
+// budget, trip: { dayStart, dayEnd }, interests }. No tool reads a user, a
+// group, a budget or the trip hours from args, and every args object is
+// strict, so an injected "userId" is refused, not ignored. Members are named
+// by labels of the session's party (me, or m1, m2... in group order), never
+// by account ids. Results are fresh copies and never contain user ids, names
+// or emails.
 
 export const TOOL_NAMES = Object.freeze(['get_profile', 'search_places', 'get_menu', 'get_travel_time', 'get_weather', 'compute_cost', 'validate_plan']);
 
-export const TOOL_LIMITS = Object.freeze({ searchDefault: 20, searchMax: 30, menuPlacesMax: 20, travelPlacesMax: 13, weatherDaysMax: 3 });
+export const TOOL_LIMITS = Object.freeze({ searchResults: 20 });
 
-const datePattern = /^\d{4}-\d{2}-\d{2}$/;
-const clockSchema = { type: 'string', pattern: '^\\d{2}:\\d{2}$' };
 const dateSchema = { type: 'string', pattern: '^\\d{4}-\\d{2}-\\d{2}$' };
-const instantSchema = { type: 'string', description: 'ISO 8601 instant with an offset, e.g. 2026-12-11T09:00:00+07:00' };
+const clockSchema = { type: 'string', pattern: '^\\d{2}:\\d{2}$' };
 const stopsSchema = {
   type: 'array',
-  minItems: 1,
+  description: 'Stops in the plan format: { date, place, start: "HH:MM", end: "HH:MM", items: [{ item }] }, Vietnam time. Every member takes each item once.',
   items: {
     type: 'object',
     additionalProperties: false,
-    required: ['placeId', 'itemIds', 'startAt', 'endAt'],
+    required: ['date', 'place', 'start', 'end', 'items'],
     properties: {
-      placeId: { type: 'string' },
-      itemIds: { type: 'array', minItems: 1, maxItems: 8, items: { type: 'string' } },
-      startAt: instantSchema,
-      endAt: instantSchema
+      date: dateSchema,
+      place: { type: 'string' },
+      start: clockSchema,
+      end: clockSchema,
+      items: { type: 'array', items: { type: 'object', additionalProperties: false, required: ['item'], properties: { item: { type: 'string' } } } }
     }
   }
 };
@@ -42,39 +47,38 @@ const strict = (properties, required = []) => ({ type: 'object', additionalPrope
 
 export const TOOL_DEFINITIONS = Object.freeze({
   get_profile: {
-    description: 'Interests and already visited places of each member of the trip, numbered member 1, 2, ... The trip and its members come from the session.',
-    input_schema: strict({})
+    description: 'Interests and already visited places of one member of the trip, named by label: me on a trip for one, m1, m2... in a group. The trip and its members come from the session.',
+    input_schema: strict({ member: { type: 'string' } }, ['member'])
   },
   search_places: {
-    description: 'Checked places that can be scheduled (with opening hours, a ticket price and a menu), filtered by category, district, price level, interests and opening time in Vietnam time. Best interest match first.',
+    description: 'Checked places that can be scheduled (opening hours, a ticket price and a menu), filtered by type (category), district, setting (indoor or outdoor), and price level (at most). With a date, only places open that date within the trip hours, with their opening periods; with a date and a time, places open then. Best match to the trip\'s interests first.',
     input_schema: strict({
-      category: { type: 'string' },
+      type: { type: 'string' },
       district: { type: 'string' },
-      priceLevelMax: { type: 'integer', minimum: 1, maximum: 4 },
-      interests: { type: 'array', maxItems: INTERESTS.length, items: { type: 'string', enum: [...INTERESTS] } },
-      openAt: instantSchema,
-      openOn: strict({ dates: { type: 'array', minItems: 1, maxItems: 3, items: dateSchema }, from: clockSchema, to: clockSchema }, ['dates', 'from', 'to']),
-      limit: { type: 'integer', minimum: 1, maximum: TOOL_LIMITS.searchMax }
+      setting: { type: 'string', enum: ['indoor', 'outdoor'] },
+      date: dateSchema,
+      time: clockSchema,
+      priceLevel: { type: 'integer', minimum: 1, maximum: 4 }
     })
   },
   get_menu: {
-    description: 'Menu items and tickets with prices in VND for one or more places. A stop chooses its items from its own place only.',
-    input_schema: strict({ placeIds: { type: 'array', minItems: 1, maxItems: TOOL_LIMITS.menuPlacesMax, items: { type: 'string' } } }, ['placeIds'])
+    description: 'Menu items and tickets of one place, with prices in VND per person. A stop chooses its items from its own place only.',
+    input_schema: strict({ place: { type: 'string' } }, ['place'])
   },
   get_travel_time: {
-    description: 'Motorbike minutes between places, from the precomputed matrix. minutes[i][j] is from placeIds[i] to placeIds[j]; the two directions can differ.',
-    input_schema: strict({ placeIds: { type: 'array', minItems: 2, maxItems: TOOL_LIMITS.travelPlacesMax, items: { type: 'string' } } }, ['placeIds'])
+    description: 'Motorbike minutes from one place to another, from the precomputed matrix. The two directions can differ.',
+    input_schema: strict({ from: { type: 'string' }, to: { type: 'string' } }, ['from', 'to'])
   },
   get_weather: {
-    description: 'Hourly chance of rain (0 to 1) in Vietnam time and public holidays for the trip dates. Outdoor places are not scheduled when rain is above 0.6.',
-    input_schema: strict({ dates: { type: 'array', minItems: 1, maxItems: TOOL_LIMITS.weatherDaysMax, items: dateSchema } }, ['dates'])
+    description: 'Hourly chance of rain in percent (Vietnam time) and the public holiday of one date, or of one hour. Outdoor places are not scheduled in an hour above 60%.',
+    input_schema: strict({ date: dateSchema, hour: { type: 'integer', minimum: 0, maximum: 23 } }, ['date'])
   },
   compute_cost: {
-    description: 'Spending per stop, per person and for the group, with the session budget limits. Plain code: the only place money is added up.',
+    description: 'Spending per stop and per member, and the session budget limits. Plain code: the only place money is added up.',
     input_schema: strict({ stops: stopsSchema }, ['stops'])
   },
   validate_plan: {
-    description: 'Runs the backend validator on a schedule: places and items exist, opening hours, travel gaps, spending, rain. Returns the issues by rule.',
+    description: 'Runs the backend validator on a schedule: places and items exist, opening hours, travel gaps including the ride from the start place, spending, rain, the trip days and hours. Returns the issues by rule.',
     input_schema: strict({ stops: stopsSchema }, ['stops'])
   }
 });
@@ -85,36 +89,23 @@ class ToolError extends Error {
 
 const invalid = (detail) => new ToolError('invalid-arguments', detail);
 const isPlainObject = (value) => value !== null && typeof value === 'object' && !Array.isArray(value);
-const interestSet = new Set(INTERESTS);
+const minuteMs = 60_000;
 
-function requireArgs(args, allowed) {
+function requireArgs(args, allowed, required = []) {
   if (!isPlainObject(args)) throw invalid('Arguments must be a JSON object.');
   for (const key of Object.keys(args)) {
-    if (!allowed.includes(key)) throw invalid(`Unknown argument ${key}. The user, group and budget come from the session.`);
+    if (!allowed.includes(key)) throw invalid(`Unknown argument ${key}. The user, group, budget and trip come from the session.`);
   }
+  for (const key of required) if (!Object.hasOwn(args, key)) throw invalid(`Missing argument ${key}.`);
 }
 
 function isDate(value) {
-  if (typeof value !== 'string' || !datePattern.test(value)) return false;
-  const [year, month, day] = value.split('-').map(Number);
-  const date = new Date(Date.UTC(year, month - 1, day));
-  return date.getUTCFullYear() === year && date.getUTCMonth() === month - 1 && date.getUTCDate() === day;
+  if (typeof value !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;
+  const ms = Date.parse(`${value}T00:00:00Z`);
+  return !Number.isNaN(ms) && new Date(ms).toISOString().slice(0, 10) === value;
 }
 
-function requireDates(dates, max) {
-  if (!Array.isArray(dates) || dates.length < 1 || dates.length > max || !dates.every(isDate) || new Set(dates).size !== dates.length) {
-    throw invalid(`dates must list 1 to ${max} distinct real YYYY-MM-DD days.`);
-  }
-}
-
-function requirePlaceIds(data, placeIds, min, max) {
-  if (!Array.isArray(placeIds) || placeIds.length < min || placeIds.length > max || new Set(placeIds).size !== placeIds.length) {
-    throw invalid(`placeIds must list ${min} to ${max} distinct places.`);
-  }
-  for (const placeId of placeIds) {
-    if (typeof placeId !== 'string' || !data.isEligible(placeId)) throw invalid(`${String(placeId)} is not a place that can be scheduled.`);
-  }
-}
+const isClock = (value) => typeof value === 'string' && /^([01]\d|2[0-3]):[0-5]\d$/.test(value);
 
 // Lower case, no Vietnamese marks, words only: "Thủ Đức (Quận 2)" → ["thu", "duc", "quan", "2"].
 function words(text) {
@@ -130,12 +121,29 @@ function districtMatches(district, filter) {
   return false;
 }
 
-function vietnamDayInstant(date, clock) {
-  const midnight = Date.UTC(...date.split('-').map((part, index) => Number(part) - (index === 1 ? 1 : 0))) - 7 * 60 * 60_000;
-  return formatVietnamInstant(midnight + clock * 60_000);
+// The opening periods of a place on a date, inside [from, to) of that date,
+// as local clock times; touching periods are joined and midnight is 24:00.
+function openingsOn(place, date, from, to) {
+  const dayStart = parseInstant(instantOf(date, '00:00'));
+  const windowStart = parseInstant(instantOf(date, from));
+  const windowEnd = parseInstant(instantOf(date, to));
+  const periods = [];
+  for (const opening of openingsBetween(place.opening_hours, instantOf(date, from), instantOf(date, to))) {
+    const opens = Math.max(parseInstant(opening.opensAt), windowStart);
+    const closes = Math.min(parseInstant(opening.closesAt), windowEnd);
+    if (closes <= opens) continue;
+    const last = periods.at(-1);
+    if (last && opens <= last.closes) last.closes = Math.max(last.closes, closes);
+    else periods.push({ opens, closes });
+  }
+  const clock = (ms) => {
+    const minutes = (ms - dayStart) / minuteMs;
+    return `${String(Math.floor(minutes / 60)).padStart(2, '0')}:${String(minutes % 60).padStart(2, '0')}`;
+  };
+  return periods.map(({ opens, closes }) => ({ from: clock(opens), to: clock(closes) }));
 }
 
-function describePlace(place, openings) {
+function describePlace(place, extra) {
   return {
     placeId: place.id,
     name: place.name,
@@ -143,17 +151,18 @@ function describePlace(place, openings) {
     category: place.category,
     district: place.district,
     description: place.description,
-    indoorOutdoor: place.indoor_outdoor,
+    setting: place.indoor_outdoor,
     priceLevel: place.price_level,
     typicalDurationMin: place.typical_duration_min,
     interests: [...place.interests],
-    openingHours: structuredClone(place.opening_hours),
     openingHoursNote: place.opening_hours_note ?? null,
-    ...(openings ? { openings } : {})
+    ...extra
   };
 }
 
-export function createTools({ data, profiles, groupMembers, weather, validatePlan }) {
+const defaultLabels = (userIds, ctx) => (ctx.groupId ? userIds.map((_, index) => `m${index + 1}`) : ['me']);
+
+export function createTools({ data, profiles, groupMembers, weather, validatePlan, memberLabels = defaultLabels }) {
   const categories = new Set(data.places.map((place) => place.category));
 
   function members(ctx) {
@@ -163,117 +172,126 @@ export function createTools({ data, profiles, groupMembers, weather, validatePla
     return userIds;
   }
 
+  // The trip's members as the model may name them: labels, never account ids.
+  function party(ctx) {
+    const userIds = members(ctx);
+    const labels = memberLabels(userIds, ctx);
+    if (!Array.isArray(labels) || labels.length !== userIds.length) throw new ToolError('forbidden', 'The session has no labels for its members.');
+    return userIds.map((userId, index) => ({ userId, label: labels[index] }));
+  }
+
   function sessionBudget(ctx) {
     if (!validateBudget(ctx.budget).ok) throw new ToolError('forbidden', 'The session has no valid budget for this trip.');
     return ctx.budget;
   }
 
+  // Eval stops → our stops, with the problems the model must fix.
   function stopsFrom(args) {
-    requireArgs(args, ['stops']);
-    const shape = validatePlanShape({ stops: args.stops });
-    return { stops: args.stops, shape };
+    requireArgs(args, ['stops'], ['stops']);
+    const problems = evalStopProblems(args.stops);
+    if (problems.length) return { stops: null, issues: problems.map((detail) => ({ rule: RULES.SCHEMA, detail })) };
+    const stops = args.stops.map(toInternalStop);
+    const shape = validatePlanShape({ stops });
+    return shape.ok ? { stops, issues: [] } : { stops: null, issues: shape.issues };
   }
 
   const handlers = {
     get_profile(args, ctx) {
-      requireArgs(args, []);
-      return { members: members(ctx).map((userId, index) => ({ member: index + 1, ...profiles.get(userId) })) };
+      requireArgs(args, ['member'], ['member']);
+      const everyone = party(ctx);
+      const found = everyone.find((entry) => entry.label === args.member);
+      if (!found) throw invalid(`member must be one of the trip's members: ${everyone.map((entry) => entry.label).join(', ')}.`);
+      return { member: found.label, ...profiles.get(found.userId) };
     },
 
-    search_places(args) {
-      requireArgs(args, ['category', 'district', 'priceLevelMax', 'interests', 'openAt', 'openOn', 'limit']);
-      const { category, district, priceLevelMax, interests = [], openAt, openOn, limit = TOOL_LIMITS.searchDefault } = args;
-      if (category !== undefined && !categories.has(category)) throw invalid(`Unknown category. Use one of: ${[...categories].join(', ')}.`);
+    search_places(args, ctx) {
+      requireArgs(args, ['type', 'district', 'setting', 'date', 'time', 'priceLevel']);
+      const { type, district, setting, date, time, priceLevel } = args;
+      if (type !== undefined && !categories.has(type)) throw invalid(`Unknown type. Use one of: ${[...categories].join(', ')}.`);
       if (district !== undefined && (typeof district !== 'string' || words(district).length === 0 || district.length > 40)) throw invalid('district must be a district name.');
-      if (priceLevelMax !== undefined && (!Number.isInteger(priceLevelMax) || priceLevelMax < 1 || priceLevelMax > 4)) throw invalid('priceLevelMax must be 1 to 4.');
-      if (!Array.isArray(interests) || interests.length > INTERESTS.length || !interests.every((interest) => interestSet.has(interest)) || new Set(interests).size !== interests.length) throw invalid(`interests must be distinct values from: ${INTERESTS.join(', ')}.`);
-      if (openAt !== undefined && parseInstant(openAt) === null) throw invalid('openAt must be an ISO 8601 instant with an offset.');
-      if (!Number.isInteger(limit) || limit < 1 || limit > TOOL_LIMITS.searchMax) throw invalid(`limit must be 1 to ${TOOL_LIMITS.searchMax}.`);
-      let windows = null;
-      if (openOn !== undefined) {
-        if (!isPlainObject(openOn)) throw invalid('openOn must be { dates, from, to }.');
-        requireArgs(openOn, ['dates', 'from', 'to']);
-        requireDates(openOn.dates, TOOL_LIMITS.weatherDaysMax);
-        const from = parseClock(openOn.from);
-        const to = parseClock(openOn.to);
-        if (from === null || to === null || from >= to || to > 24 * 60) throw invalid('openOn.from and openOn.to must be HH:MM with from before to, ending by 24:00.');
-        windows = openOn.dates.map((date) => [vietnamDayInstant(date, from), vietnamDayInstant(date, to)]);
-      }
+      if (setting !== undefined && setting !== 'indoor' && setting !== 'outdoor') throw invalid('setting must be indoor or outdoor.');
+      if (priceLevel !== undefined && (!Number.isInteger(priceLevel) || priceLevel < 1 || priceLevel > 4)) throw invalid('priceLevel must be 1 to 4.');
+      if (date !== undefined && !isDate(date)) throw invalid('date must be a real YYYY-MM-DD day.');
+      if (time !== undefined && (!isClock(time) || date === undefined)) throw invalid('time must be HH:MM and comes with a date.');
 
-      const wanted = new Set(interests);
+      const from = ctx.trip?.dayStart ?? '00:00';
+      const to = ctx.trip?.dayEnd ?? '24:00';
+      const wanted = new Set([...party(ctx).flatMap(({ userId }) => profiles.get(userId).interests), ...(ctx.interests ?? [])]);
       const matches = [];
       for (const place of data.eligiblePlaces()) {
-        if (category !== undefined && place.category !== category) continue;
+        if (type !== undefined && place.category !== type) continue;
         if (district !== undefined && !districtMatches(place.district, district)) continue;
-        if (priceLevelMax !== undefined && place.price_level > priceLevelMax) continue;
-        if (openAt !== undefined && !isOpenAt(place.opening_hours, openAt)) continue;
-        let openings;
-        if (windows) {
-          const seen = new Map();
-          for (const [start, end] of windows) {
-            // Only the open time inside the asked window, so every time the
-            // model reads is one it may schedule.
-            for (const opening of openingsBetween(place.opening_hours, start, end)) {
-              const opensAt = formatVietnamInstant(Math.max(parseInstant(opening.opensAt), parseInstant(start)));
-              const closesAt = formatVietnamInstant(Math.min(parseInstant(opening.closesAt), parseInstant(end)));
-              seen.set(opensAt, { opensAt, closesAt });
-            }
-          }
-          if (seen.size === 0) continue;
-          openings = [...seen.values()];
+        if (setting !== undefined && place.indoor_outdoor !== setting) continue;
+        if (priceLevel !== undefined && place.price_level > priceLevel) continue;
+        let extra = { openingHours: structuredClone(place.opening_hours) };
+        if (date !== undefined) {
+          if (time !== undefined && !isOpenAt(place.opening_hours, instantOf(date, time))) continue;
+          // Only the open time inside the trip hours, so every time the
+          // model reads is one it may schedule.
+          const openings = openingsOn(place, date, from, to);
+          if (openings.length === 0) continue;
+          extra = { openings };
         }
         const score = place.interests.filter((interest) => wanted.has(interest)).length;
-        matches.push({ score, place, openings });
+        matches.push({ score, place, extra });
       }
       matches.sort((first, second) => second.score - first.score || first.place.id.localeCompare(second.place.id));
-      return { places: matches.slice(0, limit).map(({ place, openings }) => describePlace(place, openings)) };
-    },
-
-    get_menu(args) {
-      requireArgs(args, ['placeIds']);
-      requirePlaceIds(data, args.placeIds, 1, TOOL_LIMITS.menuPlacesMax);
       return {
-        menus: args.placeIds.map((placeId) => ({
-          placeId,
-          items: data.menuOf(placeId).map((item) => ({ itemId: item.item_id, name: item.name, kind: item.kind, priceVnd: item.price_vnd }))
-        }))
+        ...(date !== undefined ? { date } : {}),
+        total: matches.length,
+        places: matches.slice(0, TOOL_LIMITS.searchResults).map(({ place, extra }) => describePlace(place, extra))
       };
     },
 
+    get_menu(args) {
+      requireArgs(args, ['place'], ['place']);
+      if (typeof args.place !== 'string' || !data.isEligible(args.place)) throw invalid(`${String(args.place)} is not a place that can be scheduled.`);
+      return { place: args.place, items: data.menuOf(args.place).map((item) => ({ item: item.item_id, name: item.name, kind: item.kind, priceVnd: item.price_vnd })) };
+    },
+
     get_travel_time(args) {
-      requireArgs(args, ['placeIds']);
-      requirePlaceIds(data, args.placeIds, 2, TOOL_LIMITS.travelPlacesMax);
-      return { placeIds: [...args.placeIds], minutes: args.placeIds.map((from) => args.placeIds.map((to) => data.travelMinutes(from, to))) };
+      requireArgs(args, ['from', 'to'], ['from', 'to']);
+      for (const key of ['from', 'to']) {
+        if (typeof args[key] !== 'string' || !data.place(args[key])) throw invalid(`${key} must be a place id in the data.`);
+      }
+      return { from: args.from, to: args.to, minutes: data.travelMinutes(args.from, args.to) };
     },
 
     get_weather(args) {
-      requireArgs(args, ['dates']);
-      requireDates(args.dates, TOOL_LIMITS.weatherDaysMax);
-      const hourly = [];
-      let hoursWithoutForecast = 0;
-      for (const date of args.dates) {
-        for (let hour = 0; hour < 24; hour += 1) {
-          const instant = vietnamDayInstant(date, hour * 60);
-          const rainProbability = weather.rainProbabilityAt(instant);
-          if (rainProbability === null) hoursWithoutForecast += 1;
-          else hourly.push({ hour: instant, rainProbability });
-        }
+      requireArgs(args, ['date', 'hour'], ['date']);
+      if (!isDate(args.date)) throw invalid('date must be a real YYYY-MM-DD day.');
+      if (args.hour !== undefined && (!Number.isInteger(args.hour) || args.hour < 0 || args.hour > 23)) throw invalid('hour must be a whole number from 0 to 23.');
+      const hours = args.hour === undefined ? Array.from({ length: 24 }, (_, hour) => hour) : [args.hour];
+      const rain = [];
+      for (const hour of hours) {
+        const probability = weather.rainProbabilityAt(instantOf(args.date, `${String(hour).padStart(2, '0')}:00`));
+        if (probability !== null) rain.push({ hour, percent: Math.round(probability * 100) });
       }
-      const holidays = args.dates.filter((date) => weather.isHoliday(date)).map((date) => ({ date, name: weather.holidayName(date) }));
-      return { hourly, holidays, hoursWithoutForecast, rainThreshold: RAIN_THRESHOLD };
+      return { date: args.date, holiday: weather.holidayName(args.date), forecast: rain.length > 0, rain, rainAbovePercentBlocksOutdoor: RAIN_THRESHOLD * 100 };
     },
 
     compute_cost(args, ctx) {
-      const { stops, shape } = stopsFrom(args);
-      if (!shape.ok) throw invalid(shape.issues.map((issue) => `${issue.path}: ${issue.detail}`).join(' '));
-      return computeSpending({ stops, data, budget: sessionBudget(ctx) });
+      const { stops, issues } = stopsFrom(args);
+      if (!stops) throw invalid(issues.map((issue) => `${issue.path ? `${issue.path}: ` : ''}${issue.detail}`).join(' '));
+      const spending = computeSpending({ stops, data, budget: sessionBudget(ctx) });
+      const labels = party(ctx).map((entry) => entry.label);
+      return {
+        perStop: spending.perStop.map((stop) => ({ place: stop.placeId, perPersonVnd: stop.perPersonVnd })),
+        perPersonVnd: spending.perPersonVnd,
+        perPersonCost: spending.perPersonVnd === null ? null : Object.fromEntries(labels.map((label) => [label, spending.perPersonVnd])),
+        partySize: spending.partySize,
+        groupTotalVnd: spending.groupTotalVnd,
+        perPersonLimitVnd: spending.perPersonLimitVnd,
+        groupTotalLimitVnd: spending.groupTotalLimitVnd,
+        issues: spending.issues
+      };
     },
 
     validate_plan(args, ctx) {
-      const { stops, shape } = stopsFrom(args);
-      if (!shape.ok) return { valid: false, issues: shape.issues };
-      const issues = validatePlan({ plan: { stops }, budget: sessionBudget(ctx), userId: ctx.userId, groupId: ctx.groupId ?? null });
-      return { valid: issues.length === 0, issues };
+      const { stops, issues } = stopsFrom(args);
+      if (!stops) return { valid: false, issues };
+      const found = validatePlan({ plan: { stops }, budget: sessionBudget(ctx), userId: ctx.userId, groupId: ctx.groupId ?? null });
+      return { valid: found.length === 0, issues: found };
     }
   };
 
