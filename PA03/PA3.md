@@ -23,8 +23,9 @@ The four accounts must contain no real personal data. Verify candidate review wi
 
 - Agent command: `npm run plan -- --data shared-data --requests travel-eval/dev-set/requests.jsonl --weather travel-eval/dev-set/weather.json --out runs/dev` (also `npm run plan:dev`), then `npm run eval:dev` for the eval report. See `docs/agent.md`.
 - Requests files: the lecturer's dev set (12 requests), and `runs/team/requests.jsonl`, six team requests in the eval's format: a group of four with different caps, museums on a Monday (closed weekday), an outdoor trip on a rainy afternoon, two days, a tight individual budget, and a start place. Fixed forecast: `runs/team/weather.json` (`npm run plan:team`, `npm run eval:team`).
-- Committed run folder `runs/dev/` containing `plans.jsonl`, `tool-log.jsonl`, `eval.json` and the `eval.mjs` report: PENDING, needs the team's model key. A fake-model run of the same command passes `eval.mjs` on the dev set (`test/plan-cli.test.mjs`).
-- Model and cost per plan: Claude Opus 5.5 (`claude-opus-5-5`). Measured cost per plan: PENDING from the committed real run (estimate about $0.06, `docs/agent.md`).
+- Committed run folder: `runs/dev/`, the lecturer's dev set (12 requests), run with the real model on 11/12/2026. It holds `plans.jsonl`, `tool-log.jsonl`, `model-log.jsonl`, `summary.json`, `eval.json` and the `eval.mjs` report `eval-report.txt`.
+- `eval.mjs` result: **PASS**. 12 plans, no violation, no plan over a cap or the group total, 117 of 117 tool calls with the correct structure, p90 15.823 s, slowest 16.168 s, at most 11 tool calls in a plan. Re-scoring with `npm run eval:dev` gives the same report.
+- Model and cost per plan: Claude Opus 5.5 (`claude-opus-5-5`), measured on the committed dev-set run (`runs/dev/summary.json`): 91,004 input tokens × $4/M + 17,885 output tokens × $20/M = $0.364 + $0.358 = $0.722 for 12 plans, so **$0.060 per plan**.
 
 Do not edit the published data or `eval.mjs`. Re-score the committed output with the lecturer's copy before replacing these fields.
 
