@@ -18,9 +18,12 @@ const accounts = await loadTestAccounts(new URL('../config/test-accounts.json', 
 const data = await loadPlaceData(fileURLToPath(new URL('../atp-data-export/', import.meta.url)));
 const groups = new GroupStore({ storage: new JsonMapStore(`${stateDirectory}/groups.json`) });
 const demoGroup = seedTestGroup(groups, accounts, { totalCapVnd: 4_000_000, personalCapVnd: 1_000_000 });
-const integration = await loadIntegration(process.env.PA3_INTEGRATION_MODULE, { required: production });
 const drafts = new JsonMapStore(`${stateDirectory}/drafts.json`);
 const sharedPlans = new JsonMapStore(`${stateDirectory}/shared-plans.json`);
+const integration = await loadIntegration(process.env.PA3_INTEGRATION_MODULE, {
+  required: production,
+  dependencies: { data, groups, drafts, env: process.env }
+});
 
 const application = createPa3Application({
   accounts,
@@ -30,6 +33,7 @@ const application = createPa3Application({
   data,
   buildSchedule: integration.buildSchedule,
   validateForSave: integration.validateForSave,
+  planRequests: integration.planRequests,
   secureCookies: production
 });
 const server = createHttpServer(application.app, { authenticate: application.authenticate });

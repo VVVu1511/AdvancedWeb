@@ -47,17 +47,27 @@ export function seedTestGroup(groups, accounts, { totalCapVnd, personalCapVnd })
   return groups.view(created.id, owner.userId);
 }
 
-export async function loadIntegration(modulePath, { required = false } = {}) {
+// The integration module either exports buildSchedule and validateForSave, or
+// a createIntegration(dependencies) factory that receives the server's stores
+// and returns them together with an optional request handler for POST /plans
+// (the agent service, docs/contracts.md C11).
+export async function loadIntegration(modulePath, { required = false, dependencies = {} } = {}) {
   if (!modulePath) {
     if (required) throw new Error('PA3_INTEGRATION_MODULE is required in production.');
     return {
       async buildSchedule() { throw new Error('The agent integration is unavailable.'); },
-      validateForSave: undefined
+      validateForSave: undefined,
+      planRequests: null
     };
   }
   const url = modulePath.startsWith('file:') ? modulePath : pathToFileURL(resolve(modulePath)).href;
-  const integration = await import(url);
-  if (typeof integration.buildSchedule !== 'function') throw new Error('The integration module must export buildSchedule.');
+  const loaded = await import(url);
+  const integration = typeof loaded.createIntegration === 'function' ? await loaded.createIntegration(dependencies) : loaded;
+  if (typeof integration?.buildSchedule !== 'function') throw new Error('The integration module must export buildSchedule.');
   if (required && typeof integration.validateForSave !== 'function') throw new Error('The production integration module must export validateForSave.');
-  return { buildSchedule: integration.buildSchedule, validateForSave: integration.validateForSave };
+  return {
+    buildSchedule: integration.buildSchedule,
+    validateForSave: integration.validateForSave,
+    planRequests: typeof integration.handle === 'function' ? { handle: integration.handle } : null
+  };
 }
