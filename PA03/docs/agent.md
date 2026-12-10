@@ -30,7 +30,11 @@ A schedule with the wrong shape (an unknown field, a single `itemId`, a total wr
 | `src/agent-tools.mjs` | The seven tools, with strict argument checks. | `test/agent-tools.test.mjs` |
 | `src/agent.mjs`, `src/agent-prompts.mjs` | Both phases, the repair loop and the three limits. | `test/agent.test.mjs` |
 | `src/claude-model.mjs` | The real model call, on the server only. | `test/claude-model.test.mjs` |
+| `src/plan-validation.mjs` | Binds Vũ's `validatePlanForSave` to the data, the forecast and the start (C10). | `test/plan-validation.test.mjs` |
 | `src/plan-cli.mjs`, `bin/plan.mjs` | The agent command. | `test/plan-cli.test.mjs` |
+| `src/agent-service.mjs` | `POST /plans`, the schedule callback and Save validation (C11). | `test/agent-service.test.mjs` |
+| `src/team-integration.mjs`, `src/weather-feed.mjs` | The deployment's `PA3_INTEGRATION_MODULE`: profiles, live forecast, model. | `test/team-integration.test.mjs` |
+| `public/trip-request-form.mjs` | The browser's trip request form. | `test/trip-request-form.test.mjs` |
 
 ## The seven tools
 
@@ -60,19 +64,20 @@ run = { toolCalls, repairRounds, elapsedMs, limitHit, modelCalls, inputTokens, o
 
 When a limit is reached, the agent returns the **best draft** (the right shape, fewest issues) with `warning: { rule: 'limit-warning', limit, detail }`. The UI shows that warning in red, and Save must refuse any draft whose `run.limitHit` is set (C6). Each limit has its own test in `test/agent.test.mjs`, with a fake model and no network.
 
-## Integration for the confirmation API (Linh)
+## In the deployment
 
-```js
-const agent = createAgent({ tools, model: createClaudeModel(), onToolCall, onModelCall });
-const proposal = await agent.proposeCandidates({ ctx, request });
-// store proposal.candidates, proposal.memo and proposal.run on the draft, on the server
-const built = await agent.buildSchedule({ ctx, request, candidates, memo, run, pinnedPlaceIds, removedPlaceIds });
-// store built.schedule, built.spending, built.issues, built.warning and built.run on the draft
-```
+Set `PA3_INTEGRATION_MODULE=./src/team-integration.mjs` and `ANTHROPIC_API_KEY` on the server (`.env.example`). The flow is:
 
-- `memo` and `run` come from the server's own draft, never from the client.
+1. Signed in without a plan, the page shows the trip request form (`public/trip-request-form.mjs`). It sends `POST /plans` with the dates, the hours, extra interests and the party; never an owner, a member or a cap.
+2. `src/agent-service.mjs` takes the user from the session and the caps from the group store, runs phase A and stores a private draft. The page opens `?plan=<id>` and shows the 8 to 12 candidates.
+3. The owner pins and removes places. The confirmation API calls `buildSchedule`, which runs phase B on the same draft, with the counters carried over (C6).
+4. Save runs `validateForSave`: Vũ's validator with the current forecast, then the `trip-window` rule (C10, C11).
+
+Every tool call and model call is logged on the server's standard output as one JSON line (`{"agent": …}`) with the plan id: tool, arguments, result status, token usage, elapsed time. Prompts are not logged there; the agent command's `model-log.jsonl` keeps them.
+
 - `AgentError` (`model-failed`, `model-output-invalid`, `invalid-selection`, `tool-…`) is a server failure (`502`). A limit is **not** an error: it is a draft with a warning.
 - `built.spending` is what the review screen shows (C2). Never compute money in the API or the UI.
+- A stop must lie inside a requested day, between the day start and the day end. `search_places` reports only the open time inside that window, and the `trip-window` rule makes the agent repair, and Save refuse, a stop outside it.
 
 ## The real model
 
@@ -109,7 +114,5 @@ npm run plan:team   # the six team requests in runs/team/
 
 ## Not done yet
 
-1. **Install the SDK.** `cd PA03 && npm install @anthropic-ai/sdk`. This adds the dependency and the lock file. The unit tests do not need it.
-2. **Vũ's validator.** `src/plan-validator.mjs` must export `createPlanValidator({ data, weather })` (C10). Until it does, the command stops with a clear message instead of validating with a substitute.
-3. **The real run.** Set the key in the shell, run `npm run plan:team` and commit `runs/team/output/`, then put the cost from `summary.json` in `README.md` and `AI-LOG.md`.
-4. **`eval.mjs`.** When it is published, adapt the request and output formats and run it on the dev set (C5).
+1. **The real run.** It needs the team's model key. In the shell, set `ANTHROPIC_API_KEY`, run `npm run plan:team` and commit `runs/team/output/`. Then put the measured cost from `summary.json` in `README.md` and `AI-LOG.md`, in place of the estimate above.
+2. **`eval.mjs`.** When it is published, copy it byte for byte, adapt the request and output formats and run it on the dev set (C5).

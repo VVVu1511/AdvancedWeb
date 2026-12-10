@@ -1,6 +1,6 @@
-# Shared contracts, version 1 (Part C)
+# Shared contracts (Part C)
 
-Owner: Thái. Status: v2, 09/12/2026. Applies to every PA#3 module written by Vũ, Hùng Linh and Thái.
+Owner: Thái. Status: v3, 10/12/2026. Applies to every PA#3 module written by Vũ, Hùng Linh and Thái.
 
 These contracts sit between the product owners' published data and everything the team builds on it: the seven model tools, the backend validator, the confirmation and Save flow, the CLI and the UI. Each contract has one module and one test file. Code elsewhere calls the module and never repeats its logic, so the validator, the `compute_cost` tool and the review screen cannot disagree.
 
@@ -14,13 +14,14 @@ The lecturer's `travel-eval` package (`eval.mjs`, its format README and the dev 
 | C3 | Schedule shape and rule names | `src/plan-schema.mjs` | `test/plan-schema.test.mjs` |
 | C4 | Time: Vietnam local time and opening hours | `src/vn-time.mjs` | `test/vn-time.test.mjs` |
 | C5 | Alignment with the lecturer's `eval.mjs` | pending | pending |
-| C6 | Agent run accounting and limit warnings | contract only (Linh, Vũ) | to be written by the implementer |
+| C6 | Agent run accounting and limit warnings | `src/agent.mjs`; stored by `src/confirmation-api.mjs` | `test/agent.test.mjs`, `test/candidate-confirmation.test.mjs` |
 | C7 | Identity from the session | contract only (Linh) | to be written by the implementer |
 | C8 | Trip request | `src/trip-request.mjs` | `test/trip-request.test.mjs` |
 | C9 | Weather, holidays and the rain rule | `src/weather.mjs` | `test/weather.test.mjs` |
-| C10 | The backend validator's entry point | `src/plan-validator.mjs` (Vũ) | Vũ's validator tests |
+| C10 | The backend validator's entry point | `src/plan-validator.mjs` (Vũ), bound by `src/plan-validation.mjs` | `test/final-save-validation.test.mjs`, `test/plan-validation.test.mjs` |
+| C11 | The agent service: `POST /plans` and the schedule callback | `src/agent-service.mjs`, `src/team-integration.mjs` | `test/agent-service.test.mjs`, `test/team-integration.test.mjs` |
 
-Run all of them with `cd PA03 && node --test`. None needs a network, a model key or a dependency.
+Run all of them with `cd PA03 && node --test`. None needs a network, a model key or an installed dependency.
 
 ## C0. Governance
 
@@ -94,6 +95,7 @@ Rule names, exported as `RULES`, are shared by the validator, the API's problem 
 | `rain` | An outdoor stop in an hour with rain probability above 60%. |
 | `schema` | The schedule or request has the wrong shape. |
 | `selection` | A pin is missing or a removed place came back. |
+| `trip-window` | A stop is not inside one requested day, between its day start and day end (C8). |
 | `limit-warning` | The run hit a limit; the draft cannot be shared. |
 
 ## C4. Time
@@ -131,6 +133,7 @@ draft.run = { toolCalls, repairRounds, elapsedMs, limitHit: null | 'tool-calls' 
 ```
 
 - Limits from the brief: at most 12 tool calls, 2 repair rounds and 90 seconds per run, counted from the first model call to the last, across both phases.
+- The agent stops at its first check after 90 seconds, so `elapsedMs` can be a few milliseconds above 90 000. That is valid only with `limitHit: 'time'`; the confirmation API refuses any other run over 90 seconds.
 - When a limit is hit, the agent stops and returns its best draft with `limitHit` set and a `warning`. It does not throw. `proposeCandidates` returns `{ candidates, memo, run, warning }` and `buildSchedule` returns `{ schedule, spending, issues, run, warning }`; the confirmation API stores them on the draft, on the server. See [`agent.md`](agent.md).
 - The review screen shows a red warning whenever `draft.run.limitHit` is set. Save refuses such a draft with `409` and `rule: 'limit-warning'`.
 - Pins are always kept and removed places never come back. A schedule that breaks this is refused with `rule: 'selection'` and is not stored. A pin that cannot fit is reported to the user as a validation problem (`422`), not as a server error (`502`).
@@ -140,7 +143,7 @@ draft.run = { toolCalls, repairRounds, elapsedMs, limitHit: null | 'tool-calls' 
 
 - `authenticate(request)` returns `{ userId }` from a verified session, or `null`. Unauthenticated calls get `401`.
 - Every tool receives a server-built context `{ userId, groupId, budget }`. The model never supplies a user id, a group id or a budget, and `get_profile` reads only the caller's group.
-- Request bodies never contain identity. C8 refuses `userId`, `groupId`, `email`, `members` and `ownerId`; the group comes from the route.
+- Request bodies never contain identity. C8 refuses `userId`, `groupId`, `email`, `members` and `ownerId`. For `POST /plans` (C11) the group is the caller's group in the group store; an optional `groupId` only chooses among the caller's own groups.
 - Nothing is visible to other members before Save succeeds. Members get `404` for a draft they do not own.
 
 ## C8. Trip request
@@ -158,6 +161,7 @@ draft.run = { toolCalls, repairRounds, elapsedMs, limitHit: null | 'tool-calls' 
 - `validateTripRequest(request, { data })` returns `{ ok, issues: [{ rule: 'schema', path, detail }] }`. The budget is checked by C2.
 - `dayWindows(request)` returns `[{ date, weekday, startAt, endAt }]` with `+07:00` instants, for the planner and the prompt.
 - Multi-day plans use the same schedule shape (C3): stops on later days simply have later dates.
+- `tripWindowIssues({ stops }, request)` returns a `trip-window` issue for each stop that is not inside one of the day windows. The agent repairs it; Save refuses it.
 
 ## C9. Weather, holidays and the rain rule
 
@@ -176,20 +180,53 @@ RAIN_THRESHOLD = 0.6; isRainy(p) is p > 0.6
 - Holidays come from the same provider; the product owners' `opening_hours_note` is shown to the user but is not parsed.
 - Open-Meteo is credited (CC BY 4.0) in the UI and `docs/data-credits.md`.
 
-## C10. The backend validator's entry point (contract for Vũ)
+## C10. The backend validator's entry point
 
-`validate_plan`, Save and the agent command must run the same rules. `src/plan-validator.mjs` exports:
+`validate_plan`, Save and the agent command run the same rules: Vũ's `validatePlanForSave` in `src/plan-validator.mjs`, merged in PR #10.
 
 ```js
-createPlanValidator({ data, weather }) → validatePlan({ plan, budget, userId, groupId }) → issues[]
+validatePlanForSave({ plan, data, weather, budget, group, start }) → issues[]
+createPlanValidator({ data, weather, start }) → validatePlan({ plan, budget }) → issues[]   // src/plan-validation.mjs
 ```
 
-- `data` is C1, `weather` is a C9 table, `budget` is a C2 budget taken from the session or the group, never from the request body.
+- `data` is C1, `weather` is a C9 table, `budget` is a C2 budget taken from the session or the group, never from the request body. `start` is the trip's optional start place (C8).
 - `issues` are `{ rule, stopIndex?, detail }` with the rule names of C3. An empty list means the plan passes.
-- It is synchronous and makes no network call; it runs the shape check (C3) first, then the five rules, using C2, C4 and C9 instead of its own copies.
-- `validatePlanForSave` may stay as the Save wrapper (group lookup, problem details) on top of it.
+- It is synchronous and makes no network call. It runs the shape check (C3) first, then the rules, using C2, C4 and C9 instead of its own copies.
+- `createPlanValidator` binds the data, the forecast and the start of one trip, so the agent's `validate_plan` tool and the agent command call it with the plan and the session budget only. The deployment's Save calls `validateForSave` of C11, which adds the `trip-window` rule and the current forecast.
+- Version 2 of this contract asked for a `createPlanValidator` export in `src/plan-validator.mjs`. Version 3 uses the merged validator as it is and binds it in `src/plan-validation.mjs` instead, so the validator workstream has nothing more to change.
+
+## C11. The agent service (`POST /plans`)
+
+The deployment sets `PA3_INTEGRATION_MODULE=./src/team-integration.mjs`. The server passes its place data, group store and draft store to `createIntegration`, which returns three functions.
+
+**`POST /plans`** runs phase A and stores a private draft (`docs/confirmation-contract.md`):
+
+```js
+{ party: 'group', groupId?, request: { dates, dayStart, dayEnd, interests?, start? } }
+{ party: 'solo', budgetVnd, request: { … } }
+```
+
+| Status | When |
+| --- | --- |
+| `201` `{ planId, phase: 'candidate-review', run, candidates }` | Phase A proposed 8 to 12 places. The draft holds the trip, the budget, the run counters and the phase A memo, on the server. |
+| `401` | No session. |
+| `404` `group-not-found` | The caller is not a member of that group, or has no group. |
+| `409` `group-choice-required`, `group-caps-missing`, `plan-in-progress` | Several groups and no `groupId`; a member has not set a cap; the caller's previous request is still running. |
+| `422` `invalid-plan-request`, `too-few-open-places` | A field the server owns (owner, members, caps, a budget in the request), an invalid trip (C8), or fewer than 8 suitable places open. |
+| `502` `agent-failed`, `503` `agent-limit-reached` | The model failed, or phase A hit a limit before it had candidates. No draft is stored. |
+
+- The budget of a group trip is `{ kind: 'group', totalVnd, memberCapsVnd }` from the group store at request time; each member sets their own cap first. A solo trip's budget is `{ kind: 'individual', amountVnd: budgetVnd }`.
+- Candidates keep the agent's fields (C6) and add `timeOfDay`, the screen's name for `partOfDay`.
+
+**`buildSchedule({ planId, ownerId, candidates, pinnedPlaceIds, run })`** is the confirmation API's callback. It reads the owner's draft, runs phase B with the counters carried over and returns `{ schedule, run }`. Places missing from `candidates` are the user's removals.
+
+**`validateForSave({ plan, data, budget, group, draft })`** runs C10 with the current forecast, then the `trip-window` rule against the draft's trip.
+
+The model key (`ANTHROPIC_API_KEY`) and the model id (`ATP_MODEL`) are server environment variables only. The integration refuses to start without a key. The forecast is the live Open-Meteo forecast, refreshed hourly, or the fixed file named by `PA3_WEATHER_FILE`.
 
 ## Change log
+
+- v3, 10/12/2026: C10 now names the merged validator, bound by `src/plan-validation.mjs`; VU-12 is no longer needed. C11 added: the agent service behind `POST /plans`. C3 and C8 add the `trip-window` rule. C6 allows a run that stopped at the time limit to measure slightly over 90 seconds.
 
 - v2, 09/12/2026: C6 now names the agent's actual return values; C10 added, the validator entry point that `validate_plan` and the agent command call.
 - v1, 09/12/2026: first version, written before the `travel-eval` package was published.

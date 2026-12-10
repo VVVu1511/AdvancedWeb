@@ -2,6 +2,21 @@
 
 Written by Thái on 09/12/2026, together with the shared contracts in [`contracts.md`](contracts.md). Internal deadline for these fixes: **Sat 12/12/2026, 18:00**. Submission: Sun 13/12/2026, 22:00.
 
+## Status on 10/12/2026, after PRs #8, #10 and #12
+
+Thái rechecked every item against `main` at `e03094d` (PR #10 merged), with the full test suite and a browser run of request → candidates → pin and remove → schedule → edit → Save → second member.
+
+| Item | Status |
+| --- | --- |
+| VU-1 to VU-8 | Done. The catalog and the validator use C1, C2, C4 and C9; the validator takes an individual or group budget and the forecast. |
+| VU-9, LI-7 | Done. No test or module reads `data/dataset.json` any more. |
+| VU-10 | Partly. The validator checks that the start place can reach the first stop, not the time needed to get there. Acceptable until `eval.mjs` says how a trip starts (C5). |
+| VU-11 | Mostly done: categories, unset caps, persistence, OSRM credit and `backend-contract.md` are fixed. **Still open:** `catalog.search({ district: '1' })` also returns Quận 10 and Quận 11 (`src/catalog.mjs`, substring match). The agent's `search_places` is not affected, and no HTTP route calls `catalog.search` yet. |
+| VU-12 | No longer needed. Contracts v3 (C10) uses the merged `validatePlanForSave` as it is, bound by `src/plan-validation.mjs`. |
+| LI-1 to LI-4, LI-6, LI-9 to LI-12 | Done. One gap found today and fixed in Thái's agent PR: a run that stopped at the 90-second limit measured a few milliseconds over it and was refused with `502` (C6). |
+| LI-5, LI-13 | Evidence only: Linh's `AI-LOG.md` entry and the required-check screenshot. |
+| Part 3 | The agent service (`POST /plans`), the deployment integration, the trip request form and the seed profiles are in Thái's agent PR (C11). A search page and a page to set one's own cap have no owner yet; the seeded demo group already has every cap set. |
+
 ## Why these changes are needed
 
 Vũ's backend (`catalog.mjs`, `plan-validator.mjs`, `groups.mjs`, `final-save-api.mjs`) and Linh's confirmation flow (PR #8, branch `PA03`) were written and tested against our own fallback file, `data/dataset.json` (`team-fallback-2026-12-07`, four places). That was the right call at the time: the product owners had not published their data yet.
