@@ -3,6 +3,10 @@
 //
 //   node bin/plan.mjs --data <data folder> --requests <requests.jsonl> --out <output folder> [--weather <file>] [--model <id>]
 //
+// The requests, the weather, plans.jsonl and tool-log.jsonl are in the
+// lecturer's formats (travel-eval/README.md), so the output goes straight to
+// travel-eval/eval.mjs: `npm run plan:dev`, then `npm run eval:dev`.
+//
 // It calls the real model, so it needs ANTHROPIC_API_KEY in the environment
 // of this process (or an `ant auth login` profile). It is never run by the
 // unit tests.
