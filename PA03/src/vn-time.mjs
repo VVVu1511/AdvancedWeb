@@ -1,4 +1,4 @@
-// Time helpers for the product owners' data (atp-data-export/README.md).
+// Time helpers for the product owners' data (shared-data/README.md).
 //
 // Opening hours are local Vietnam time (UTC+7, no daylight saving), written
 // "HH:MM". A closing time past 24:00 belongs to the day the period starts:
@@ -123,4 +123,20 @@ export function isOpenThroughout(openingHours, startInstant, endInstant) {
   if (start === null || end === null || end <= start || !hasOpeningPeriods(openingHours)) return false;
   return openingIntervals(openingHours, start, end)
     .some(([opens, closes]) => start >= opens && end <= closes);
+}
+
+// An instant written in Vietnam time with its offset, e.g. 2026-12-11T09:15:00+07:00.
+export function formatVietnamInstant(milliseconds) {
+  return `${new Date(milliseconds + offsetMs).toISOString().slice(0, 19)}+07:00`;
+}
+
+// The opening periods that overlap [startInstant, endInstant), as Vietnam-time
+// instants. Tools give these to the model so it plans with real opening times.
+export function openingsBetween(openingHours, startInstant, endInstant) {
+  const start = parseInstant(startInstant);
+  const end = parseInstant(endInstant);
+  if (start === null || end === null || end <= start || !hasOpeningPeriods(openingHours)) return [];
+  return openingIntervals(openingHours, start, end)
+    .filter(([opens, closes]) => opens < end && closes > start)
+    .map(([opens, closes]) => ({ opensAt: formatVietnamInstant(opens), closesAt: formatVietnamInstant(closes) }));
 }

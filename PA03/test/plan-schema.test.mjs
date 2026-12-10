@@ -20,7 +20,7 @@ function rejected(plan, pathFragment) {
 }
 
 test('the rule names are fixed and shared by the validator, tools and API', () => {
-  assert.deepEqual(Object.values(RULES).sort(), ['limit-warning', 'opening-hours', 'place-or-item-exists', 'rain', 'schema', 'selection', 'spending', 'travel-gap']);
+  assert.deepEqual(Object.values(RULES).sort(), ['empty-day', 'limit-warning', 'opening-hours', 'place-or-item-exists', 'rain', 'schema', 'selection', 'spending', 'travel-gap', 'trip-window']);
   assert.equal(Object.isFrozen(RULES), true);
   assert.equal(PLAN_LIMITS.maxStops, 30);
   assert.equal(PLAN_LIMITS.maxItemsPerStop, 8);

@@ -2,6 +2,21 @@
 
 Written by Thái on 09/12/2026, together with the shared contracts in [`contracts.md`](contracts.md). Internal deadline for these fixes: **Sat 12/12/2026, 18:00**. Submission: Sun 13/12/2026, 22:00.
 
+## Status on 10/12/2026, after PRs #8, #10 and #12
+
+Thái rechecked every item against `main` at `e03094d` (PR #10 merged), with the full test suite and a browser run of request → candidates → pin and remove → schedule → edit → Save → second member.
+
+| Item | Status |
+| --- | --- |
+| VU-1 to VU-8 | Done. The catalog and the validator use C1, C2, C4 and C9; the validator takes an individual or group budget and the forecast. |
+| VU-9, LI-7 | Done. No test or module reads `data/dataset.json` any more. |
+| VU-10 | Partly. The validator checks that the start place can reach the first stop, not the time needed to get there. Acceptable until `eval.mjs` says how a trip starts (C5). |
+| VU-11 | Mostly done: categories, unset caps, persistence, OSRM credit and `backend-contract.md` are fixed. **Still open:** `catalog.search({ district: '1' })` also returns Quận 10 and Quận 11 (`src/catalog.mjs`, substring match). The agent's `search_places` is not affected, and no HTTP route calls `catalog.search` yet. |
+| VU-12 | No longer needed. Contracts v3 (C10) uses the merged `validatePlanForSave` as it is, bound by `src/plan-validation.mjs`. |
+| LI-1 to LI-4, LI-6, LI-9 to LI-12 | Done. One gap found today and fixed in Thái's agent PR: a run that stopped at the 90-second limit measured a few milliseconds over it and was refused with `502` (C6). |
+| LI-5, LI-13 | Evidence only: Linh's `AI-LOG.md` entry and the required-check screenshot. |
+| Part 3 | The agent service (`POST /plans`), the deployment integration, the trip request form and the seed profiles are in Thái's agent PR (C11). A search page and a page to set one's own cap have no owner yet; the seeded demo group already has every cap set. |
+
 ## Why these changes are needed
 
 Vũ's backend (`catalog.mjs`, `plan-validator.mjs`, `groups.mjs`, `final-save-api.mjs`) and Linh's confirmation flow (PR #8, branch `PA03`) were written and tested against our own fallback file, `data/dataset.json` (`team-fallback-2026-12-07`, four places). That was the right call at the time: the product owners had not published their data yet.
@@ -93,6 +108,13 @@ Priorities: **P0** can make a rubric criterion score zero, **P1** is wrong on th
 - **Problem.** The validator checks travel only between stops. The matrix covers the 150 places, not a hotel or a home address.
 - **Fix.** For now the trip request may name a start place (`start.placeId`, C8); the first stop must leave enough time from it. How the lecturer's evaluator gives the start point is one of the things waiting for `eval.mjs` (C5): do not invent coordinates or an extra matrix. Always use `travelMinutes(from, to)` in that direction (the matrix is asymmetric).
 
+### VU-12 (P0). Export the validator entry point the agent calls
+
+- **Problem.** The agent's `validate_plan` tool and the agent command (`bin/plan.mjs`) need the same validator as Save, through one function. Today `validatePlanForSave` takes the old catalog and a group object.
+- **Fix.** Export `createPlanValidator({ data, weather })` returning `validatePlan({ plan, budget, userId, groupId }) → issues[]`, as in `contracts.md`, C10. Build it from VU-1 to VU-8; keep `validatePlanForSave` as a thin wrapper for Save.
+- **Why it matters.** Until it exists, the agent command stops with a message and the team's real run (criterion 5) cannot be made.
+- **Tests.** One test per rule through `createPlanValidator`, on the published data or `test/fixtures/atp-mini/`.
+
 ### VU-11 (P2). Smaller items
 
 - **District filter.** `search({ district })` compares the exact string (`src/catalog.mjs:49`). `"1"` finds nothing; the data says `"Quận 1"`, and Thủ Đức is spelled three ways. Match on a normalised form and list the published district names in the UI.
@@ -110,7 +132,7 @@ Priorities: **P0** can make a rubric criterion score zero, **P1** is wrong on th
 
 - **Problem.** The confirmation handler stores what `buildSchedule` returns as the schedule (`src/confirmation-api.mjs:174`) but never reads a warning from it. `draft.warning` is set only in phase A. If the agent hits a limit while building the schedule, the draft looks clean, no red warning is shown and Save returns `201`.
 - **Why it matters.** The brief says a run that hits a limit returns its best draft with a red warning, and that draft cannot be shared. This can cost criteria 2, 3 and 4.
-- **Fix.** Follow C6: `buildSchedule` returns `{ schedule, run }`; store `draft.run`, carried across both phases; show the red warning whenever `draft.run.limitHit` is set; Save refuses it with `409` and rule `limit-warning`.
+- **Fix.** Follow C6 and [`agent.md`](agent.md): `proposeCandidates` and `buildSchedule` return `run` and `warning`; store `draft.run` (and `memo`) on the server, carried across both phases; show the red warning whenever `draft.run.limitHit` is set; Save refuses it with `409` and rule `limit-warning`.
 - **Tests.** A phase B build that returns `run.limitHit: 'tool-calls'` shows the warning and Save returns `409`.
 
 ### LI-2 (P0). Edits and Save do not re-check pins and removals
@@ -190,12 +212,12 @@ Priorities: **P0** can make a rubric criterion score zero, **P1** is wrong on th
 | `server.mjs` that wires every API, and deployment | Linh |
 | Search, place detail and group pages (HTTP and UI) | Vũ |
 | Seed profiles for the demo and for `get_profile` | Thái |
-| The agent loop, the seven tools, the CLI and `eval.mjs` alignment (C5, C6) | Thái |
+| The agent loop, the seven tools, the CLI and `eval.mjs` alignment (C5, C6) | Thái: done except the real run and `eval.mjs` ([`agent.md`](agent.md)) |
 
 ## Order
 
 1. LI-1, LI-2 (sharing safety).
-2. VU-1, VU-2, VU-3 (data and time).
+2. VU-1, VU-2, VU-3 (data and time), then VU-12 so the agent's real run can start.
 3. VU-4, VU-5, then LI-3, LI-4 (money and items, on C2 and C3).
 4. VU-6, VU-7, VU-8, LI-6 (weather and budgets).
 5. Everything else.

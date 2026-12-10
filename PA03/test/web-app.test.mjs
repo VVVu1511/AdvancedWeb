@@ -63,6 +63,9 @@ test('the deployment serves browser assets without exposing a model key variable
   assert.equal(sessionModule.status, 200);
   const timeModule = await fetch(`${url}/src/vn-time.mjs`);
   assert.equal(timeModule.status, 200);
+  const requestModule = await fetch(`${url}/trip-request-form.mjs`);
+  assert.equal(requestModule.status, 200);
+  assert.doesNotMatch(await requestModule.text(), /OPENAI_API_KEY|ANTHROPIC_API_KEY|GEMINI_API_KEY|NEXT_PUBLIC_|VITE_/);
 }));
 
 test('the deployment exposes a health check and delegates API requests', async () => withServer(async (url) => {

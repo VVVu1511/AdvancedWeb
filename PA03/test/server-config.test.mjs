@@ -62,3 +62,30 @@ test('production integration is required while local startup fails safely on age
   await assert.rejects(fallback.buildSchedule(), /agent integration is unavailable/i);
   assert.equal(fallback.validateForSave, undefined);
 });
+
+test('an integration module may be a factory that receives the server stores', async () => {
+  const directory = await mkdtemp(join(tmpdir(), 'pa3-integration-'));
+  try {
+    const modulePath = join(directory, 'integration.mjs');
+    await writeFile(modulePath, [
+      'export async function createIntegration(dependencies) {',
+      '  return {',
+      '    received: dependencies,',
+      '    async buildSchedule() { return dependencies.marker; },',
+      '    validateForSave() { return []; },',
+      '    async handle() { return null; }',
+      '  };',
+      '}'
+    ].join('\n'));
+    const dependencies = { marker: 'stores' };
+    const integration = await loadIntegration(modulePath, { required: true, dependencies });
+    assert.equal(await integration.buildSchedule(), 'stores');
+    assert.deepEqual(await integration.validateForSave(), []);
+    assert.equal(typeof integration.planRequests.handle, 'function');
+
+    await writeFile(join(directory, 'broken.mjs'), 'export async function createIntegration() { return {}; }');
+    await assert.rejects(loadIntegration(join(directory, 'broken.mjs'), { required: false, dependencies }), /buildSchedule/);
+  } finally {
+    await rm(directory, { recursive: true, force: true });
+  }
+});

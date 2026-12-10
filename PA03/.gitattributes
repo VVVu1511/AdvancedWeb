@@ -1,10 +1,12 @@
 # The product owners' place data and the lecturer's eval package must stay
 # byte-for-byte identical to the published copies (PA#3 rubric, criterion 5).
-# The published JSON files use CRLF line endings. Without these rules, Git for
-# Windows (core.autocrlf=true) stores them with LF, so every checkout differs
-# from the published bytes. `-text` disables all line-ending conversion.
-atp-data-export/** -text
-travel-eval/** -text
+# Without these rules, Git for Windows (core.autocrlf=true) could convert
+# line endings, so a checkout would differ from the published bytes. `-text`
+# disables all line-ending conversion.
 
 # Keep JavaScript sources LF in every checkout, as in PA02.
 *.mjs text eol=lf
+
+# Listed after *.mjs so that travel-eval/eval.mjs is never converted either.
+shared-data/** -text
+travel-eval/** -text

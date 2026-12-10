@@ -14,17 +14,17 @@ The four accounts must contain no real personal data. Verify candidate review wi
 
 ## Place data
 
-- Current version: product owners' `atp-data-export`, checked 24/11/2026 and exported 03/12/2026.
-- Current directory: `atp-data-export/`.
-- Integrity: `test/published-data.test.mjs` checks the four published files byte for byte by SHA-256.
+- Current version: product owners' `data/` at commit `50d277c` (DuyITLOR/ai-travel-planner), checked 24/11/2026: the version the lecturer's dev set names.
+- Current directory: `shared-data/`, with the dev set's `weather.json` copied in. The lecturer's eval package (version of 10/12/2026) is in `travel-eval/`.
+- Integrity: `test/published-data.test.mjs` checks every file of `shared-data/` and `travel-eval/` byte for byte by SHA-256.
 - Product credits: OpenStreetMap, Wikimedia, Open-Meteo, and OSRM. The confirmation UI displays all four credits.
 
 ## Agent command and committed run
 
-- Agent command: PENDING from T4.
-- Requests file: PENDING from T4.
-- Committed run folder containing `plans.jsonl`, `tool-log.jsonl`, and the `eval.mjs` report: PENDING from T4.
-- Model and cost per plan: PENDING from T2 and the committed real run.
+- Agent command: `npm run plan -- --data shared-data --requests travel-eval/dev-set/requests.jsonl --weather travel-eval/dev-set/weather.json --out runs/dev` (also `npm run plan:dev`), then `npm run eval:dev` for the eval report. See `docs/agent.md`.
+- Requests files: the lecturer's dev set (12 requests), and `runs/team/requests.jsonl`, six team requests in the eval's format: a group of four with different caps, museums on a Monday (closed weekday), an outdoor trip on a rainy afternoon, two days, a tight individual budget, and a start place. Fixed forecast: `runs/team/weather.json` (`npm run plan:team`, `npm run eval:team`).
+- Committed run folder `runs/dev/` containing `plans.jsonl`, `tool-log.jsonl`, `eval.json` and the `eval.mjs` report: PENDING, needs the team's model key. A fake-model run of the same command passes `eval.mjs` on the dev set (`test/plan-cli.test.mjs`).
+- Model and cost per plan: Claude Opus 5.5 (`claude-opus-5-5`). Measured cost per plan: PENDING from the committed real run (estimate about $0.06, `docs/agent.md`).
 
 Do not edit the published data or `eval.mjs`. Re-score the committed output with the lecturer's copy before replacing these fields.
 
@@ -48,7 +48,7 @@ The Linh workstream currently covers candidate confirmation, editable schedule r
 ## Repository evidence
 
 - Pull request: <https://github.com/VVVu1511/AdvancedWeb/pull/8>
-- Current local result: 109 offline tests pass on Node.js 22 or newer.
+- Current local result: 235 offline tests pass on Node.js 22 or newer.
 - PA03 CI workflow: `.github/workflows/pa03-quality-gate.yml`.
 - Required-check request for the repository owner: <https://github.com/VVVu1511/AdvancedWeb/pull/8#issuecomment-7537311595>.
 - Durable state adapter: `src/json-map-store.mjs`. It atomically stores groups, drafts, and shared plans and reloads them after restart.

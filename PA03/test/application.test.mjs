@@ -9,7 +9,7 @@ const accounts = [
   { userId: 'thai', email: 'thai2@example.test', password: 'PA3-demo-2!' }
 ];
 
-async function withServer(assertion) {
+async function withServer(assertion, { planRequests } = {}) {
   const groups = new GroupStore();
   const { id: groupId, inviteToken } = groups.create({ ownerId: 'linh', totalCapVnd: 1_000_000 });
   groups.join(inviteToken, 'thai');
@@ -30,6 +30,7 @@ async function withServer(assertion) {
     groups,
     drafts,
     buildSchedule: () => { throw new Error('not used'); },
+    planRequests,
     secureCookies: false
   });
   const server = createHttpServer(application.app, { authenticate: application.authenticate });
@@ -74,4 +75,35 @@ test('the composed app serves the browser and routes group requests through the 
     body: JSON.stringify({ totalCapVnd: 500_000 })
   });
   assert.equal(created.status, 201);
+}));
+
+test('POST /plans reaches the agent service with the session user, not a body field', async () => {
+  const seen = [];
+  const planRequests = {
+    async handle(request) {
+      if (request.method !== 'POST' || request.path !== '/plans') return null;
+      seen.push({ userId: request.userId, body: request.body });
+      if (!request.userId) return { status: 401, headers: { 'content-type': 'application/problem+json' }, body: { status: 401 } };
+      return { status: 201, headers: { 'content-type': 'application/json' }, body: { planId: 'new-plan' } };
+    }
+  };
+  await withServer(async (url) => {
+    assert.equal((await fetch(`${url}/plans`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: '{}' })).status, 401);
+    const cookie = await login(url, 'thai2@example.test', 'PA3-demo-2!');
+    const created = await fetch(`${url}/plans`, {
+      method: 'POST',
+      headers: { cookie, 'content-type': 'application/json' },
+      body: JSON.stringify({ party: 'group', request: { dates: ['2026-12-18'] }, userId: 'linh' })
+    });
+    assert.equal(created.status, 201);
+    assert.deepEqual(await created.json(), { planId: 'new-plan' });
+    assert.equal(seen.at(-1).userId, 'thai');
+    assert.equal((await fetch(`${url}/plans/plan-1/candidates`, { headers: { cookie } })).status, 404, 'the other routes are unchanged');
+  }, { planRequests });
+});
+
+test('without the agent integration POST /plans answers 503', async () => withServer(async (url) => {
+  const cookie = await login(url, 'linh1@example.test', 'PA3-demo-1!');
+  const response = await fetch(`${url}/plans`, { method: 'POST', headers: { cookie, 'content-type': 'application/json' }, body: '{}' });
+  assert.equal(response.status, 503);
 }));

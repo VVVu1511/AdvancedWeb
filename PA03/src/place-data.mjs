@@ -2,7 +2,7 @@ import { readFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { hasOpeningPeriods } from './vn-time.mjs';
 
-// Loads the product owners' place data (atp-data-export) in memory.
+// Loads the product owners' place data (shared-data) in memory.
 //
 // The published files are never rewritten or converted on disk: the rubric
 // compares them byte-for-byte. Records keep the published field names

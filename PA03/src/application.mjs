@@ -14,6 +14,14 @@ function notFound() {
   };
 }
 
+function agentUnavailable() {
+  return {
+    status: 503,
+    headers: { 'content-type': 'application/problem+json' },
+    body: { status: 503, type: `${problemBase}agent-unavailable`, title: 'agent unavailable', detail: 'The planning agent is not configured on this server.' }
+  };
+}
+
 export function createPa3Application({
   accounts,
   groups = new GroupStore(),
@@ -23,6 +31,7 @@ export function createPa3Application({
   data,
   buildSchedule,
   validateForSave,
+  planRequests = null,
   secureCookies = true,
   sessionTtlMs,
   now
@@ -35,6 +44,10 @@ export function createPa3Application({
     async handle(request) {
       if (request.path === '/session' || request.path.startsWith('/session/')) return sessionApi.handle(request);
       if (request.path === '/groups' || request.path.startsWith('/groups/') || request.path.startsWith('/group-invites/')) return groupApi.handle(request);
+      if (request.path === '/plans') {
+        if (!planRequests) return agentUnavailable();
+        return (await planRequests.handle(request)) ?? notFound();
+      }
       if (request.path.startsWith('/plans/')) return confirmationApi.handle(request);
       return notFound();
     }

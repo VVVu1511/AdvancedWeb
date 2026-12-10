@@ -43,6 +43,41 @@
       <div id="limit-warning" class="alert alert-danger" role="alert" hidden></div>
       <div id="status" class="alert" role="status">Loading candidate places...</div>
 
+      <section id="trip-request" class="trip-request" aria-labelledby="trip-heading" hidden>
+        <div class="section-heading">
+          <div>
+            <p class="eyebrow">New trip</p>
+            <h2 id="trip-heading">Ask the agent for places</h2>
+          </div>
+        </div>
+        <form id="trip-form" class="trip-form" novalidate>
+          <div class="trip-fields">
+            <label>First day <input name="startDate" type="date" required></label>
+            <label>Days
+              <select name="days">
+                <option value="1">1</option>
+                <option value="2">2</option>
+                <option value="3">3</option>
+              </select>
+            </label>
+            <label>Day starts <input name="dayStart" type="time" value="08:00" required></label>
+            <label>Day ends <input name="dayEnd" type="time" value="21:00" required></label>
+          </div>
+          <fieldset>
+            <legend>Who is going</legend>
+            <label><input type="radio" name="party" value="group" checked> My group: every member's own spending cap applies</label>
+            <label><input type="radio" name="party" value="solo"> Just me</label>
+          </fieldset>
+          <label id="trip-budget-label" hidden>My budget in VND <input name="budgetVnd" type="number" min="0" step="1000" inputmode="numeric"></label>
+          <fieldset>
+            <legend>Extra interests for this trip (optional; profiles already count)</legend>
+            <div id="trip-interests" class="trip-interests"></div>
+          </fieldset>
+          <p id="trip-error" class="form-error" role="alert" hidden></p>
+          <button id="trip-submit" class="primary-button" type="submit">Find places</button>
+        </form>
+      </section>
+
       <section id="candidate-review" aria-labelledby="candidate-heading" hidden>
         <div class="section-heading">
           <div>

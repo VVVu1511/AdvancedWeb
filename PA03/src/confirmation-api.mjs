@@ -94,7 +94,7 @@ function validRun(run) {
     && run.repairRounds <= 2
     && Number.isInteger(run.elapsedMs)
     && run.elapsedMs >= 0
-    && run.elapsedMs <= 90_000
+    && (run.elapsedMs <= 90_000 || run.limitHit === 'time')
     && (run.limitHit === null || Object.hasOwn(limitNames, run.limitHit))
   );
 }
