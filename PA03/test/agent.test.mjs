@@ -161,6 +161,17 @@ test('a pinned place is in the schedule and a removed place is not', async () =>
   assert.deepEqual(built.issues, []);
 });
 
+test('a pinned place keeps its money while other stops are added', async () => {
+  // Calls are plenty here, so only money decides. The pinned beer is 40,000
+  // VND: the market (25,000) and the cafe (30,000) would leave no room for it.
+  const tight = { kind: 'group', totalVnd: 140_000, memberCapsVnd: [70_000, 70_000] };
+  const { built, toolLog } = await bothPhases({ limits: { ...AGENT_LIMITS, maxToolCalls: 40 } }, { pinnedPlaceIds: ['f04'] }, { context: { ...ctx, budget: tight }, trip: { ...request, budget: tight } });
+  assert.deepEqual(calls(toolLog)[2], ['get_menu', { place: 'f04' }], 'the pinned menu comes first');
+  assert.deepEqual(built.schedule.stops.map((stop) => stop.placeId), ['f01', 'f03', 'f04']);
+  assert.deepEqual(built.spending.perPersonCost, { m1: 70_000, m2: 70_000 });
+  assert.deepEqual(built.issues, []);
+});
+
 test('an outdoor stop moves past an hour above 60% rain', async () => {
   const showers = createWeatherTable([{ hour: at('12:00'), rainProbability: 0.9 }, { hour: at('13:00'), rainProbability: 0.6 }]);
   const { built } = await bothPhases({ weather: showers }, { removedPlaceIds: ['f01', 'f02', 'f04', 'f05'] });
