@@ -26,7 +26,7 @@ A schedule with the wrong shape (an unknown field, a single `itemId`, a total wr
 
 | Module | What it does | Tests |
 | --- | --- | --- |
-| `src/profiles.mjs`, `data/profiles.json` | Member profiles: interests and visited places only. Four demo members, `demo-member-1` to `demo-member-4`. | `test/profiles.test.mjs` |
+| `src/profiles.mjs`, `data/profiles.json` | Member profiles: interests and visited places only. One per test account in `config/test-accounts.json`. | `test/profiles.test.mjs` |
 | `src/agent-tools.mjs` | The seven tools, with strict argument checks. | `test/agent-tools.test.mjs` |
 | `src/agent.mjs`, `src/agent-prompts.mjs` | Both phases, the repair loop and the three limits. | `test/agent.test.mjs` |
 | `src/claude-model.mjs` | The real model call, on the server only. | `test/claude-model.test.mjs` |
