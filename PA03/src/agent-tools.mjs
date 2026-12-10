@@ -211,7 +211,13 @@ export function createTools({ data, profiles, groupMembers, weather, validatePla
         if (windows) {
           const seen = new Map();
           for (const [start, end] of windows) {
-            for (const opening of openingsBetween(place.opening_hours, start, end)) seen.set(opening.opensAt, opening);
+            // Only the open time inside the asked window, so every time the
+            // model reads is one it may schedule.
+            for (const opening of openingsBetween(place.opening_hours, start, end)) {
+              const opensAt = formatVietnamInstant(Math.max(parseInstant(opening.opensAt), parseInstant(start)));
+              const closesAt = formatVietnamInstant(Math.min(parseInstant(opening.closesAt), parseInstant(end)));
+              seen.set(opensAt, { opensAt, closesAt });
+            }
           }
           if (seen.size === 0) continue;
           openings = [...seen.values()];

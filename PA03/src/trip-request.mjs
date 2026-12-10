@@ -1,6 +1,6 @@
 import { RULES } from './plan-schema.mjs';
 import { validateBudget } from './spending.mjs';
-import { VIETNAM_OFFSET_MINUTES, WEEKDAYS, parseClock } from './vn-time.mjs';
+import { VIETNAM_OFFSET_MINUTES, WEEKDAYS, parseClock, parseInstant } from './vn-time.mjs';
 
 // What a member asks the planner for (docs/contracts.md, contract C8):
 //
@@ -111,4 +111,21 @@ export function dayWindows(request) {
       endAt: vietnamIso(midnight + dayEnd * minuteMs)
     };
   });
+}
+
+// The trip-window rule: every stop lies inside one day of the trip, between
+// its day start and day end. The agent repairs it and Save refuses it, so a
+// schedule never drifts to another day or into the night.
+export function tripWindowIssues({ stops }, request) {
+  const windows = dayWindows(request).map((day) => ({ ...day, start: parseInstant(day.startAt), end: parseInstant(day.endAt) }));
+  const issues = [];
+  for (const [stopIndex, stop] of (stops ?? []).entries()) {
+    const start = parseInstant(stop?.startAt);
+    const end = parseInstant(stop?.endAt);
+    if (start === null || end === null) continue;
+    if (windows.some((day) => start >= day.start && end <= day.end)) continue;
+    const allowed = windows.map((day) => `${day.date} ${request.dayStart}-${request.dayEnd}`).join(', ');
+    issues.push({ rule: RULES.TRIP_WINDOW, stopIndex, detail: `Stop ${stopIndex + 1} is outside the trip. Schedule it within ${allowed} (Vietnam time).` });
+  }
+  return issues;
 }

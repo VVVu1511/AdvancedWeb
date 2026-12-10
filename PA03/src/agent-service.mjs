@@ -1,9 +1,10 @@
 import { randomUUID } from 'node:crypto';
 import { AgentError, createAgent, PROPOSAL_SIZE } from './agent.mjs';
 import { createTools } from './agent-tools.mjs';
+import { RULES } from './plan-schema.mjs';
 import { createPlanValidator } from './plan-validation.mjs';
 import { validatePlanForSave } from './plan-validator.mjs';
-import { validateTripRequest } from './trip-request.mjs';
+import { tripWindowIssues, validateTripRequest } from './trip-request.mjs';
 
 // The agent service (docs/contracts.md C11, docs/confirmation-contract.md).
 //
@@ -179,8 +180,11 @@ export function createAgentService({
     },
 
     // Save's backend validation (contract C10) with the current forecast.
+    // The trip-window rule is checked once the schedule has the right shape.
     validateForSave({ plan, data: savedData = data, budget, group, draft }) {
-      return validatePlanForSave({ plan, data: savedData, weather: currentWeather(), budget, group, start: draft?.start ?? undefined });
+      const issues = validatePlanForSave({ plan, data: savedData, weather: currentWeather(), budget, group, start: draft?.start ?? undefined });
+      if (!draft?.request || issues.some((issue) => issue.rule === RULES.SCHEMA)) return issues;
+      return [...tripWindowIssues(plan, draft.request), ...issues];
     }
   });
 }

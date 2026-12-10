@@ -1,7 +1,7 @@
 import { repairPrompt, scheduleInput, schedulePrompt, scoreInput, scorePrompt } from './agent-prompts.mjs';
 import { RULES, validatePlanShape } from './plan-schema.mjs';
 import { INTERESTS } from './profiles.mjs';
-import { dayWindows } from './trip-request.mjs';
+import { dayWindows, tripWindowIssues } from './trip-request.mjs';
 
 // The planning agent (brief, sections 3 and 5; docs/agent.md).
 //
@@ -245,7 +245,7 @@ export function createAgent({ tools, model, limits = AGENT_LIMITS, now = () => D
       if (!shape.ok) return { stops: stops ?? null, shapeOk: false, spending: null, issues: shape.issues };
       const spending = await s.tool('compute_cost', { stops });
       const validation = await s.tool('validate_plan', { stops });
-      const issues = mergeIssues(selectionIssues(stops, { selectedIds, removed, pinned }), spending.issues, validation.issues);
+      const issues = mergeIssues(selectionIssues(stops, { selectedIds, removed, pinned }), tripWindowIssues({ stops }, request), spending.issues, validation.issues);
       return { stops, shapeOk: true, spending, issues };
     };
     const result = (draft, finishedRun, warning) => ({
