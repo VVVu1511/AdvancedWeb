@@ -1,7 +1,7 @@
 // Place search (GET /places). Public: no sign-in. The filters live in the
 // page URL, so a search can be shared, reloaded and returned to from a
 // place's page.
-import { formatPeriods, formatVnd, placeHref, PRICE_LABELS, readSearchQuery, searchQuery, SEARCH_FIELDS, typeLabel, WEEKDAY_LABELS } from './place-search.mjs';
+import { changeAction, formatVnd, openPeriodLabel, placeHref, PRICE_LABELS, readSearchQuery, searchQuery, SEARCH_FIELDS, typeLabel, WEEKDAY_LABELS } from './place-search.mjs';
 
 const form = document.querySelector('#search-form');
 const error = document.querySelector('#search-error');
@@ -35,9 +35,9 @@ function card(place, day) {
   const english = node.querySelector('.place-name-en');
   if (place.nameEn && place.nameEn !== place.name) english.textContent = place.nameEn;
   else english.remove();
-  if (day) {
+  if (day && place.openPeriod) {
     const hours = node.querySelector('.place-hours');
-    hours.textContent = `${WEEKDAY_LABELS[day]}: ${formatPeriods(place.hoursOnDay)}`;
+    hours.textContent = openPeriodLabel(place.openPeriod, day);
     hours.hidden = false;
   }
   node.querySelector('.fact-ticket').textContent = formatVnd(place.ticketPriceVnd);
@@ -70,11 +70,12 @@ async function search(values) {
   }
   error.hidden = true;
   controller?.abort();
-  controller = new AbortController();
+  const mine = new AbortController();
+  controller = mine;
   results.setAttribute('aria-busy', 'true');
   status.textContent = 'Searching…';
   try {
-    const response = await fetch(`/places${built.query ? `?${built.query}` : ''}`, { signal: controller.signal });
+    const response = await fetch(`/places${built.query ? `?${built.query}` : ''}`, { signal: mine.signal });
     const body = await response.json();
     if (!response.ok) {
       error.textContent = body.detail ?? 'The search could not run. Check the filters.';
@@ -91,7 +92,8 @@ async function search(values) {
     if (failure?.name === 'AbortError') return;
     status.textContent = 'The server could not be reached. Try again.';
   } finally {
-    results.removeAttribute('aria-busy');
+    // A search a newer one replaced leaves the busy state to the newer one.
+    if (controller === mine) results.removeAttribute('aria-busy');
   }
 }
 
@@ -100,15 +102,18 @@ form.addEventListener('submit', (event) => {
   search(fields());
 });
 
-// Lists search as soon as they change; the name and time wait for Search.
+// The lists and the time search as soon as they change; the name waits for
+// Search or Enter. A day or time alone asks for the other.
 form.addEventListener('change', (event) => {
-  if (event.target.tagName !== 'SELECT') return;
   const values = fields();
-  if (event.target.name === 'day' && values.day && !values.time) {
-    form.elements.time.focus();
+  const action = changeAction(event.target.name, values);
+  if (action.hint) {
+    error.textContent = action.hint;
+    error.hidden = false;
+    (values.day ? form.elements.time : form.elements.day).focus();
     return;
   }
-  search(values);
+  if (action.search) search(values);
 });
 
 document.querySelector('#clear-search').addEventListener('click', () => {

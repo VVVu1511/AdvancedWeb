@@ -47,15 +47,36 @@ const clock = (text) => {
   return { hours, minutes };
 };
 
+const nextDayClock = (closes) => {
+  const end = clock(closes);
+  return `${String(end.hours - 24).padStart(2, '0')}:${String(end.minutes).padStart(2, '0')}`;
+};
+
 // [['07:30', '11:30'], ['14:00', '26:00']] → '07:30–11:30, 14:00–02:00 (next day)'
 export function formatPeriods(periods) {
   if (!Array.isArray(periods) || !periods.length) return 'Closed';
   return periods.map(([opens, closes]) => {
-    const end = clock(closes);
-    if (end.hours < 24) return `${opens}–${closes}`;
-    const next = `${String(end.hours - 24).padStart(2, '0')}:${String(end.minutes).padStart(2, '0')}`;
-    return `${opens}–${next} (next day)`;
+    if (clock(closes).hours < 24) return `${opens}–${closes}`;
+    return `${opens}–${nextDayClock(closes)} (next day)`;
   }).join(', ');
+}
+
+// openPeriod from GET /places: { day, opens, closes }, closes past 24:00 when
+// it runs into the next day. searchedDay is the day the user asked about.
+export function openPeriodLabel(period, searchedDay) {
+  const label = WEEKDAY_LABELS[period.day];
+  const late = clock(period.closes).hours >= 24;
+  if (period.day !== searchedDay) return `Open since ${label} ${period.opens}, until ${late ? nextDayClock(period.closes) : period.closes}`;
+  return `Open ${label} ${period.opens}–${late ? `${nextDayClock(period.closes)} (next day)` : period.closes}`;
+}
+
+// What a change to one field does: the lists and the time search at once,
+// the name waits for Search, and a day or time alone asks for the other.
+export function changeAction(field, values) {
+  if (!['type', 'district', 'priceLevel', 'day', 'time'].includes(field)) return { search: false };
+  if (values.day && !values.time) return { search: false, hint: `Choose a time to go with ${WEEKDAY_LABELS[values.day]}.` };
+  if (values.time && !values.day) return { search: false, hint: 'Choose a day to go with the time.' };
+  return { search: true };
 }
 
 const vnd = new Intl.NumberFormat('vi-VN', { maximumFractionDigits: 0 });

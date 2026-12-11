@@ -162,6 +162,7 @@ function card(group) {
         field.select();
         event.target.textContent = 'Press Ctrl+C';
       }
+      setTimeout(() => { event.target.textContent = 'Copy'; }, 2000);
     });
   }
   return node;
