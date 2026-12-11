@@ -74,3 +74,43 @@ Parts: `agents/order_agent_langgraph/`, `agents/rogue_agent_crewai/`, `agents/ca
 
 5. Rejected deploying services or creating `results/`, `llm_replay/`, or measured
    outputs. Those belong to Linh (orchestrator/measure) and Thái (analyze/results).
+
+---
+
+# AI usage log — Thái workstream (Nguồn, phân tích & truyền thông)
+
+Tools: the assistant used during topic selection (TODO(Thái): name the tool) for the question and background facts;
+Claude Code (Claude Opus 5.5) for `bench/analyze.py`, `bench/fake_results.py`, `tests/test_analyze.py`,
+the CONTRACTS.md draft, `docs/sources.md`, the REPORT.md skeleton and `docs/SLIDES_AND_TALK.md`.
+
+## Changed
+
+1. `bench/analyze.py`: per-run summary (`summarize_run`) and cross-seed median, min–max and IQR,
+   written to `results/summary.md`, `results/analysis.json` and `results/figures/*.png`. Every figure
+   prints the log folder it came from, so a slide number can be traced to a log (criterion 2).
+2. `analyze.py` refuses to report when trust and verify saw different `fault_schedule.json` for a seed,
+   when a seed ran under one policy only, or when a stored `summary.json` disagrees with its logs.
+3. `bench/fake_results.py`: synthetic logs in the contract format so the analysis could be built
+   before `measure.py` exists. Every event carries `synthetic: true` and every output made from it
+   carries a "SYNTHETIC: not a measurement" banner, so no fake number can reach REPORT.md or a slide.
+4. `docs/sources.md`: 26 facts checked against release notes, PyPI, official docs, arXiv and GitHub on 2026-12-11.
+
+## Rejected / corrected (the assistant was wrong, and how we caught it)
+
+1. **A2A v1.0 release date.** The topic-selection assistant gave two dates, 12 Mar and 9 Apr 2026.
+   The GitHub release notes and the A2A blog date v1.0.0 to 2026-03-12. 9 Apr 2026 is the Linux
+   Foundation's one-year press release, not a release (sources.md A1, A7).
+2. **"150 production deployments".** The assistant turned "more than 150 organizations supporting the
+   standard" into 150 production deployments. The press release counts supporters (sources.md A7).
+3. **Question v2 (cross-checking two agents) dropped.** It cannot work for tasks with side effects: asking
+   a second agent to repeat an order places a second order.
+4. **"75.8% false success" without its scope.** The plan quoted 75.8% bare. The arXiv abstract limits it to
+   AppWorld self-assessing coding-agent trajectories with explicit status claims; the same paper reports 3%
+   and 45–48% elsewhere. REPORT and slides must quote the scope (sources.md P1).
+5. **Ambiguous `a2a-rs` reference.** The plan cites "a2a-rs #431" with no owner. Two popular repos have that name;
+   `EmilLindfors/a2a-rs` has no issue #431. The cited issue is `a2aproject/a2a-rs#431` (sources.md G4).
+6. **Prediction that does not match the label definitions.** Running `analyze.py` on synthetic logs showed that
+   PLAN §1.4 counts a re-sent `F1_written` order as `silent_wrong` as well as `duplicate`, while PLAN §1.7
+   predicts them separately. Raised with the team before the runs (docs/THAI_HANDOFF.md, open question 1).
+7. **Rejected:** using the synthetic numbers anywhere in REPORT.md, the slides or the Facebook post. They only
+   test the pipeline.
