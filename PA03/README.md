@@ -1,6 +1,6 @@
 # AI Travel Planner PA#3
 
-This directory contains the product owners' published place data, shared contracts, group caps, the backend Save validator, the planning agent with its seven tools and the agent command, and the two-stage confirmation flow. The committed real-model run, the `eval.mjs` report, the public deployment and the recording are still pending.
+This directory contains the product owners' published place data, shared contracts, group caps, the backend Save validator, the planning agent with its seven tools and the agent command, and the two-stage confirmation flow. The committed real-model run on the dev set is in `runs/dev/`, and the published `eval.mjs` reports PASS on it. The public deployment and the recording are still pending.
 
 ## Requirements
 
@@ -57,6 +57,7 @@ Pass both stores to `createConfirmationApi`. The host must persist that director
 - **Model:** Claude Opus 5.5 (`claude-opus-5-5`), server side only, through `@anthropic-ai/sdk`. Override with `ATP_MODEL`.
 - **Agent command:** `npm run plan -- --data shared-data --requests <requests.jsonl> --out <folder> [--weather <file>]`. It reads the lecturer's request and weather formats and writes `plans.jsonl` and `tool-log.jsonl` in the eval's formats, plus `model-log.jsonl` and `summary.json`. `npm run plan:dev` then `npm run eval:dev` run it and the published `eval.mjs` on the dev set; `plan:team` and `eval:team` do the same for the six team requests in `runs/team/`.
 - **Agent design:** the brief's fallback. Code calls the seven tools with the eval's arguments, the model scores and frames the places, and greedy code places the times within 12 tool calls. A fake-model run on the dev set passes `eval.mjs` with no violation (`test/plan-cli.test.mjs`).
-- **Cost per plan:** estimated at about $0.06 (one model call: 4,500 input tokens × $4/M + 2,000 output tokens × $20/M); see `docs/agent.md`. The measured figure from the committed run's `summary.json` replaces this estimate.
+- **Committed run:** `runs/dev/`, from `npm run plan:dev` with Claude Opus 5.5 on the lecturer's dev set. `runs/dev/eval-report.txt` is the `eval.mjs` report: **PASS**, 12 plans, no violation, 117 of 117 tool calls with the correct structure, p90 15.8 s, at most 11 tool calls in a plan. `npm run eval:dev` re-scores it.
+- **Cost per plan:** measured on the committed dev-set run (`runs/dev/summary.json`): 91,004 input tokens × $4/M + 17,885 output tokens × $20/M = $0.364 + $0.358 = $0.722 for 12 plans, so **$0.060 per plan**. Each plan made one model call, of about 7,600 input and 1,500 output tokens. See `docs/agent.md`.
 
-The committed real run, the deployment URL and the recording remain pending. The four public test accounts are configured and ready for deployment.
+The deployment URL and the recording remain pending. The four public test accounts are configured and ready for deployment.

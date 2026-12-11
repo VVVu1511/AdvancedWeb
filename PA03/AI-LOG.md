@@ -78,6 +78,7 @@ Parts: shared contracts C0 to C11, member profiles, the seven agent tools, the a
 12. Claude's first budget test for that agent expected the wrong stop: on a solo trip the market outranks the cafe, so the walk never reached a stop the budget refuses. I fixed the test in its own commit (`7361815`) so it tests the rule, not a guess.
 13. A run in the service dropped a pinned 850,000 VND set menu, because the stops walked before it had spent the money. Test `4e28f7d`, then `3cd528a`: the pinned places' menus come first and their money is kept.
 14. Converting the team requests to the eval's format showed that a group of four with twelve interests together was refused by the app's ten-interest rule, first when reading the request, then in the validator. Tests `979e306` and `a236e64`, fixes `402543b` and `04a63ef`.
+15. The cost per plan was an estimate until the real run: 4,500 input and 2,000 output tokens, about $0.06. The committed dev-set run (`runs/dev/summary.json`, commit `734fa16`) measured 91,004 input and 17,885 output tokens for 12 plans: 91,004 × $4/M + 17,885 × $20/M = $0.722, so $0.060 per plan with Claude Opus 5.5. The total held, but the split did not: about 7,600 input and 1,500 output tokens per call. I replaced the estimate with the measured figure in `README.md`, `PA3.md` and `docs/agent.md`. The published `eval.mjs` reports PASS on that run, and re-scoring the committed files gives the same report.
 
 ### Rejected
 
@@ -85,7 +86,7 @@ Parts: shared contracts C0 to C11, member profiles, the seven agent tools, the a
 2. Rejected writing a stand-in validator inside the agent while Vũ's was pending. The command refused to run until the backend validator was merged, so `validate_plan` and Save never disagree.
 3. Rejected taking an owner, group members, caps or a budget from a request body or from the model. `POST /plans` takes the user from the session and the caps from the group store, and refuses those fields with `422`.
 4. Rejected clamping `elapsedMs` to 90 000 to pass the confirmation check. That would misreport the run time; contract C6 states the exception instead.
-5. Rejected committing an estimated run or running the team requests with a placeholder key. The measured cost per plan, `runs/dev/` and `runs/team/output/` wait for the team's model key; `docs/agent.md` gives the estimate with its arithmetic and says it is an estimate.
+5. Rejected committing an estimated run, or running the requests with a placeholder key. Until the key was available, `docs/agent.md` gave the estimate with its arithmetic and called it an estimate. The committed run in `runs/dev/` is the real one, unedited, with the report `eval.mjs` wrote for it.
 6. Rejected sending model prompts to the server log. Tool calls and token usage are logged with the plan id; prompts stay in the agent command's `model-log.jsonl`, which holds place data and interests only.
 7. Rejected editing `eval.mjs`, the dev set or the data, or adding our own fields to eval requests. The team requests were converted to the eval's format instead, and the agent command keeps every proposed place as the user's first confirmation.
 8. Rejected reporting the agent's own clock as `seconds`, or any count other than the logged calls as `toolCalls`. `seconds` is the wall time of the whole request, so an independent measurement cannot find less.
