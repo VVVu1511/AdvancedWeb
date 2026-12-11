@@ -1,10 +1,10 @@
 # PA#3 submission record
 
-Status: integration in progress. Do not use this file for submission until every pending field below is replaced and rechecked on the public deployment.
+Status: release candidate awaiting public deployment and recording. Submission is due Tuesday, December 15, 2026, 22:00. Do not tag or package the submission until every pending field below is replaced and rechecked on the public deployment.
 
 ## Deployment and test accounts
 
-- Deployment URL: PENDING. Requires the team hosting account and the merged agent service.
+- Deployment URL: PENDING. The application and real agent are merged; this workstation has no `ANTHROPIC_API_KEY` to start the production integration.
 - Group account 1: `linh1@example.test` / `PA3-Linh-2026!`
 - Group account 2: `thai2@example.test` / `PA3-Thai-2026!`
 - Group account 3: `vu3@example.test` / `PA3-Vu-2026!`
@@ -48,22 +48,20 @@ The Linh workstream currently covers candidate confirmation, editable schedule r
 
 ## Repository evidence
 
-- Pull request: <https://github.com/VVVu1511/AdvancedWeb/pull/8>
-- Current local result: 273 offline tests pass on Node.js 22 or newer.
+- Pull requests: confirmations and validator integration [#8](https://github.com/VVVu1511/AdvancedWeb/pull/8), real agent [#13](https://github.com/VVVu1511/AdvancedWeb/pull/13), limit fixes [#15](https://github.com/VVVu1511/AdvancedWeb/pull/15), search and groups [#16](https://github.com/VVVu1511/AdvancedWeb/pull/16).
+- Current local result: 276 offline tests pass on Node.js 22 or newer.
 - Search and groups (criterion 1): `src/places-api.mjs` (`GET /places`, `GET /places/:id`), `src/groups-api.mjs` (`GET /groups`, `GET /groups/:id`), and the pages `public/search.html`, `public/place.html` and `public/groups.html`. Tests: `test/places-api.test.mjs`, `test/groups-api.test.mjs`, `test/browser-helpers.test.mjs`, `test/web-app.test.mjs`.
 - PA03 CI workflow: `.github/workflows/pa03-quality-gate.yml`.
-- Required-check request for the repository owner: <https://github.com/VVVu1511/AdvancedWeb/pull/8#issuecomment-7537311595>.
+- Required-check evidence: `evidence/setting.png`.
 - Durable state adapter: `src/json-map-store.mjs`. It atomically stores groups, drafts, and shared plans and reloads them after restart.
 - Session and application wiring: `src/session-api.mjs`, `src/application.mjs`, and `src/server.mjs`.
 - Agent handoff contract: `docs/confirmation-contract.md`.
 
 ## Final release checklist
 
-- Merge the real agent and connect its draft output through `docs/contracts.md` C6 and `docs/confirmation-contract.md`.
-- Configure `JsonMapStore` for both draft and shared-plan files in the production runtime, on persistent storage supplied by the host.
-- Set `PA3_INTEGRATION_MODULE` to the merged real scheduler and fixed validator integration.
+- Obtain the server-only model key and follow `docs/deployment.md` to deploy one machine with persistent storage.
 - Verify all four test accounts on the public URL: search with filters, open a place, create a group, join it from a second account with the invite link, and set each account's own cap.
 - Search delivered browser JavaScript for model keys and public environment variables.
 - Record and link the walkthrough.
 - Replace every `PENDING` value above.
-- Run the full offline test suite, tag the exact commit `pa3`, and push the tag.
+- Run `npm test`, `npm run eval:dev` and `npm run release:check`; then tag the exact commit `pa3` and push the tag.
