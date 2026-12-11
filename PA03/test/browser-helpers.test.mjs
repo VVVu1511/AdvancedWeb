@@ -76,3 +76,10 @@ test('a list or the time searches at once; a day without a time, or a time witho
   assert.deepEqual(changeAction('day', { ...values, day: '', time: '' }), { search: true }, 'clearing the day searches again');
   assert.deepEqual(changeAction('q', values), { search: false }, 'the name waits for Search or Enter');
 });
+
+test('a place open all day, or until midnight, reads that way, not as 00:00 the next day', () => {
+  assert.equal(formatPeriods([['00:00', '24:00']]), 'Open 24 hours');
+  assert.equal(formatPeriods([['18:00', '24:00']]), '18:00–midnight');
+  assert.equal(openPeriodLabel({ day: 'tue', opens: '00:00', closes: '24:00' }, 'tue'), 'Open all day Tuesday');
+  assert.equal(openPeriodLabel({ day: 'mon', opens: '18:00', closes: '24:00' }, 'mon'), 'Open Monday 18:00–midnight');
+});
