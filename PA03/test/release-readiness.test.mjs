@@ -3,15 +3,11 @@ import { readFile } from 'node:fs/promises';
 import test from 'node:test';
 import { inspectRelease } from '../src/release-readiness.mjs';
 
-test('the current release record names only the external evidence still missing', async () => {
+test('the current release record is ready', async () => {
   const pa3Text = await readFile(new URL('../PA3.md', import.meta.url), 'utf8');
   const selfAssessmentText = await readFile(new URL('../SELF_ASSESSMENT_REPORT.md', import.meta.url), 'utf8');
   const evalReportText = await readFile(new URL('../runs/dev/eval-report.txt', import.meta.url), 'utf8');
-  assert.deepEqual(inspectRelease({ pa3Text, selfAssessmentText, evalReportText }), [
-    'Deployment URL is still pending.',
-    'Recording URL is still pending.',
-    'Self-assessment is still marked provisional.'
-  ]);
+  assert.deepEqual(inspectRelease({ pa3Text, selfAssessmentText, evalReportText }), []);
 });
 
 test('a complete record with a passing eval is release-ready', () => {

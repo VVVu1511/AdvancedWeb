@@ -1,55 +1,48 @@
-# PA#3 deployment and release
+# PA#3 Railway deployment
 
-The application runs as one Node.js process because `JsonMapStore` uses local files. The host must keep one machine running and mount persistent storage at `/data`.
+Public URL: <https://web-production-d9a8b564.up.railway.app>
 
-## Blocker
+Railway project `advancedweb-pa3-23127081` runs service `web` from the PA03 Dockerfile. A 0.5 GB volume named `web-volume` is mounted at `/data`. The service uses one replica because `JsonMapStore` is a single-process file store.
 
-Deployment requires `ANTHROPIC_API_KEY`. Production startup intentionally refuses a missing key. As of 11/12/2026, the key exists only in the ignored local `.env` and has not been printed, committed or uploaded. Fly validated `fly.toml.example` but refused app creation because the account needs a payment method or prepaid credit. Add billing in the Fly dashboard before running the commands below.
+## Runtime configuration
 
-## Fly.io procedure
+- `NODE_ENV=production`
+- `PA3_STATE_DIR=/data`
+- `PA3_INTEGRATION_MODULE=./src/team-integration.mjs`
+- `PA3_WEATHER_FILE=shared-data/weather.json`, so idle Railway services can sleep without a background forecast request keeping them active
+- `RAILWAY_RUN_UID=0`, because Railway mounts volumes as root
+- `ANTHROPIC_API_KEY` is a sealed Railway variable set through stdin; it is absent from Git, logs and browser files
 
-1. Copy `fly.toml.example` to `fly.toml` and replace the app name.
-2. Create the app and one 1 GB volume in Singapore:
+## Verified on 11/12/2026
+
+- `/healthz`, `/`, `/search.html` and `/place.html?id=p001` returned `200`.
+- Search by museum, Quận 3 and price level 2 returned the War Remnants Museum. Its detail returned three menu items and three credited photos.
+- All four accounts in `PA3.md` signed in and read the same four-member group with a 4,000,000 VND total and 1,000,000 VND personal caps.
+- A real Claude Opus 5.5 group plan returned ten candidates in 18.251 seconds. Phase A used two calls. Phase B kept p141 pinned, removed p018, produced three stops and finished at ten calls.
+- Before Save, a second member received `404`. After a manual menu edit and Save, the owner received `201`, the second member received `200`, and duplicate Save returned the same plan with `200`.
+- Direct Save requests returned `422` and the expected rule for a closed place, invented place, invented item, short travel gap and spending above the lowest cap.
+- The fixed deployment forecast has no hour above 60%, so the rain rule is evidenced by the offline recorded-weather test as allowed by the rubric.
+- After a Railway restart, the same group id and shared plan were restored from `/data`.
+- Every delivered browser script was scanned for `ANTHROPIC_API_KEY`, `NEXT_PUBLIC_`, `VITE_` and `sk-ant-`; no match was found.
+
+## Walkthrough
+
+The 38.6-second recording is `evidence/pa3-walkthrough.webm` and is linked from `PA3.md`. It shows a public test account signing in, a real group request, eleven candidates, the first confirmation, a manual menu edit, updated spending and validated Save.
+
+## Operations
+
+The Railway Free service sleeps when idle and wakes on the next request. Keep the service, volume and sealed key until the PA#4 marks are released. To deploy a later reviewed commit from `PA03/`:
 
 ```sh
-fly apps create <app-name>
-fly volumes create pa3_data --app <app-name> --region sin --size 1
+railway link
+railway service link web
+railway up . --path-as-root --service web
 ```
 
-3. Add the model key as a server secret. Never put it in `fly.toml`, `.env.example`, browser code or Git:
-
-```sh
-fly secrets set --app <app-name> ANTHROPIC_API_KEY=<key>
-```
-
-4. Deploy from `PA03/` and keep exactly one machine:
-
-```sh
-fly deploy --app <app-name>
-fly scale count 1 --app <app-name>
-```
-
-Fly volumes are local persistent storage and one volume attaches to one machine. This matches the single-process JSON store but is not horizontal scaling.
-
-## Public verification
-
-- `/healthz` returns `200`.
-- Search by type, district, price, weekday and time; open a place and its menu.
-- Sign in with all four accounts from `PA3.md`.
-- Create a group, join it from the other accounts and set each account's own cap.
-- Run one real group plan from request through both confirmations and Save.
-- Before Save, a second member gets `404` for the draft. After Save, that member sees the one shared schedule. Saving twice does not duplicate it.
-- Direct requests refuse a closed place, an over-cap plan, a short travel gap, invented place and item ids, and a rainy outdoor stop.
-- Search all delivered browser JavaScript for `ANTHROPIC_API_KEY`, `NEXT_PUBLIC_` and `VITE_`; there must be no match.
-
-## Recording and release
-
-Record at most five minutes from request to Save on the public deployment. Upload it and add the link to `PA3.md`. Then remove the provisional label from the self-assessment and run:
+Before submission, run:
 
 ```sh
 npm test
 npm run eval:dev
 npm run release:check
 ```
-
-Only after all three pass, tag the exact commit `pa3`, push the tag, and create the submission ZIP including `.git` with the final self-assessed total in its filename.

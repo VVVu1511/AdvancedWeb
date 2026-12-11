@@ -1,10 +1,10 @@
 # PA#3 submission record
 
-Status: release candidate awaiting public deployment and recording. Submission is due Tuesday, December 15, 2026, 22:00. Do not tag or package the submission until every pending field below is replaced and rechecked on the public deployment.
+Status: release evidence complete on 11/12/2026. Submission is due Tuesday, December 15, 2026, 22:00. Merge the release branch through review, rerun the release gate on the exact commit, then tag and package it.
 
 ## Deployment and test accounts
 
-- Deployment URL: PENDING. The application, real agent and local server key are ready, but Fly refused app creation until the account adds a payment method or prepaid credit.
+- Deployment URL: <https://web-production-d9a8b564.up.railway.app>
 - Group account 1: `linh1@example.test` / `PA3-Linh-2026!`
 - Group account 2: `thai2@example.test` / `PA3-Thai-2026!`
 - Group account 3: `vu3@example.test` / `PA3-Vu-2026!`
@@ -31,7 +31,7 @@ Do not edit the published data or `eval.mjs`. Re-score the committed output with
 
 ## Recording
 
-- Recording URL: PENDING after deployment.
+- Recording URL: <https://raw.githubusercontent.com/VVVu1511/AdvancedWeb/PA3-LINH-02/PA03/evidence/pa3-walkthrough.webm>
 - Maximum length: 5 minutes.
 - Required path: request, 8 to 12 scored candidates, pin and remove, first confirmation, schedule and per-person spending review, manual edit, Save, then visibility from a second member account.
 
@@ -56,12 +56,9 @@ The Linh workstream currently covers candidate confirmation, editable schedule r
 - Durable state adapter: `src/json-map-store.mjs`. It atomically stores groups, drafts, and shared plans and reloads them after restart.
 - Session and application wiring: `src/session-api.mjs`, `src/application.mjs`, and `src/server.mjs`.
 - Agent handoff contract: `docs/confirmation-contract.md`.
+- Public verification on 11/12/2026: all four accounts signed in and read the same persisted group; search and place detail passed; one real group plan completed both confirmations, a manual menu edit and Save; a second member received `404` before Save and `200` after; duplicate Save returned the same shared plan; the deployed validator refused closed hours, invented place and item ids, a short gap and spending above the lowest cap; the shared group and plan survived a Railway restart; delivered JavaScript contained no model-key pattern.
 
 ## Final release checklist
 
-- Obtain the server-only model key and follow `docs/deployment.md` to deploy one machine with persistent storage.
-- Verify all four test accounts on the public URL: search with filters, open a place, create a group, join it from a second account with the invite link, and set each account's own cap.
-- Search delivered browser JavaScript for model keys and public environment variables.
-- Record and link the walkthrough.
-- Replace every `PENDING` value above.
+- Keep the Railway service and its `/data` volume available until the PA#4 marks are released.
 - Run `npm test`, `npm run eval:dev` and `npm run release:check`; then tag the exact commit `pa3` and push the tag.
