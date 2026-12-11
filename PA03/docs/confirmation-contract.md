@@ -62,6 +62,8 @@ The schedule review response includes retained candidate places and their real m
 | `POST /plans/{id}/save` | Owner only | Validate the exact request body in the backend, then persist one shared schedule. |
 | `GET /plans/{id}` | Group members after Save | Read the shared schedule. |
 
+Confirming answers `422` `schedule-not-possible`, with the agent's `code` (`too-many-pins` or `no-stop-fits`) and message, when the confirmed places cannot be scheduled. The draft stays in candidate review. Any other build failure is `502` `schedule-build-failed`.
+
 Unauthorized draft reads return `404` so the endpoint does not reveal that another member's draft exists. Identity always comes from the HTTP authentication boundary.
 
 ## Save behavior

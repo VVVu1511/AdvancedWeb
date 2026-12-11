@@ -261,7 +261,7 @@ The model key (`ANTHROPIC_API_KEY`) and the model id (`ATP_MODEL`) are server en
 
 ## Change log
 
-- v5, 11/12/2026: C11 adds the plan quota: `429` `plan-quota-reached` after 5 plans an hour or 20 a day per account. A plan counts once it reaches the model, failed or not.
+- v5, 11/12/2026: C11 adds the plan quota: `429` `plan-quota-reached` after 5 plans an hour or 20 a day per account. A plan counts once it reaches the model, failed or not. Phase B refuses pins that cannot fit in the calls (`too-many-pins`) and a schedule with no stop (`no-stop-fits`), and the confirmation API passes both on as `422` `schedule-not-possible`. A model call that fails for a passing reason is tried again at most twice inside the 90 seconds.
 
 - v4, 10/12/2026: C5 implemented for the published `travel-eval` (requests, plans, tool log, weather, rule names). C1 moves to `shared-data/` (the product owners' `data/` at 50d277c and the dev set's weather) and pins `travel-eval/`. The tools take the eval's arguments (C7 context gains the member label, party and trip hours). C8 adds `asOf`, the ride from the start place and `empty-day`; C3 adds `empty-day`. C9 reads fixed forecasts in the eval's format. C10's validator takes the request.
 
