@@ -263,6 +263,59 @@ test('limit: a model call still running at 90 seconds is aborted', async () => {
   assert.equal(proposal.warning.limit, 'time');
 });
 
+// Pins and the 12 tool calls. Each stop costs a menu call and, after the
+// first stop of a day or from a start place, a travel call; the final cost
+// and validation take two more. Phase B keeps calls back only for what the
+// schedule still needs, and refuses pins that cannot fit before it calls a
+// tool.
+const roomy = { kind: 'group', totalVnd: 20_000_000, memberCapsVnd: [5_000_000, 5_000_000] };
+const publishedTrip = (dates) => ({ dates, dayStart: '08:00', dayEnd: '21:00', budget: roomy, interests: ['food'], asOf: '2026-12-10' });
+
+async function pinOnPublished(trip, pinCount) {
+  const run = setup({ dataSet: published, weather: createWeatherTable([]), trip });
+  const context = { ...ctx, budget: roomy };
+  const proposal = await run.agent.proposeCandidates({ ctx: context, request: trip });
+  const pinnedPlaceIds = proposal.candidates.slice(0, pinCount).map((candidate) => candidate.placeId);
+  const phaseA = run.toolLog.length;
+  const built = run.agent.buildSchedule({ ctx: context, request: trip, candidates: proposal.candidates, memo: proposal.memo, run: proposal.run, pinnedPlaceIds });
+  return { ...run, proposal, pinnedPlaceIds, phaseA, built };
+}
+
+test('pins on one day still leave a stop for every later day when there is no start place', async () => {
+  const trip = publishedTrip(['2026-12-18', '2026-12-19', '2026-12-20']);
+  const { proposal, pinnedPlaceIds, built: pending } = await pinOnPublished(trip, 2);
+  assert.deepEqual(proposal.candidates.filter((candidate) => pinnedPlaceIds.includes(candidate.placeId)).map((candidate) => candidate.date), ['2026-12-18', '2026-12-18'], 'both pins are framed on the first day');
+  const built = await pending;
+  const placed = built.schedule.stops.map((stop) => stop.placeId);
+  for (const placeId of pinnedPlaceIds) assert.ok(placed.includes(placeId), `${placeId} is pinned`);
+  assert.deepEqual([...new Set(built.schedule.stops.map((stop) => stop.startAt.slice(0, 10)))], trip.dates, 'a stop on every day');
+  assert.deepEqual(built.issues, []);
+  assert.ok(built.run.toolCalls <= 12);
+});
+
+test('pins that cannot fit in 12 tool calls are refused before phase B calls a tool, with the room the trip has', async () => {
+  const oneDay = publishedTrip(['2026-12-18']);
+  const four = await pinOnPublished(oneDay, 4);
+  const built = await four.built;
+  const placed = built.schedule.stops.map((stop) => stop.placeId);
+  assert.ok(four.pinnedPlaceIds.every((placeId) => placed.includes(placeId)), 'four pins fit one day');
+  assert.deepEqual(built.issues, []);
+
+  const five = await pinOnPublished(oneDay, 5);
+  await assert.rejects(five.built, (error) => error.code === 'too-many-pins' && error.status === 422 && /room for 4 stops/.test(error.message));
+  assert.equal(five.toolLog.length, five.phaseA, 'no phase B call was made');
+
+  const threeDays = await pinOnPublished(publishedTrip(['2026-12-18', '2026-12-19', '2026-12-20']), 3);
+  await assert.rejects(threeDays.built, (error) => error.code === 'too-many-pins' && /at least one on each day/.test(error.message), 'three pins on one day leave no calls for the other two days');
+});
+
+test('when no confirmed place fits, phase B says so instead of costing an empty plan', async () => {
+  const solo = { userId: 'u-owner', groupId: null, budget: { kind: 'individual', amountVnd: 10_000 }, member: 'me', party: [{ label: 'me', interests: ['history', 'cafe'] }] };
+  const trip = { ...request, budget: solo.budget };
+  // Every place left costs 25,000 VND or more; the free park is removed.
+  await assert.rejects(bothPhases({}, { removedPlaceIds: ['f03'] }, { context: solo, trip }), (error) => error.code === 'no-stop-fits' && error.status === 422);
+});
+
 // A model call can fail for a passing reason: the API is overloaded (529),
 // rate-limited (429), has a server error, or the connection drops. Those are
 // tried again, twice at most, inside the 90 seconds. A refusal, a bad key or
