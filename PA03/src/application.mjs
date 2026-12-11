@@ -1,4 +1,6 @@
 import { createConfirmationApi } from './confirmation-api.mjs';
+import { createCatalog } from './catalog.mjs';
+import { createPlacesApi } from './places-api.mjs';
 import { createGroupApi } from './groups-api.mjs';
 import { GroupStore } from './groups.mjs';
 import { createSessionApi, SessionStore } from './session-api.mjs';
@@ -39,10 +41,14 @@ export function createPa3Application({
   const sessions = new SessionStore({ accounts, secureCookies, ttlMs: sessionTtlMs, now });
   const sessionApi = createSessionApi({ sessions });
   const groupApi = createGroupApi({ groups });
+  // Place search is public and read-only (src/places-api.mjs).
+  const placesCatalog = catalog ?? (data ? createCatalog(data) : null);
+  const placesApi = placesCatalog ? createPlacesApi({ catalog: placesCatalog }) : null;
   const confirmationApi = createConfirmationApi({ groups, drafts, sharedPlans, catalog, data, buildSchedule, validateForSave });
   const api = {
     async handle(request) {
       if (request.path === '/session' || request.path.startsWith('/session/')) return sessionApi.handle(request);
+      if (placesApi && (request.path === '/places' || request.path.startsWith('/places/'))) return placesApi.handle(request);
       if (request.path === '/groups' || request.path.startsWith('/groups/') || request.path.startsWith('/group-invites/')) return groupApi.handle(request);
       if (request.path === '/plans') {
         if (!planRequests) return agentUnavailable();
