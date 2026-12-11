@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { capSummary, inviteTokenFrom, inviteUrl, parseVnd } from '../public/group-view.mjs';
-import { formatPeriods, formatVnd, placeHref, readSearchQuery, searchQuery, typeLabel } from '../public/place-search.mjs';
+import { changeAction, formatPeriods, formatVnd, openPeriodLabel, placeHref, readSearchQuery, searchQuery, typeLabel } from '../public/place-search.mjs';
 import { buildPlanRequest } from '../public/trip-request-form.mjs';
 
 // The pure parts of the search, place and group pages. The pages only wire
@@ -59,4 +59,20 @@ test('a group trip names its group when the member chose one', () => {
   assert.equal(buildPlanRequest(fields).body.groupId, 'g-1');
   assert.ok(!('groupId' in buildPlanRequest({ ...fields, groupId: '' }).body));
   assert.ok(!('groupId' in buildPlanRequest({ ...fields, party: 'solo', budgetVnd: '1000' }).body), 'a solo trip has no group');
+});
+
+test('the open period reads as the day it started, so a late period from the day before is not shown as today', () => {
+  assert.equal(openPeriodLabel({ day: 'mon', opens: '13:30', closes: '17:00' }, 'mon'), 'Open Monday 13:30–17:00');
+  assert.equal(openPeriodLabel({ day: 'mon', opens: '14:00', closes: '26:00' }, 'tue'), 'Open since Monday 14:00, until 02:00');
+  assert.equal(openPeriodLabel({ day: 'fri', opens: '18:00', closes: '26:00' }, 'fri'), 'Open Friday 18:00–02:00 (next day)');
+});
+
+test('a list or the time searches at once; a day without a time, or a time without a day, asks for the other', () => {
+  const values = { q: '', type: '', district: '', day: 'mon', time: '10:00', priceLevel: '' };
+  assert.deepEqual(changeAction('type', values), { search: true });
+  assert.deepEqual(changeAction('time', values), { search: true });
+  assert.deepEqual(changeAction('day', { ...values, time: '' }), { search: false, hint: 'Choose a time to go with Monday.' });
+  assert.deepEqual(changeAction('time', { ...values, day: '' }), { search: false, hint: 'Choose a day to go with the time.' });
+  assert.deepEqual(changeAction('day', { ...values, day: '', time: '' }), { search: true }, 'clearing the day searches again');
+  assert.deepEqual(changeAction('q', values), { search: false }, 'the name waits for Search or Enter');
 });

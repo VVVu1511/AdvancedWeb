@@ -54,3 +54,8 @@ test('the owner\'s invite link is the same token each time; a member who is not 
   call('POST', `/group-invites/${inviteToken}/join`, 'thai');
   assert.equal(call('POST', `/groups/${id}/invites`, 'thai').status, 403);
 });
+
+test('a malformed group id is 404, not a server error', () => {
+  const { call } = setup();
+  assert.equal(call('GET', '/groups/%E0%A4%A', 'linh').status, 404);
+});

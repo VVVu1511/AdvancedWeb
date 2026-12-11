@@ -23,7 +23,7 @@ test('with no filter, search lists every place the agent may use, each with what
   assert.equal(response.body.places.length, 150);
   assert.equal(response.body.options.types.length, 12, 'the filter choices come with every answer');
   assert.ok(response.body.options.districts.includes('Quận 1') && response.body.options.districts.includes('Thủ Đức (Quận 2)'));
-  assert.deepEqual(response.body.places[0], {
+  assert.deepEqual(response.body.places.find((place) => place.id === 'p001'), {
     id: 'p001',
     name: 'Bảo tàng Chứng tích Chiến tranh',
     nameEn: 'War Remnants Museum',
@@ -130,4 +130,30 @@ test('the composed app serves search to anyone, with the query string read from 
   } finally {
     await new Promise((resolve) => server.close(resolve));
   }
+});
+
+test('the list is in Vietnamese alphabetical order by name, so a reader can scan it', () => {
+  const names = search({}).body.places.map((place) => place.name);
+  assert.deepEqual(names, [...names].sort((first, second) => first.localeCompare(second, 'vi')));
+});
+
+test('with a day and time, each place says which opening period covers it, even one from the day before', () => {
+  const late = search({ day: 'tue', time: '01:00' }).body.places.find((place) => place.id === 'p098');
+  assert.deepEqual(late.openPeriod, { day: 'mon', opens: '14:00', closes: '26:00' }, 'open since Monday afternoon, not Tuesday');
+  const afternoon = search({ day: 'mon', time: '14:00' }).body.places.find((place) => place.id === 'p005');
+  assert.deepEqual(afternoon.openPeriod, { day: 'mon', opens: '13:30', closes: '17:00' });
+  for (const [day, time] of [['mon', '00:30'], ['wed', '12:00'], ['sat', '23:59'], ['sun', '06:00']]) {
+    for (const place of search({ day, time }).body.places) assert.ok(place.openPeriod, `${place.id} at ${day} ${time}`);
+  }
+  assert.ok(!('openPeriod' in search({}).body.places[0]), 'no period without a day and time');
+});
+
+test('a malformed place id is 404, not a server error', () => {
+  assert.equal(api.handle({ method: 'GET', path: '/places/%E0%A4%A' }).status, 404);
+});
+
+test('search and detail answers may be cached for five minutes: the data does not change while the server runs', () => {
+  assert.equal(search({}).headers['cache-control'], 'public, max-age=300');
+  assert.equal(api.handle({ method: 'GET', path: '/places/p001' }).headers['cache-control'], 'public, max-age=300');
+  assert.equal(search({ type: 'zoo' }).headers['cache-control'], undefined, 'an error is not cached');
 });
