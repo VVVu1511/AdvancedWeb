@@ -11,7 +11,7 @@ Why this design:
 - **The eval's tools take one place or one pair per call** (`get_menu { place }`, `get_travel_time { from, to }`, `get_weather { date }`). A model that placed the times itself would need the menu and the travel times of every place it considered, which is far more than 12 calls. Code that places the times calls only what the schedule it is building needs, and counts every call.
 - **Each run fits the limits by construction.** The scheduler keeps calls back for the final checks and for one repair before it adds a stop (table below), so a run ends inside the limits, or with the best draft and a warning.
 - **Every tool call is plain, deterministic code**, so each one is unit-tested with a fake model and no network, and every logged call has exactly the eval's arguments (`test/agent.test.mjs`).
-- **The model's output is checked in code** (ids, dates, scores, no extra fields such as a cost) before anything uses it, with one retry that lists the errors.
+- **The model's output is checked in code** (ids, dates, scores, no extra fields such as a cost) before anything uses it, with one retry that lists the errors. A model call that fails for a passing reason (overloaded, rate-limited, a server error, a dropped connection) is tried again at most twice, after 1 s and then 2 s, and never past the 90 seconds (`MODEL_RETRY`). A refusal, a bad key or a bad request is not tried again.
 
 | Phase | Step | Tool calls |
 | --- | --- | --- |
@@ -20,11 +20,13 @@ Why this design:
 | | model **score**: a score from 0 to 10 per member, a date and a part of the day (morning, afternoon, evening) for 8 to 12 places | 0 |
 | *(user confirms: remove or pin)* | | |
 | B, schedule | the pinned places' `get_menu { place }` first, so their money is kept | 1 per pin |
-| | walk each date along the frame, pinned places first, then by score. Per stop: `get_travel_time { from, to }` for the hop (cached), `get_menu { place }` (cheapest item; a ticket wins a tie), and `get_weather { date }` once per date, only for an outdoor stop inside the forecast window | 2 or 3 per stop |
+| | walk each date along the frame, pinned places first, then by score; a pinned place goes at the first time it opens, and pins in the same part of the day go in opening order. Per stop: `get_travel_time { from, to }` for the hop (cached), `get_menu { place }` (cheapest item; a ticket wins a tie), and `get_weather { date }` once per date, only for an outdoor stop inside the forecast window | 2 or 3 per stop |
 | | `compute_cost { stops }` + `validate_plan { stops }` | 2 |
 | B, repair (at most 2) | drop the stops the issues name, time the day again, then `compute_cost` + `validate_plan` | 2 each, plus any new hop |
 
-**The call budget.** Before it adds a stop, the scheduler checks that the calls left cover the stop, the two final checks, every pinned place still to come and a first stop on every later date. A stop beyond those must also leave two calls for one repair. On a one-day trip that gives three stops in 10 calls; on three days, a stop on each day in at most 11.
+**The call budget.** Before it adds a stop, the scheduler checks that the calls left cover the stop, the two final checks, every pinned place still to come and a first stop on every later date. A stop needs its menu call, and a ride call unless it is a day's first stop with no start place. A stop beyond those must also leave two calls for one repair. On a one-day trip that gives three stops in 10 calls; on three days, a stop on each day in at most 11.
+
+**Pins and the budget.** Before phase B calls a tool, it checks that every pin fits with a stop on every day. If they do not, the user gets `422` `schedule-not-possible` (code `too-many-pins`), naming how many stops the trip has room for, and the draft stays in candidate review so they can pin fewer. With no start place, the calls hold 4 pins on a one-day trip, 3 on two days and 2 on three days, if their opening hours allow. If no confirmed place fits at all, the code is `no-stop-fits`.
 
 **Placing a stop.** A stay is the place's typical duration, at most two hours and at least 30 minutes, inside one opening period of that day (the search clips the periods to the trip hours). It starts no earlier than the ride from the previous stop, or from the start place at the day start, and no earlier than the part of the day the model chose (afternoon 12:00, evening 17:00), unless only an earlier time fits. An outdoor stop keeps out of every hour above 60% rain. Money is checked with the code behind `compute_cost` (C2) before the stop is kept. When no framed place fits a date, the best confirmed place open that day is placed at the earliest time, so no day is empty.
 
@@ -78,7 +80,7 @@ When a limit is reached, the agent returns the **best draft** (fewest issues) wi
 Set `PA3_INTEGRATION_MODULE=./src/team-integration.mjs` and `ANTHROPIC_API_KEY` on the server (`.env.example`). The flow is:
 
 1. Signed in without a plan, the page shows the trip request form (`public/trip-request-form.mjs`). It sends `POST /plans` with the dates, the hours, extra interests and the party; never an owner, a member, a cap or `asOf`.
-2. `src/agent-service.mjs` takes the user from the session and the caps from the group store, sets `asOf` to today's Vietnam date, runs phase A and stores a private draft. The page opens `?plan=<id>` and shows the 8 to 12 candidates.
+2. `src/agent-service.mjs` takes the user from the session and the caps from the group store, sets `asOf` to today's Vietnam date, runs phase A and stores a private draft. The page opens `?plan=<id>` and shows the 8 to 12 candidates. Each account may start 5 plans an hour and 20 a day (`PLAN_QUOTA`). The next request gets `429` `plan-quota-reached` with `Retry-After`, and no model call. The test accounts are public, and each plan costs about $0.06, so the quota keeps the bill bounded. The counts are in memory, so a restart clears them.
 3. The owner pins and removes places. The confirmation API calls `buildSchedule`, which runs phase B on the same draft, with the counters carried over (C6).
 4. Save runs `validateForSave`: Vũ's validator with the current forecast, then the request's rules: the trip window, the ride from the start place and a stop on every day (C8, C10, C11).
 
@@ -94,7 +96,7 @@ Every tool call and model call is logged on the server's standard output as one 
 - **Key:** `ANTHROPIC_API_KEY`, read by the SDK on the server, at the first call. It is never in the browser, a log, a prompt or the repository.
 - **Prompts:** they contain only members by label with their interests and visited places, and checked places. `test/agent.test.mjs`, `test/agent-service.test.mjs` and `test/plan-cli.test.mjs` check that no user id, group id or email reaches a prompt.
 
-**Cost of one plan (measured).** Claude Opus 5.5 costs $4 per million input tokens and $20 per million output tokens. A plan makes one model call, two if the first answer is refused. On the committed dev-set run (`runs/dev/summary.json`) every plan made one call. The 12 calls used 91,004 input and 17,885 output tokens, so 91,004 × $4/M + 17,885 × $20/M = $0.364 + $0.358 = $0.722, and $0.722 / 12 = **$0.060 per plan**. One call averages about 7,600 input tokens and 1,500 output tokens.
+**Cost of one plan (measured).** Claude Opus 5.5 costs $4 per million input tokens and $20 per million output tokens. A plan makes one model call, two if the first answer is refused. On the committed dev-set run (`runs/dev/summary.json`) every plan made one call. The 12 calls used 91,004 input and 17,885 output tokens, so 91,004 × $4/M + 17,885 × $20/M = $0.364 + $0.358 = $0.722, and $0.722 / 12 = **$0.060 per plan**. One call averages about 7,600 input tokens and 1,500 output tokens. The run was made before the model retry (`d90932a`) and the pin fixes (`38dba74`). The agent command pins nothing and always has a start place, so its schedules are unchanged, and the retry acts only when a call fails.
 
 The estimate made before the key was available (4,500 input and 2,000 output tokens, about $0.06) got the total right but the split wrong. The prompt took more tokens than its character count suggested, and the answer took fewer.
 

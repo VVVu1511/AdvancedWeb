@@ -232,7 +232,11 @@ export function createConfirmationApi({ groups, drafts = new Map(), sharedPlans 
             pinnedPlaceIds: [...confirmed.pinnedPlaceIds],
             run: draft.run ? structuredClone(draft.run) : null
           });
-        } catch {
+        } catch (error) {
+          // A 422 from the agent is something the user can change: too many
+          // pins, or no confirmed place that fits. The draft stays in
+          // candidate review so they can choose again.
+          if (error?.status === 422) return problem(422, 'schedule-not-possible', error.message, { code: error.code });
           return problem(502, 'schedule-build-failed', 'The agent could not build a schedule from the confirmed places.');
         }
         const currentDraft = ownedDraft(drafts, confirmationRoute[1], userId);

@@ -10,7 +10,7 @@ Status: integration in progress. Do not use this file for submission until every
 - Group account 3: `vu3@example.test` / `PA3-Vu-2026!`
 - Group account 4: `member4@example.test` / `PA3-Member-2026!`
 
-The four accounts must contain no real personal data. Verify candidate review with one account, draft privacy with a second account, and group visibility with both accounts after Save.
+Each account may start 5 plans an hour and 20 a day (`429` `plan-quota-reached` after that), because the accounts are public and every plan calls the model. The four accounts must contain no real personal data. Verify candidate review with one account, draft privacy with a second account, and group visibility with both accounts after Save.
 
 ## Place data
 
@@ -49,7 +49,7 @@ The Linh workstream currently covers candidate confirmation, editable schedule r
 ## Repository evidence
 
 - Pull request: <https://github.com/VVVu1511/AdvancedWeb/pull/8>
-- Current local result: 235 offline tests pass on Node.js 22 or newer.
+- Current local result: 245 offline tests pass on Node.js 22 or newer.
 - PA03 CI workflow: `.github/workflows/pa03-quality-gate.yml`.
 - Required-check request for the repository owner: <https://github.com/VVVu1511/AdvancedWeb/pull/8#issuecomment-7537311595>.
 - Durable state adapter: `src/json-map-store.mjs`. It atomically stores groups, drafts, and shared plans and reloads them after restart.

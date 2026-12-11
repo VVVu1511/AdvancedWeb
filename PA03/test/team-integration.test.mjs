@@ -3,7 +3,7 @@ import test from 'node:test';
 import { fileURLToPath } from 'node:url';
 import { GroupStore } from '../src/groups.mjs';
 import { loadPlaceData } from '../src/place-data.mjs';
-import { createIntegration } from '../src/team-integration.mjs';
+import { WEATHER_WAIT_MS, createIntegration } from '../src/team-integration.mjs';
 import { createWeatherFeed, readWeatherFile } from '../src/weather-feed.mjs';
 import { createWeatherTable } from '../src/weather.mjs';
 
@@ -36,6 +36,15 @@ test('a weather file holds the hourly forecast and the holidays', async () => {
   const weather = await readWeatherFile(teamWeather);
   assert.equal(weather.rainProbabilityAt('2026-12-20T15:00:00+07:00') > 0.6, true);
   assert.equal(weather.rainProbabilityAt('2026-12-19T09:00:00+07:00') <= 0.6, true);
+});
+
+test('a forecast server that never answers holds up start-up for 10 seconds at most', { timeout: 5_000 }, async () => {
+  assert.equal(WEATHER_WAIT_MS, 10_000);
+  const started = Date.now();
+  const unused = { async generate() { throw new Error('not called'); } };
+  const integration = await createIntegration({ data, groups: new GroupStore(), drafts: new Map(), env: {}, model: unused, fetchWeather: () => new Promise(() => {}), weatherWaitMs: 50 });
+  assert.ok(Date.now() - started < 1_000, 'the server starts with no forecast, and the rain rule reads every hour as unknown');
+  assert.equal(typeof integration.handle, 'function');
 });
 
 test('the integration refuses to start without a model key, so a deployment never fails later', async () => {
