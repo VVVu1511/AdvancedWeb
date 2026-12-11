@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { fileURLToPath } from 'node:url';
-import { createAgentService } from '../src/agent-service.mjs';
+import { createAgentService, PLAN_QUOTA } from '../src/agent-service.mjs';
 import { createConfirmationApi } from '../src/confirmation-api.mjs';
 import { GroupStore } from '../src/groups.mjs';
 import { loadPlaceData } from '../src/place-data.mjs';
@@ -37,7 +37,7 @@ function fakeModel({ fail = false } = {}) {
   };
 }
 
-function setup({ caps = [1_500_000, 1_000_000], model = fakeModel(), weather = createWeatherTable([]) } = {}) {
+function setup({ caps = [1_500_000, 1_000_000], model = fakeModel(), weather = createWeatherTable([]), planQuota, now } = {}) {
   const groups = new GroupStore();
   const { id: groupId } = groups.create({ ownerId: 'demo-linh', totalCapVnd: 3_000_000, inviteToken: 'team' });
   groups.join('team', 'demo-thai');
@@ -45,7 +45,7 @@ function setup({ caps = [1_500_000, 1_000_000], model = fakeModel(), weather = c
   if (caps[1] !== null) groups.setPersonalCap(groupId, 'demo-thai', 'demo-thai', caps[1]);
   const drafts = new Map();
   let sequence = 0;
-  const service = createAgentService({ data, groups, drafts, profiles, model, weather: () => weather, newId: () => `plan-${(sequence += 1)}`, today: () => '2026-12-10' });
+  const service = createAgentService({ data, groups, drafts, profiles, model, weather: () => weather, newId: () => `plan-${(sequence += 1)}`, today: () => '2026-12-10', planQuota, now });
   const confirmation = createConfirmationApi({ groups, drafts, data, buildSchedule: service.buildSchedule, validateForSave: service.validateForSave });
   return { service, confirmation, groups, groupId, drafts, model };
 }
@@ -186,6 +186,52 @@ test('one plan at a time per user', async () => {
   release();
   assert.equal((await first).status, 201);
   assert.equal((await post(service, 'demo-thai', { request: trip, party: 'group' })).status, 201, 'the lock is released');
+});
+
+// The four test accounts are public (PA3.md), and every plan costs one model
+// call, so each account may start only a few plans an hour and a day.
+test('each account starts at most 5 plans an hour: the sixth gets 429 with Retry-After and reaches no model', async () => {
+  let clock = Date.parse('2026-12-11T08:00:00Z');
+  const model = fakeModel();
+  const { service } = setup({ model, now: () => clock });
+  assert.deepEqual(PLAN_QUOTA, [{ per: 'hour', max: 5, windowMs: 3_600_000 }, { per: 'day', max: 20, windowMs: 86_400_000 }]);
+  for (let index = 0; index < 5; index += 1) {
+    assert.equal((await post(service, 'demo-thai', { request: trip, party: 'group' })).status, 201);
+    clock += 60_000;
+  }
+  const refused = await post(service, 'demo-thai', { request: trip, party: 'group' });
+  assert.equal(refused.status, 429);
+  assert.equal(refused.headers['content-type'], 'application/problem+json');
+  assert.match(refused.body.type, /plan-quota-reached$/);
+  assert.equal(refused.body.limit, 'hour');
+  assert.equal(refused.body.max, 5);
+  assert.equal(refused.headers['retry-after'], String(55 * 60), 'until the first plan of the hour leaves the window');
+  assert.equal(model.calls.length, 5, 'a refused request costs no model call');
+  assert.equal((await post(service, 'demo-linh', { request: trip, party: 'group' })).status, 201, 'the quota is per account');
+
+  clock = Date.parse('2026-12-11T09:00:00Z');
+  assert.equal((await post(service, 'demo-thai', { request: trip, party: 'group' })).status, 201, 'the first plan has left the hour');
+});
+
+test('the day quota holds across hours, and failed model calls count but refused requests do not', async () => {
+  let clock = Date.parse('2026-12-11T00:00:00Z');
+  const failing = fakeModel({ fail: true });
+  const { service } = setup({ model: failing, now: () => clock, planQuota: [{ per: 'hour', max: 2, windowMs: 3_600_000 }, { per: 'day', max: 3, windowMs: 86_400_000 }] });
+  assert.equal((await post(service, 'demo-thai', { request: trip, party: 'nobody' })).status, 422);
+  assert.equal((await post(service, 'demo-thai', { request: trip, party: 'group' })).status, 502);
+  assert.equal((await post(service, 'demo-thai', { request: trip, party: 'group' })).status, 502);
+  const hour = await post(service, 'demo-thai', { request: trip, party: 'group' });
+  assert.equal(hour.status, 429, 'two model calls this hour, the invalid request is not one');
+  assert.equal(hour.body.limit, 'hour');
+
+  clock += 3_600_000;
+  assert.equal((await post(service, 'demo-thai', { request: trip, party: 'group' })).status, 502);
+  clock += 3_600_000;
+  const day = await post(service, 'demo-thai', { request: trip, party: 'group' });
+  assert.equal(day.status, 429);
+  assert.equal(day.body.limit, 'day');
+  assert.equal(day.headers['retry-after'], String(22 * 3600), 'until the first plan of the day leaves the window');
+  assert.equal(failing.calls.length, 3);
 });
 
 test('phase B refuses a draft the caller does not own', async () => {
