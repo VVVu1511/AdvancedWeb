@@ -30,6 +30,15 @@ import { RAIN_THRESHOLD } from './weather.mjs';
 export const AGENT_LIMITS = Object.freeze({ maxRepairRounds: 2, maxToolCalls: 12, maxMs: 90_000 });
 export const PROPOSAL_SIZE = Object.freeze({ min: 8, max: 12 });
 export const STAY_MINUTES = Object.freeze({ min: 30, max: 120 });
+// A model call that fails for a passing reason (overloaded, rate-limited, a
+// server error, a dropped connection) is tried again, at most twice, after
+// 1 s and then 2 s, and never past the time limit. Each try is a model call.
+export const MODEL_RETRY = Object.freeze({ retries: 2, delayMs: 1_000 });
+const RETRYABLE_ERRORS = new Set(['APIConnectionError', 'APIConnectionTimeoutError']);
+const passingFailure = (error) => (Number.isInteger(error?.status)
+  ? [408, 409, 429].includes(error.status) || error.status >= 500
+  : RETRYABLE_ERRORS.has(error?.name));
+const wait = (ms) => new Promise((resolve) => { setTimeout(resolve, ms); });
 const PARTS_OF_DAY = ['morning', 'afternoon', 'evening'];
 const CANDIDATE_KEYS = new Set(['placeId', 'date', 'partOfDay', 'scores', 'reasoning']);
 // Calls kept back: the final compute_cost and validate_plan, and one repair
@@ -177,7 +186,7 @@ function slot(openings, earliest, stay, wetHours) {
   return null;
 }
 
-export function createAgent({ tools, model, limits = AGENT_LIMITS, now = () => Date.now(), onToolCall = () => {}, onModelCall = () => {} }) {
+export function createAgent({ tools, model, limits = AGENT_LIMITS, now = () => Date.now(), modelRetry = MODEL_RETRY, onToolCall = () => {}, onModelCall = () => {} }) {
   function session(startRun, ctx, phase) {
     const run = { ...newRun(), ...startRun };
     const started = now();
@@ -195,7 +204,21 @@ export function createAgent({ tools, model, limits = AGENT_LIMITS, now = () => D
       return outcome.result;
     }
 
-    async function ask(task, { system, prompt, schema, input }) {
+    async function ask(task, request) {
+      for (let attempt = 0; ; attempt += 1) {
+        try {
+          return await askOnce(task, request);
+        } catch (error) {
+          const delay = modelRetry.delayMs * 2 ** attempt;
+          const again = error instanceof AgentError && error.code === 'model-failed' && attempt < modelRetry.retries
+            && passingFailure(error.cause) && elapsed() + delay < limits.maxMs;
+          if (!again) throw error;
+          if (delay > 0) await wait(delay);
+        }
+      }
+    }
+
+    async function askOnce(task, { system, prompt, schema, input }) {
       ensureTime();
       const controller = new AbortController();
       let timer;
@@ -220,7 +243,7 @@ export function createAgent({ tools, model, limits = AGENT_LIMITS, now = () => D
         if (error instanceof LimitReached) throw error;
         if (controller.signal.aborted) throw new LimitReached('time');
         onModelCall({ phase, task, model: null, system, prompt, output: null, usage: null, error: error?.message ?? String(error), elapsedMs: elapsed() });
-        throw new AgentError('model-failed', `The model call failed: ${error?.message ?? String(error)}`);
+        throw Object.assign(new AgentError('model-failed', `The model call failed: ${error?.message ?? String(error)}`), { cause: error });
       } finally {
         clearTimeout(timer);
       }
