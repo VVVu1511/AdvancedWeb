@@ -29,7 +29,7 @@ const minutes = (clock) => {
   return match ? Number(match[1]) * 60 + Number(match[2]) : null;
 };
 
-// fields: { startDate, days, dayStart, dayEnd, interests: [string], party, budgetVnd }
+// fields: { startDate, days, dayStart, dayEnd, interests: [string], party, groupId, budgetVnd }
 // as strings from the form. Returns { ok: true, body } or { ok: false, error }.
 export function buildPlanRequest(fields) {
   const fail = (error) => ({ ok: false, error });
@@ -45,7 +45,11 @@ export function buildPlanRequest(fields) {
 
   const request = { dates: tripDates(fields.startDate, days), dayStart: fields.dayStart, dayEnd: fields.dayEnd };
   if (interests.length) request.interests = interests;
-  if (fields.party === 'group') return { ok: true, body: { party: 'group', request } };
+  if (fields.party === 'group') {
+    // A member of more than one group names the trip's group (C11's 409).
+    const groupId = String(fields.groupId ?? '').trim();
+    return { ok: true, body: { party: 'group', ...(groupId ? { groupId } : {}), request } };
+  }
 
   const text = String(fields.budgetVnd ?? '').trim();
   const budgetVnd = /^\d+$/.test(text) ? Number(text) : NaN;
