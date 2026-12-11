@@ -29,11 +29,41 @@ import { formatVietnamInstant } from './vn-time.mjs';
 const problemBase = 'https://ai-travel-planner.example/problems/';
 const bodyKeys = new Set(['request', 'party', 'groupId', 'budgetVnd']);
 
-function problem(status, type, detail, extra = {}) {
+function problem(status, type, detail, extra = {}, headers = {}) {
   return {
     status,
-    headers: { 'content-type': 'application/problem+json' },
+    headers: { 'content-type': 'application/problem+json', ...headers },
     body: { status, type: `${problemBase}${type}`, title: type.replaceAll('-', ' '), detail, ...extra }
+  };
+}
+
+// How many plans one account may start. The four test accounts are public
+// (PA3.md) and every plan costs one model call, so the quota keeps the
+// model bill bounded. A plan counts once it reaches the model, failed or not.
+// The counts live in memory, so a restart clears them.
+export const PLAN_QUOTA = Object.freeze([
+  Object.freeze({ per: 'hour', max: 5, windowMs: 3_600_000 }),
+  Object.freeze({ per: 'day', max: 20, windowMs: 86_400_000 })
+]);
+
+function createPlanQuota(windows, clock) {
+  const started = new Map();
+  const longest = Math.max(0, ...windows.map((window) => window.windowMs));
+  return {
+    // The first window that is full, with the seconds until it has room.
+    exceeded(userId) {
+      const at = clock();
+      const times = (started.get(userId) ?? []).filter((time) => time > at - longest);
+      started.set(userId, times);
+      for (const window of windows) {
+        const inside = times.filter((time) => time > at - window.windowMs);
+        if (inside.length >= window.max) return { window, retryAfter: Math.ceil((inside[inside.length - window.max] + window.windowMs - at) / 1_000) };
+      }
+      return null;
+    },
+    record(userId) {
+      started.set(userId, [...(started.get(userId) ?? []), clock()]);
+    }
   };
 }
 
@@ -60,12 +90,14 @@ export function createAgentService({
   newId = randomUUID,
   now,
   limits,
+  planQuota = PLAN_QUOTA,
   today = () => formatVietnamInstant(Date.now()).slice(0, 10),
   log = () => {}
 }) {
   if (!data || !groups || !drafts || !profiles || !model) throw new TypeError('The agent service needs data, groups, drafts, profiles and a model.');
   const currentWeather = typeof weather === 'function' ? weather : () => weather;
   const running = new Set();
+  const quota = createPlanQuota(planQuota, now ?? Date.now);
 
   const groupMembers = (groupId, userId) => groups.view(groupId, userId)?.members.map((member) => member.userId) ?? null;
 
@@ -127,6 +159,12 @@ export function createAgentService({
     if (!checked.ok) return problem(422, 'invalid-plan-request', checked.issues.map((issue) => `${issue.path}: ${issue.detail}`).join(' '), { issues: checked.issues });
 
     if (running.has(userId)) return problem(409, 'plan-in-progress', 'Your previous plan request is still running. Wait for it to finish.');
+    const full = quota.exceeded(userId);
+    if (full) {
+      const { window, retryAfter } = full;
+      return problem(429, 'plan-quota-reached', `This account has started ${window.max} plans in the last ${window.per}, the most one account may. Try again in ${Math.ceil(retryAfter / 60)} minutes.`, { limit: window.per, max: window.max }, { 'retry-after': String(retryAfter) });
+    }
+    quota.record(userId);
     running.add(userId);
     try {
       const planId = newId();
