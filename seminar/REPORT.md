@@ -1,0 +1,121 @@
+Repository: TODO(Linh): public repo URL, e.g. https://github.com/<org>/a2a-trust-or-verify
+
+# Trust the A2A task state, or verify the outcome?
+
+<!--
+H8 SKELETON (Thái). Section owners and word budgets keep the report within 3 pages.
+Rules:
+  - Every number comes from results/summary.md (python -m bench.analyze). Cite the
+    table or file next to it. No number from a run marked SYNTHETIC.
+  - Every fact about a tool, version, date or paper comes from docs/sources.md and
+    cites its row there; the Sources section lists the URL and the date read.
+  - Replace each TODO, then delete this comment.
+Budget (words, tables excluded): Question 120 · Setup + Held fixed 250 (Vũ) ·
+Method 150 (Linh) · Findings 300 · Recommendation + When not 200 · Limits 200
+(Linh 100 technical + Thái 100) · Sources: list only.
+-->
+
+## 1. Question (Thái, ≤ 120 words)
+
+When a remote A2A agent built with another framework reports `completed` for
+work it did not do (a false success, a rogue agent behind a poisoned Agent
+Card, or a task whose stream dropped), does verifying each outcome against
+the system of record, instead of trusting the A2A task state, cut **wrong
+orders per 100 tasks**, and how much **median latency (ms)** and how many
+**false alarms per 100 tasks** does it add?
+
+Why it matters: A2A v1.0, the first release its authors call stable, shipped
+on 2026-03-12 [S-A1, S-A2], and agents that claim success without doing the
+work are a measured failure mode, not a hypothetical one [S-P1, S-P5].
+
+**Prediction, written before the runs** (PLAN.md §1.7): `trust` gives about
+12 silent wrong orders per 100 tasks plus about 2 duplicates; `verify` gives
+about 0, with false alarms when the wait window `W` is shorter than the
+replica lag, and adds about one DB read plus the lag wait to latency.
+
+## 2. Setup (Vũ, ≤ 150 words)
+
+TODO(Vũ): machine (CPU, RAM, OS), Python and package versions from `uv.lock`
+(cite docs/sources.md §2 for what each package is), the A2A wire version
+actually negotiated, task set (200 tasks/run, 10 warm-up excluded), fault
+model table (L1, L2, L3, F1, F2 at 4% each) with the source row for each.
+Draft: docs/VU_REPORT_SECTIONS.md.
+
+## 3. Baseline vs change, and what was held fixed (Vũ, ≤ 100 words + table)
+
+TODO(Vũ): one-row difference (`trust` accepts the artifact; `verify` reads the
+DB by `order_ref` and compares sku, qty, price, customer; on a lost stream it
+checks the DB before re-sending) and the held-fixed table. Evidence: the
+pairing check in `bench/analyze.py` (identical `fault_schedule.json` per seed).
+
+## 4. Method and how to re-run (Linh, ≤ 150 words)
+
+TODO(Linh): `uv run measure`, replay mode, 5 seeds × 2 policies, fresh DB per
+run, how labels are assigned from the primary DB (§1.4 of PLAN.md), where the
+raw logs are. Point to README.md for the step-by-step.
+
+## 5. Findings (Thái, ≤ 300 words + 1 table + 1 figure)
+
+TODO(Thái, after H6): paste the headline table from `results/summary.md`
+(median [min–max] over 5 seeds, W = 300 ms, fault rate 0.2) with these rows
+only: silent wrong /100, duplicates /100, false alarms /100, latency p50 and
+p95 (ms), A2A calls and DB reads per task. Figure: `results/figures/headline.png`.
+
+Write, in this order:
+1. **What changed and by how much**: silent wrong orders/100, trust → verify, with spread.
+2. **Which faults it caught**: from the "Outcome by injected fault" table
+   (expected: L1, L2, L3 become reported failures; F1_written duplicates disappear).
+3. **What it costs**: latency p50/p95 difference in ms, DB reads per task,
+   false alarms /100; explain false alarms by `verify_wait_ms` vs replica lag.
+4. **Against the prediction** in §1: say where it held and where it did not.
+5. **Sensitivity** (one sentence each): false alarms and latency as W goes
+   0 → 1000 ms; silent wrong orders as fault rate goes 0 → 30%
+   (`results/figures/sensitivity_*.png`).
+
+## 6. Recommendation and when not to use it (Thái, ≤ 200 words)
+
+TODO(Thái, after H6). Shape:
+- **Recommendation**: verify against the system of record whenever a remote
+  agent's `completed` triggers a side effect you cannot undo cheaply (orders,
+  payments, provisioning); choose `W` from the measured replica lag (the W
+  sweep gives the trade-off in numbers).
+- **When not to use it**:
+  - There is no system of record you can read (pure-text answers, third-party
+    side effects you cannot query): verification has nothing to compare.
+  - The read path itself is untrusted or served by the same agent.
+  - Latency budgets tighter than the replica lag: you trade silent errors for
+    false alarms (cite the W = 0 / 100 ms rows).
+  - Read-only or idempotent tasks where a wrong answer is cheap to retry.
+- **What verify does not fix**: the payload still reaches the rogue agent
+  (`payload_to_rogue` is the same under both policies), so data leakage needs
+  Agent Card checks (signed cards [S-A4], card validation [S-P4]), not verification.
+
+## 7. Limits of this measurement (Linh 100 words technical + Thái 100 words)
+
+TODO(Linh): single machine, local network, simulated replica lag, replay-mode LLM.
+
+Thái (draft):
+- Faults are injected at a fixed 20% and are independent per task. Real
+  failures cluster (an agent that lies once may lie often; outages hit many
+  tasks at once), which would change both the error rate and the cost of `W`.
+- The replica lag is simulated from a fixed distribution; a real replica with
+  a longer tail raises false alarms for the same `W`.
+- Our router is deterministic; an LLM router may pick the rogue agent more or
+  less often [S-P4], which changes the L3 share but not whether verify catches it.
+- We count leaked payloads but do not measure their harm.
+
+## 8. Sources (Thái)
+
+All read on 2026-12-11. Full table with quotes: `docs/sources.md`.
+
+- [S-A1] A2A v1.0.0 release notes. https://github.com/a2aproject/A2A/releases/tag/v1.0.0
+- [S-A2] A2A blog, "A2A Protocol Ships v1.0", 2026-03-12. https://github.com/a2aproject/A2A/blob/main/docs/blog/posts/announcing-1.0.md
+- [S-A4] Same post, Signed Agent Cards.
+- [S-A7] Linux Foundation press release, 2026-04-09. https://www.linuxfoundation.org/press/a2a-protocol-surpasses-150-organizations-lands-in-major-cloud-platforms-and-sees-enterprise-production-use-in-first-year
+- [S-F*] PyPI: a2a-sdk, google-adk, langgraph, crewai (versions: TODO from uv.lock). https://pypi.org/project/a2a-sdk/
+- [S-S2] OWASP Top 10 for Agentic Applications, 2025-12-09 (ASI07, ASI08, ASI10). https://genai.owasp.org/resource/owasp-top-10-for-agentic-applications-for-2026/
+- [S-P1] Advani, False success in LLM agents, arXiv:2606.09863. https://arxiv.org/abs/2606.09863
+- [S-P3] Lotfi et al., A2ABreak, arXiv:2609.10871. https://arxiv.org/abs/2609.10871
+- [S-P4] Guirao Aguilera et al., Securing Agent Cards, arXiv:2611.18887. https://arxiv.org/abs/2611.18887
+- [S-P5] Cemri et al., MAST, arXiv:2503.13657. https://arxiv.org/abs/2503.13657
+- [S-G1..G4] a2a-python#1175, kagent#2447, A2A#1986, a2a-rs#431 (links in docs/sources.md §5).
