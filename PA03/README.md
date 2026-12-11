@@ -27,6 +27,15 @@ Production mode requires `PA3_INTEGRATION_MODULE`. That module must export `buil
 
 The team's module is `src/team-integration.mjs`. With it, and `ANTHROPIC_API_KEY` set on the server, a signed-in user without a plan sees the trip request form; `POST /plans` runs the agent and opens the 8 to 12 candidates. See `docs/agent.md` and `docs/contracts.md` (C11).
 
+## Pages
+
+- `/` plans a trip: the trip form, the first confirmation (pin or remove candidates) and the second (edit the schedule, then Save). A member of several groups picks the trip's group.
+- `/search.html` searches the 150 checked places by name, type, district, price level, and a weekday and time they must be open. It needs no sign-in, and the filters stay in the URL.
+- `/place.html?id=p001` shows one place: every opening period, the menu with prices, a map link and the photo credits.
+- `/groups.html` lists your groups with each member's cap, creates a group, shows the owner's invite link, joins from a link and saves your own cap.
+
+The routes behind them are in `docs/backend-contract.md`. The pages write data with `textContent` only and load no third-party script.
+
 ## Data
 
 The current dataset is `shared-data/`: the product owners' `data/` folder at commit `50d277c` (checked 24/11/2026), the version the lecturer's dev set names, and the dev set's frozen `weather.json`. It contains 150 places, 602 menu items, and the asymmetric motorbike travel matrix. The lecturer's eval package is in `travel-eval/`. `test/published-data.test.mjs` pins every file of both folders by SHA-256 so formatting or line-ending changes fail the test suite.

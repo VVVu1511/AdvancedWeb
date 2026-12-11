@@ -12,13 +12,21 @@ The authoritative shared contracts are in [`contracts.md`](contracts.md). `loadD
 
 A place is eligible according to C1; `openAt` uses C4 Vietnam local time. Money, schedule shape, weather and budgets use C2, C3 and C9 respectively.
 
+## Place search and detail over HTTP
+
+`src/places-api.mjs` serves the catalog to the browser. Both routes are public and read-only, because the place data holds nothing personal and is in the repository; any other method gets `405`.
+
+- `GET /places?type&district&day&time&priceLevel&q` returns `{ count, places, options: { types, districts } }`. Each place has `id`, `name`, `nameEn`, `type`, `district`, `priceLevel`, `ticketPriceVnd`, `setting`, `typicalDurationMin` and `interests`, and `hoursOnDay` when a day is given. `district` matches one district exactly, accents and case ignored (`quan 1` is Quận 1, never Quận 10). `day` (`mon` to `sun`) and `time` (`HH:MM`) go together: the server puts them on the week of 7 to 13 December 2026, which has no public holiday, and asks C4's `isOpenAt`, so a midday break, a closed day and a period past midnight all count. `q` matches the Vietnamese or English name, accents ignored, at most 80 characters. An unknown key or a bad value gets `422 invalid-place-search` with the `field`.
+- `GET /places/{placeId}` returns the place with its `address`, `description`, `lat`, `lon`, `openingHours` for all seven days, `openingHoursNote`, `menu` (`id`, `name`, `kind`, `priceVnd`) and `photos` (Wikimedia Commons `author`, `license`, `licenseUrl`, `page`). The data's internal fields (`verification`, `notes`, `sources`, `checked_at`) are left out. An unknown id gets `404 place-not-found`.
+
 ## Groups and caps
 
 `GroupStore` holds a group total and personal caps. A group owner creates invite links; a token lets a user join. `setPersonalCap(groupId, actorId, targetUserId, amount)` succeeds only when `actorId === targetUserId`. The HTTP server defaults to unauthenticated requests; production must inject an `authenticate(request)` function that validates credentials and returns the verified user ID (or `null`). Do not treat a client-provided user ID as a credential:
 
+- `GET /groups` lists the caller's groups; `GET /groups/{groupId}` shows one. Each has `id`, `ownerId`, `totalCapVnd`, `members` (`userId`, `spendingCapVnd`) and `isOwner`. A caller who is not a member gets `404`, so a group id reveals nothing.
 - `POST /groups` creates a group with `totalCapVnd`.
 - `POST /groups/{groupId}/invites` requires the owner.
-- `POST /group-invites/{inviteToken}/join` joins the caller.
+- `POST /group-invites/{inviteToken}/join` joins the caller. The group page puts the token in the link's fragment (`/groups.html#join=…`), which the browser never sends to the server, and joins only when the signed-in user presses Join.
 - `PATCH /groups/{groupId}/members/{memberId}/cap` permits a caller to change only their own cap; another member receives `403 cap-owner-required`.
 
 ## Final Save validation

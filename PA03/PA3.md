@@ -49,7 +49,8 @@ The Linh workstream currently covers candidate confirmation, editable schedule r
 ## Repository evidence
 
 - Pull request: <https://github.com/VVVu1511/AdvancedWeb/pull/8>
-- Current local result: 245 offline tests pass on Node.js 22 or newer.
+- Current local result: 265 offline tests pass on Node.js 22 or newer.
+- Search and groups (criterion 1): `src/places-api.mjs` (`GET /places`, `GET /places/:id`), `src/groups-api.mjs` (`GET /groups`, `GET /groups/:id`), and the pages `public/search.html`, `public/place.html` and `public/groups.html`. Tests: `test/places-api.test.mjs`, `test/groups-api.test.mjs`, `test/browser-helpers.test.mjs`, `test/web-app.test.mjs`.
 - PA03 CI workflow: `.github/workflows/pa03-quality-gate.yml`.
 - Required-check request for the repository owner: <https://github.com/VVVu1511/AdvancedWeb/pull/8#issuecomment-7537311595>.
 - Durable state adapter: `src/json-map-store.mjs`. It atomically stores groups, drafts, and shared plans and reloads them after restart.
@@ -61,7 +62,7 @@ The Linh workstream currently covers candidate confirmation, editable schedule r
 - Merge the real agent and connect its draft output through `docs/contracts.md` C6 and `docs/confirmation-contract.md`.
 - Configure `JsonMapStore` for both draft and shared-plan files in the production runtime, on persistent storage supplied by the host.
 - Set `PA3_INTEGRATION_MODULE` to the merged real scheduler and fixed validator integration.
-- Verify all four test accounts on the public URL.
+- Verify all four test accounts on the public URL: search with filters, open a place, create a group, join it from a second account with the invite link, and set each account's own cap.
 - Search delivered browser JavaScript for model keys and public environment variables.
 - Record and link the walkthrough.
 - Replace every `PENDING` value above.
