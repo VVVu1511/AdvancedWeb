@@ -94,7 +94,9 @@ Every tool call and model call is logged on the server's standard output as one 
 - **Key:** `ANTHROPIC_API_KEY`, read by the SDK on the server, at the first call. It is never in the browser, a log, a prompt or the repository.
 - **Prompts:** they contain only members by label with their interests and visited places, and checked places. `test/agent.test.mjs`, `test/agent-service.test.mjs` and `test/plan-cli.test.mjs` check that no user id, group id or email reaches a prompt.
 
-**Cost of one plan (estimate).** Claude Opus 5.5 costs $4 per million input tokens and $20 per million output tokens. A plan makes one model call, two if the first answer is refused. On the dev set the score prompts are 12,100 to 16,100 characters (mean 13,700, measured with a fake model), about 4,500 tokens; the answer, 8 to 12 scored places with reasoning and the model's thinking, is about 2,000 tokens. So 4,500 × $4/M + 2,000 × $20/M = $0.018 + $0.040 ≈ **$0.06 per plan**. The committed run's `summary.json` gives the measured figure with the same arithmetic, and that figure replaces this estimate in `README.md` and `AI-LOG.md`.
+**Cost of one plan (measured).** Claude Opus 5.5 costs $4 per million input tokens and $20 per million output tokens. A plan makes one model call, two if the first answer is refused. On the committed dev-set run (`runs/dev/summary.json`) every plan made one call. The 12 calls used 91,004 input and 17,885 output tokens, so 91,004 × $4/M + 17,885 × $20/M = $0.364 + $0.358 = $0.722, and $0.722 / 12 = **$0.060 per plan**. One call averages about 7,600 input tokens and 1,500 output tokens.
+
+The estimate made before the key was available (4,500 input and 2,000 output tokens, about $0.06) got the total right but the split wrong. The prompt took more tokens than its character count suggested, and the answer took fewer.
 
 ## The agent command
 
@@ -122,4 +124,4 @@ npm run plan:team && npm run eval:team   # the six team requests in runs/team/
 
 ## Not done yet
 
-1. **The real run.** It needs the team's model key. In the shell, set `ANTHROPIC_API_KEY`, run `npm run plan:dev`, then `npm run --silent eval:dev > runs/dev/eval-report.txt`, and commit `runs/dev/` (plans, tool log, model log, summary, `eval.json` and the report). Do the same for the team requests. Then put the measured cost from `summary.json` in `README.md` and `AI-LOG.md`, in place of the estimate above.
+1. **The team requests with the real model.** This is optional, because the dev set is published and its real run is committed (`runs/dev/`, PASS). With the model key in the shell, `npm run plan:team`, then `npm run --silent eval:team > runs/team/output/eval-report.txt`, then commit `runs/team/output/`.
