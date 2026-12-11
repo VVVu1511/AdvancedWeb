@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { fileURLToPath } from 'node:url';
-import { AGENT_LIMITS, createAgent, newRun } from '../src/agent.mjs';
+import { AGENT_LIMITS, MODEL_RETRY, createAgent, newRun } from '../src/agent.mjs';
 import { createTools } from '../src/agent-tools.mjs';
 import { loadPlaceData } from '../src/place-data.mjs';
 import { createPlanValidator } from '../src/plan-validation.mjs';
@@ -52,12 +52,12 @@ const scoreAll = (input) => ({
   }))
 });
 
-function setup({ validatePlan, handlers = {}, limits, now, dataSet = data, weather = rainAtThree, trip = request } = {}) {
+function setup({ validatePlan, handlers = {}, limits, now, modelRetry, dataSet = data, weather = rainAtThree, trip = request } = {}) {
   const toolLog = [];
   const modelLog = [];
   const tools = createTools({ data: dataSet, profiles, groupMembers, weather, validatePlan: validatePlan ?? createPlanValidator({ data: dataSet, weather, request: trip }) });
   const model = fakeModel({ score: scoreAll, ...handlers });
-  const agent = createAgent({ tools, model, limits, now, onToolCall: (entry) => toolLog.push(entry), onModelCall: (entry) => modelLog.push(entry) });
+  const agent = createAgent({ tools, model, limits, now, modelRetry, onToolCall: (entry) => toolLog.push(entry), onModelCall: (entry) => modelLog.push(entry) });
   return { agent, model, toolLog, modelLog };
 }
 
@@ -261,6 +261,52 @@ test('limit: a model call still running at 90 seconds is aborted', async () => {
   assert.equal(proposal.run.limitHit, 'time');
   assert.deepEqual(proposal.candidates, []);
   assert.equal(proposal.warning.limit, 'time');
+});
+
+// A model call can fail for a passing reason: the API is overloaded (529),
+// rate-limited (429), has a server error, or the connection drops. Those are
+// tried again, twice at most, inside the 90 seconds. A refusal, a bad key or
+// a bad request is not.
+const failing = (errors) => (input) => {
+  const error = errors.shift();
+  if (error) throw error;
+  return scoreAll(input);
+};
+const apiError = (status) => Object.assign(new Error(`API error ${status}`), { status });
+const noWait = { retries: 2, delayMs: 0 };
+
+test('a model call that fails for a passing reason is tried again, twice at most', async () => {
+  assert.deepEqual(MODEL_RETRY, { retries: 2, delayMs: 1_000 });
+  const connection = Object.assign(new Error('Connection error.'), { name: 'APIConnectionError' });
+  const { agent, model, modelLog } = setup({ modelRetry: noWait, handlers: { score: failing([apiError(529), connection]) } });
+  const proposal = await agent.proposeCandidates({ ctx, request });
+  assert.ok(proposal.candidates.length > 0, 'the third try answers');
+  assert.equal(model.calls.length, 3);
+  assert.equal(proposal.run.modelCalls, 3, 'every try is counted');
+  assert.deepEqual(modelLog.map((entry) => entry.error ?? 'ok'), ['API error 529', 'Connection error.', 'ok'], 'every try is logged');
+
+  const tired = setup({ modelRetry: noWait, handlers: { score: failing([apiError(529), apiError(503), apiError(429)]) } });
+  await assert.rejects(tired.agent.proposeCandidates({ ctx, request }), (error) => error.code === 'model-failed' && /429/.test(error.message));
+  assert.equal(tired.model.calls.length, 3, 'two retries, then the error');
+});
+
+test('a refusal, a bad key or a bad request is not tried again', async () => {
+  for (const error of [apiError(401), apiError(400), new Error('The model refused the request (cyber).')]) {
+    const { agent, model } = setup({ modelRetry: noWait, handlers: { score: failing([error]) } });
+    await assert.rejects(agent.proposeCandidates({ ctx, request }), (thrown) => thrown.code === 'model-failed');
+    assert.equal(model.calls.length, 1, error.message);
+  }
+});
+
+test('a retry that would pass 90 seconds is not made', async () => {
+  let clock = 0;
+  const { agent, model } = setup({
+    now: () => clock,
+    modelRetry: { retries: 2, delayMs: 1_000 },
+    handlers: { score: () => { clock += 89_500; throw apiError(529); } }
+  });
+  await assert.rejects(agent.proposeCandidates({ ctx, request }), (error) => error.code === 'model-failed');
+  assert.equal(model.calls.length, 1, 'waiting one second would cross the time limit');
 });
 
 test('a run that already hit a limit makes no further calls', async () => {
