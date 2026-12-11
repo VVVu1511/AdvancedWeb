@@ -11,6 +11,11 @@
   <body>
     <header class="site-header">
       <a class="brand" href="/">AI Travel Planner</a>
+      <nav class="site-nav" aria-label="Main">
+        <a href="/" aria-current="page">Plan a trip</a>
+        <a href="/search.html">Search places</a>
+        <a href="/groups.html">My groups</a>
+      </nav>
       <div class="header-actions">
         <span id="session-user" hidden></span>
         <button id="logout" class="text-button" type="button" hidden>Sign out</button>
@@ -68,6 +73,10 @@
             <label><input type="radio" name="party" value="group" checked> My group: every member's own spending cap applies</label>
             <label><input type="radio" name="party" value="solo"> Just me</label>
           </fieldset>
+          <label id="trip-group-label" hidden>Which group
+            <select name="groupId"></select>
+          </label>
+          <p id="trip-group-note" class="field-note" hidden></p>
           <label id="trip-budget-label" hidden>My budget in VND <input name="budgetVnd" type="number" min="0" step="1000" inputmode="numeric"></label>
           <fieldset>
             <legend>Extra interests for this trip (optional; profiles already count)</legend>
