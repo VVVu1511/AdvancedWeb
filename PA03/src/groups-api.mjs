@@ -1,4 +1,5 @@
 import { GroupStore } from './groups.mjs';
+import { decodeSegment } from './path-segment.mjs';
 
 const problemBase = 'https://ai-travel-planner.example/problems/';
 
@@ -19,7 +20,8 @@ export function createGroupApi({ groups = new GroupStore() } = {}) {
       if (method === 'GET' && path === '/groups') return json(200, { groups: groups.groupsOf(userId).map(read) });
       const one = /^\/groups\/([^/]+)$/.exec(path);
       if (method === 'GET' && one) {
-        const group = groups.view(decodeURIComponent(one[1]), userId);
+        const groupId = decodeSegment(one[1]);
+        const group = groupId ? groups.view(groupId, userId) : null;
         return group ? json(200, read(group)) : problem(404, 'group-not-found', 'The group does not exist or the caller is not a member.');
       }
       if (method === 'POST' && path === '/groups') {
