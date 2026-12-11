@@ -1,6 +1,6 @@
 # Shared contracts (Part C)
 
-Owner: Thái. Status: v4, 10/12/2026. Applies to every PA#3 module written by Vũ, Hùng Linh and Thái.
+Owner: Thái. Status: v5, 11/12/2026. Applies to every PA#3 module written by Vũ, Hùng Linh and Thái.
 
 These contracts sit between the product owners' published data and everything the team builds on it: the seven model tools, the backend validator, the confirmation and Save flow, the CLI and the UI. Each contract has one module and one test file. Code elsewhere calls the module and never repeats its logic, so the validator, the `compute_cost` tool and the review screen cannot disagree.
 
@@ -245,6 +245,7 @@ The deployment sets `PA3_INTEGRATION_MODULE=./src/team-integration.mjs`. The ser
 | `401` | No session. |
 | `404` `group-not-found` | The caller is not a member of that group, or has no group. |
 | `409` `group-choice-required`, `group-caps-missing`, `plan-in-progress` | Several groups and no `groupId`; a member has not set a cap; the caller's previous request is still running. |
+| `429` `plan-quota-reached` | The account has started 5 plans in the last hour or 20 in the last day (`PLAN_QUOTA`). The body names the window (`limit`, `max`); `Retry-After` gives the seconds until it has room. No model call is made. |
 | `422` `invalid-plan-request`, `too-few-open-places` | A field the server owns (owner, members, caps, a budget in the request), an invalid trip (C8), or fewer than 8 suitable places open. |
 | `502` `agent-failed`, `503` `agent-limit-reached` | The model failed, or phase A hit a limit before it had candidates. No draft is stored. |
 
@@ -259,6 +260,8 @@ The deployment sets `PA3_INTEGRATION_MODULE=./src/team-integration.mjs`. The ser
 The model key (`ANTHROPIC_API_KEY`) and the model id (`ATP_MODEL`) are server environment variables only. The integration refuses to start without a key. The forecast is the live Open-Meteo forecast, refreshed hourly, or the fixed file named by `PA3_WEATHER_FILE`.
 
 ## Change log
+
+- v5, 11/12/2026: C11 adds the plan quota: `429` `plan-quota-reached` after 5 plans an hour or 20 a day per account. A plan counts once it reaches the model, failed or not.
 
 - v4, 10/12/2026: C5 implemented for the published `travel-eval` (requests, plans, tool log, weather, rule names). C1 moves to `shared-data/` (the product owners' `data/` at 50d277c and the dev set's weather) and pins `travel-eval/`. The tools take the eval's arguments (C7 context gains the member label, party and trip hours). C8 adds `asOf`, the ride from the start place and `empty-day`; C3 adds `empty-day`. C9 reads fixed forecasts in the eval's format. C10's validator takes the request.
 

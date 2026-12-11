@@ -78,7 +78,7 @@ When a limit is reached, the agent returns the **best draft** (fewest issues) wi
 Set `PA3_INTEGRATION_MODULE=./src/team-integration.mjs` and `ANTHROPIC_API_KEY` on the server (`.env.example`). The flow is:
 
 1. Signed in without a plan, the page shows the trip request form (`public/trip-request-form.mjs`). It sends `POST /plans` with the dates, the hours, extra interests and the party; never an owner, a member, a cap or `asOf`.
-2. `src/agent-service.mjs` takes the user from the session and the caps from the group store, sets `asOf` to today's Vietnam date, runs phase A and stores a private draft. The page opens `?plan=<id>` and shows the 8 to 12 candidates.
+2. `src/agent-service.mjs` takes the user from the session and the caps from the group store, sets `asOf` to today's Vietnam date, runs phase A and stores a private draft. The page opens `?plan=<id>` and shows the 8 to 12 candidates. Each account may start 5 plans an hour and 20 a day (`PLAN_QUOTA`). The next request gets `429` `plan-quota-reached` with `Retry-After`, and no model call. The test accounts are public, and each plan costs about $0.06, so the quota keeps the bill bounded. The counts are in memory, so a restart clears them.
 3. The owner pins and removes places. The confirmation API calls `buildSchedule`, which runs phase B on the same draft, with the counters carried over (C6).
 4. Save runs `validateForSave`: Vũ's validator with the current forecast, then the request's rules: the trip window, the ride from the start place and a stop on every day (C8, C10, C11).
 

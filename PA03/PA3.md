@@ -10,7 +10,7 @@ Status: integration in progress. Do not use this file for submission until every
 - Group account 3: `vu3@example.test` / `PA3-Vu-2026!`
 - Group account 4: `member4@example.test` / `PA3-Member-2026!`
 
-The four accounts must contain no real personal data. Verify candidate review with one account, draft privacy with a second account, and group visibility with both accounts after Save.
+Each account may start 5 plans an hour and 20 a day (`429` `plan-quota-reached` after that), because the accounts are public and every plan calls the model. The four accounts must contain no real personal data. Verify candidate review with one account, draft privacy with a second account, and group visibility with both accounts after Save.
 
 ## Place data
 
