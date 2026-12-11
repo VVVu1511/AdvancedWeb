@@ -1,6 +1,6 @@
 # AI Travel Planner PA#3
 
-This directory contains the product owners' published place data, shared contracts, group caps, the backend Save validator, the planning agent with its seven tools and the agent command, and the two-stage confirmation flow. The committed real-model run on the dev set is in `runs/dev/`, and the published `eval.mjs` reports PASS on it. Submission is due Tuesday, December 15, 2026, 22:00. The public deployment and recording are still pending because this workstation has no model key.
+This directory contains the product owners' published place data, shared contracts, group caps, the backend Save validator, the planning agent with its seven tools and the agent command, and the two-stage confirmation flow. The committed real-model run on the dev set is in `runs/dev/`, and the published `eval.mjs` reports PASS on it. Submission is due Tuesday, December 15, 2026, 22:00. The public deployment and recording are still pending because the Fly account requires a payment method or prepaid credit before it will create the app.
 
 ## Requirements
 

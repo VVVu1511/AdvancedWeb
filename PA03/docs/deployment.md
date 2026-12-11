@@ -4,7 +4,7 @@ The application runs as one Node.js process because `JsonMapStore` uses local fi
 
 ## Blocker
 
-Deployment requires `ANTHROPIC_API_KEY`. Do not create a public release without it: production startup intentionally refuses a missing key. As of 11/12/2026, this workstation has Fly access but no local key and the repository has no deployment secrets.
+Deployment requires `ANTHROPIC_API_KEY`. Production startup intentionally refuses a missing key. As of 11/12/2026, the key exists only in the ignored local `.env` and has not been printed, committed or uploaded. Fly validated `fly.toml.example` but refused app creation because the account needs a payment method or prepaid credit. Add billing in the Fly dashboard before running the commands below.
 
 ## Fly.io procedure
 

@@ -4,7 +4,7 @@ Status: release candidate awaiting public deployment and recording. Submission i
 
 ## Deployment and test accounts
 
-- Deployment URL: PENDING. The application and real agent are merged; this workstation has no `ANTHROPIC_API_KEY` to start the production integration.
+- Deployment URL: PENDING. The application, real agent and local server key are ready, but Fly refused app creation until the account adds a payment method or prepaid credit.
 - Group account 1: `linh1@example.test` / `PA3-Linh-2026!`
 - Group account 2: `thai2@example.test` / `PA3-Thai-2026!`
 - Group account 3: `vu3@example.test` / `PA3-Vu-2026!`
