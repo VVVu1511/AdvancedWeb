@@ -47,11 +47,14 @@ const FINAL_CALLS = 2;
 const REPAIR_CALLS = 2;
 const interestSet = new Set(INTERESTS);
 
+// status 422 marks an error the user can fix (too many pins, nothing fits);
+// the API shows its message. Any other AgentError is a server failure.
 export class AgentError extends Error {
-  constructor(code, detail) {
+  constructor(code, detail, { status } = {}) {
     super(detail);
     this.name = 'AgentError';
     this.code = code;
+    if (status) this.status = status;
   }
 }
 
@@ -347,19 +350,39 @@ export function createAgent({ tools, model, limits = AGENT_LIMITS, now = () => D
       return (from && !travel.has(`${from}>${placeId}`) ? 1 : 0) + (menus.has(placeId) ? 0 : 1) + (outdoorInForecast(place, date) && !wetHours.has(date) ? 1 : 0);
     }
 
-    // Calls kept for the stops the schedule must still get: every pinned
-    // place and a first stop on every later date.
-    function reserved(date, placeId) {
+    // Calls the schedule still needs from fromDate on, beside the stop being
+    // added (addingId on fromDate): every unplaced pinned place framed on
+    // those dates, and a first stop on every date that has none. A stop
+    // needs its menu, and a ride unless it is a day's first stop with no
+    // start place; an outdoor pin in the forecast needs that day's weather.
+    function pendingCalls(fromDate, addingId) {
       const placed = placedIds();
       let calls = 0;
-      const pinnedDates = new Set();
-      for (const candidate of selected) {
-        if (!pinnedSet.has(candidate.placeId) || placed.has(candidate.placeId) || candidate.placeId === placeId) continue;
-        calls += callsFor(candidate.placeId, candidate.date, 'unknown');
-        pinnedDates.add(candidate.date);
+      const weatherDates = new Set();
+      for (const day of dates) {
+        if (day < fromDate) continue;
+        const pins = selected.filter((candidate) => candidate.date === day && pinnedSet.has(candidate.placeId) && !placed.has(candidate.placeId) && candidate.placeId !== addingId);
+        const occupied = days.get(day).length > 0 || (addingId !== null && day === fromDate);
+        if (pins.length === 0) {
+          if (!occupied) calls += 1 + (startId ? 1 : 0);
+          continue;
+        }
+        for (const [index, pin] of pins.entries()) {
+          calls += (menus.has(pin.placeId) ? 0 : 1) + (occupied || index > 0 || startId ? 1 : 0);
+          if (outdoorInForecast(placeOf.get(pin.placeId), day) && !wetHours.has(day)) weatherDates.add(day);
+        }
       }
-      for (const later of dates) if (later > date && days.get(later).length === 0 && !pinnedDates.has(later)) calls += 2;
-      return calls;
+      return calls + weatherDates.size;
+    }
+    const reserved = (date, placeId) => pendingCalls(date, placeId);
+
+    // How many stops the calls left can hold: one first stop on each day,
+    // then two calls (menu and ride) for each stop more.
+    function room() {
+      const left = limits.maxToolCalls - s.run.toolCalls - FINAL_CALLS;
+      const first = 1 + (startId ? 1 : 0);
+      if (left < dates.length * first) return Math.max(0, Math.floor(left / first));
+      return dates.length + Math.floor((left - dates.length * first) / 2);
     }
 
     // Puts a place at the end of a day's timeline if it fits the calls, the
@@ -451,6 +474,12 @@ export function createAgent({ tools, model, limits = AGENT_LIMITS, now = () => D
       warning
     });
 
+    // Pins that cannot all fit, each with a stop on every day, are refused
+    // before any phase-B call, so the user can pin fewer.
+    if (pinned.length > 0 && s.run.toolCalls + pendingCalls(dates[0], null) + FINAL_CALLS > limits.maxToolCalls) {
+      throw new AgentError('too-many-pins', `These ${pinned.length} pinned places do not fit in the agent's ${limits.maxToolCalls} tool calls. This trip has room for ${room()} stops in all, with at least one on each day. Pin fewer places.`, { status: 422 });
+    }
+
     try {
       // The pinned places' menus first, so their money is kept while other
       // stops are added. Then walk each date along the model's frame:
@@ -459,11 +488,20 @@ export function createAgent({ tools, model, limits = AGENT_LIMITS, now = () => D
         if (s.run.toolCalls + 1 + FINAL_CALLS > limits.maxToolCalls) break;
         if (!menus.has(placeId)) menus.set(placeId, (await s.tool('get_menu', { place: placeId })).items);
       }
-      const order = (first, second) => PARTS_OF_DAY.indexOf(first.partOfDay) - PARTS_OF_DAY.indexOf(second.partOfDay)
+      // A pinned place must be in the schedule, so it is tried at the first
+      // time it opens, not held to its part of the day, and pins are taken
+      // in the order they open: a pin open at noon and again at 19:00 goes
+      // at noon, before a pin that opens at 18:00 takes the evening.
+      const opensAt = (placeId, date) => Math.max(dayStart, minutesOf(placeOf.get(placeId).openings[date][0].from));
+      const anchor = (candidate) => (pinnedSet.has(candidate.placeId)
+        ? Math.min(lowerBound[candidate.partOfDay], opensAt(candidate.placeId, candidate.date))
+        : lowerBound[candidate.partOfDay]);
+      const order = (first, second) => anchor(first) - anchor(second)
         || Number(pinnedSet.has(second.placeId)) - Number(pinnedSet.has(first.placeId))
+        || (pinnedSet.has(first.placeId) && pinnedSet.has(second.placeId) ? opensAt(first.placeId, first.date) - opensAt(second.placeId, second.date) : 0)
         || second.score - first.score;
       for (const date of dates) {
-        for (const candidate of selected.filter((entry) => entry.date === date).sort(order)) await tryAdd(date, candidate.placeId, candidate.partOfDay);
+        for (const candidate of selected.filter((entry) => entry.date === date).sort(order)) await tryAdd(date, candidate.placeId, pinnedSet.has(candidate.placeId) ? null : candidate.partOfDay);
         if (days.get(date).length > 0) continue;
         // No framed place fitted: the best confirmed place open that day,
         // one not used on another date first, at the earliest time.
@@ -471,6 +509,9 @@ export function createAgent({ tools, model, limits = AGENT_LIMITS, now = () => D
         const fallback = selected.filter((entry) => placeOf.get(entry.placeId)?.openings[date])
           .sort((first, second) => Number(placed.has(first.placeId)) - Number(placed.has(second.placeId)) || second.score - first.score);
         for (const candidate of fallback) if (await tryAdd(date, candidate.placeId, null)) break;
+      }
+      if (allStops().length === 0) {
+        throw new AgentError('no-stop-fits', 'No confirmed place fits this trip: the opening hours, the budget and the 12 tool calls leave room for none. Keep more places, widen the hours or raise the budget.', { status: 422 });
       }
 
       for (;;) {
