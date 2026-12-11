@@ -49,7 +49,7 @@ The Linh workstream currently covers candidate confirmation, editable schedule r
 ## Repository evidence
 
 - Pull request: <https://github.com/VVVu1511/AdvancedWeb/pull/8>
-- Current local result: 265 offline tests pass on Node.js 22 or newer.
+- Current local result: 273 offline tests pass on Node.js 22 or newer.
 - Search and groups (criterion 1): `src/places-api.mjs` (`GET /places`, `GET /places/:id`), `src/groups-api.mjs` (`GET /groups`, `GET /groups/:id`), and the pages `public/search.html`, `public/place.html` and `public/groups.html`. Tests: `test/places-api.test.mjs`, `test/groups-api.test.mjs`, `test/browser-helpers.test.mjs`, `test/web-app.test.mjs`.
 - PA03 CI workflow: `.github/workflows/pa03-quality-gate.yml`.
 - Required-check request for the repository owner: <https://github.com/VVVu1511/AdvancedWeb/pull/8#issuecomment-7537311595>.
