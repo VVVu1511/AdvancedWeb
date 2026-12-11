@@ -21,7 +21,12 @@ function defaultLog(entry) {
   process.stdout.write(`${JSON.stringify({ agent: entry })}\n`);
 }
 
-export async function createIntegration({ data, groups, drafts, env = process.env, model, fetchWeather = loadHoChiMinhWeather, log = defaultLog, now = () => Date.now() }) {
+// The longest start-up waits for the first live forecast. After that the
+// server starts with no forecast (every hour unknown to the rain rule), and
+// the feed keeps loading in the background.
+export const WEATHER_WAIT_MS = 10_000;
+
+export async function createIntegration({ data, groups, drafts, env = process.env, model, fetchWeather = loadHoChiMinhWeather, log = defaultLog, now = () => Date.now(), weatherWaitMs = WEATHER_WAIT_MS }) {
   if (!model && !env.ANTHROPIC_API_KEY) throw new Error('ANTHROPIC_API_KEY is required for the planning agent.');
   const profiles = await loadProfiles(profilesFile, { data });
 
@@ -33,7 +38,10 @@ export async function createIntegration({ data, groups, drafts, env = process.en
     // Open-Meteo's forecast starts today, so a usable one covers this hour.
     const currentHour = () => formatVietnamInstant(Math.floor(now() / 3_600_000) * 3_600_000);
     const feed = createWeatherFeed({ load: () => fetchWeather(), isUsable: (table) => table.rainProbabilityAt(currentHour()) !== null, now });
-    await feed.start();
+    let timer;
+    const waited = new Promise((resolve) => { timer = setTimeout(resolve, weatherWaitMs); });
+    await Promise.race([feed.start(), waited]);
+    clearTimeout(timer);
     weather = feed.current;
   }
 
