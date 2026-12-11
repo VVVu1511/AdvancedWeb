@@ -52,12 +52,20 @@ const nextDayClock = (closes) => {
   return `${String(end.hours - 24).padStart(2, '0')}:${String(end.minutes).padStart(2, '0')}`;
 };
 
+const allDay = (opens, closes) => opens === '00:00' && closes === '24:00';
+
+// The end of a period: 'midnight' at 24:00, the next day's time after it.
+const endLabel = (closes) => {
+  if (closes === '24:00') return 'midnight';
+  return clock(closes).hours >= 24 ? `${nextDayClock(closes)} (next day)` : closes;
+};
+
 // [['07:30', '11:30'], ['14:00', '26:00']] → '07:30–11:30, 14:00–02:00 (next day)'
 export function formatPeriods(periods) {
   if (!Array.isArray(periods) || !periods.length) return 'Closed';
   return periods.map(([opens, closes]) => {
-    if (clock(closes).hours < 24) return `${opens}–${closes}`;
-    return `${opens}–${nextDayClock(closes)} (next day)`;
+    if (allDay(opens, closes)) return 'Open 24 hours';
+    return `${opens}–${endLabel(closes)}`;
   }).join(', ');
 }
 
@@ -65,9 +73,9 @@ export function formatPeriods(periods) {
 // it runs into the next day. searchedDay is the day the user asked about.
 export function openPeriodLabel(period, searchedDay) {
   const label = WEEKDAY_LABELS[period.day];
-  const late = clock(period.closes).hours >= 24;
-  if (period.day !== searchedDay) return `Open since ${label} ${period.opens}, until ${late ? nextDayClock(period.closes) : period.closes}`;
-  return `Open ${label} ${period.opens}–${late ? `${nextDayClock(period.closes)} (next day)` : period.closes}`;
+  if (period.day !== searchedDay) return `Open since ${label} ${period.opens}, until ${nextDayClock(period.closes)}`;
+  if (allDay(period.opens, period.closes)) return `Open all day ${label}`;
+  return `Open ${label} ${period.opens}–${endLabel(period.closes)}`;
 }
 
 // What a change to one field does: the lists and the time search at once,
