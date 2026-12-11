@@ -117,7 +117,7 @@ test('an unknown place is 404, and other methods are not served', () => {
 });
 
 test('the composed app serves search to anyone, with the query string read from the URL', async () => {
-  const application = createPa3Application({ accounts: [], data, buildSchedule: () => { throw new Error('not used'); }, secureCookies: false });
+  const application = createPa3Application({ accounts: [{ userId: 'reader', email: 'reader@example.test', password: 'PA3-reader-2026!' }], data, buildSchedule: () => { throw new Error('not used'); }, secureCookies: false });
   const server = createHttpServer(application.app, { authenticate: application.authenticate });
   await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
   try {
