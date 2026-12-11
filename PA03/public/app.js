@@ -32,6 +32,9 @@ const tripError = document.querySelector('#trip-error');
 const tripInterests = document.querySelector('#trip-interests');
 const tripBudget = document.querySelector('#trip-budget-label');
 const tripSubmit = document.querySelector('#trip-submit');
+const tripGroupLabel = document.querySelector('#trip-group-label');
+const tripGroupNote = document.querySelector('#trip-group-note');
+let tripGroups = [];
 const decisions = new Map();
 let placeOptions = [];
 let rowSequence = 0;
@@ -222,11 +225,40 @@ function showTripRequest() {
   tripRequest.hidden = false;
   document.querySelector('#page-title').textContent = 'Plan a trip with the agent';
   setStatus('Describe the trip. The agent proposes 8 to 12 places for you to pin or remove.');
+  loadTripGroups(sessionRequests.generation);
 }
 
-tripForm.addEventListener('change', () => {
-  tripBudget.hidden = tripForm.elements.party.value !== 'solo';
-});
+// The group choice for a group trip (GET /groups). With no group the form
+// points to the group page; with several the member picks one (C11's 409).
+async function loadTripGroups(generation) {
+  try {
+    const response = await sessionRequests.fetch('/groups', {}, generation);
+    if (!response.ok || !sessionRequests.isCurrent(generation)) return;
+    tripGroups = (await response.json()).groups;
+  } catch {
+    return;
+  }
+  if (!sessionRequests.isCurrent(generation)) return;
+  const select = tripForm.elements.groupId;
+  select.replaceChildren(...tripGroups.map((group) => new Option(
+    `${group.isOwner ? 'My group' : `${group.ownerId}'s group`}, ${group.members.length} ${group.members.length === 1 ? 'member' : 'members'}, total ${group.totalCapVnd.toLocaleString('vi-VN')} ₫${group.members.some((member) => !Number.isInteger(member.spendingCapVnd)) ? ', waiting for caps' : ''}`,
+    group.id
+  )));
+  if (!tripGroups.length) {
+    tripForm.elements.party.value = 'solo';
+    tripGroupNote.textContent = 'You are not in a group yet. Plan a trip just for you, or create or join a group on My groups.';
+  }
+  updateTripParty();
+}
+
+function updateTripParty() {
+  const group = tripForm.elements.party.value === 'group';
+  tripBudget.hidden = group;
+  tripGroupLabel.hidden = !group || tripGroups.length < 2;
+  tripGroupNote.hidden = !tripGroupNote.textContent || (group && tripGroups.length > 0);
+}
+
+tripForm.addEventListener('change', updateTripParty);
 
 tripForm.addEventListener('submit', async (event) => {
   event.preventDefault();
@@ -238,6 +270,7 @@ tripForm.addEventListener('submit', async (event) => {
     dayEnd: form.get('dayEnd'),
     interests: form.getAll('interests'),
     party: form.get('party'),
+    groupId: tripGroups.length > 1 ? form.get('groupId') : '',
     budgetVnd: form.get('budgetVnd')
   });
   if (!built.ok) {

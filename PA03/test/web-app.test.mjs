@@ -77,3 +77,30 @@ test('the deployment exposes a health check and delegates API requests', async (
   assert.equal(delegated.status, 200);
   assert.deepEqual(await delegated.json(), { path: '/api-check' });
 }));
+
+test('every page is served with its scripts and their imports, links the other pages, and names no model key', async () => withServer(async (url) => {
+  const pages = ['/', '/search.html', '/place.html', '/groups.html'];
+  const seen = new Set();
+  const queue = [];
+  for (const page of pages) {
+    const response = await fetch(`${url}${page}`);
+    assert.equal(response.status, 200, page);
+    assert.match(response.headers.get('content-type'), /^text\/html/, page);
+    assert.match(response.headers.get('content-security-policy'), /default-src 'self'/, page);
+    const html = await response.text();
+    for (const link of ['href="/search.html"', 'href="/groups.html"']) assert.ok(html.includes(link), `${page} links ${link}`);
+    for (const [, src] of html.matchAll(/<script type="module" src="([^"]+)"/g)) queue.push(src);
+  }
+  while (queue.length) {
+    const asset = queue.shift();
+    if (seen.has(asset)) continue;
+    seen.add(asset);
+    const response = await fetch(`${url}${asset}`);
+    assert.equal(response.status, 200, asset);
+    assert.match(response.headers.get('content-type'), /^text\/javascript/, asset);
+    const source = await response.text();
+    assert.doesNotMatch(source, /OPENAI_API_KEY|ANTHROPIC_API_KEY|GEMINI_API_KEY|sk-ant|NEXT_PUBLIC_|VITE_/, asset);
+    for (const [, from] of source.matchAll(/from '(\.\.?\/[^']+)'/g)) queue.push(new URL(from, `http://x${asset}`).pathname);
+  }
+  for (const script of ['/app.js', '/search.js', '/place.js', '/groups.js', '/place-search.mjs', '/group-view.mjs']) assert.ok(seen.has(script), script);
+}));

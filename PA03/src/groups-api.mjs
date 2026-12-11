@@ -1,4 +1,5 @@
 import { GroupStore } from './groups.mjs';
+import { decodeSegment } from './path-segment.mjs';
 
 const problemBase = 'https://ai-travel-planner.example/problems/';
 
@@ -13,6 +14,16 @@ export function createGroupApi({ groups = new GroupStore() } = {}) {
     groups,
     handle({ method, path, userId, body }) {
       if (!userId) return problem(401, 'authentication-required', 'Use a bearer token for a user.');
+      // Reading is for members only; anyone else gets 404, so a group id
+      // reveals nothing.
+      const read = (group) => ({ ...group, isOwner: group.ownerId === userId });
+      if (method === 'GET' && path === '/groups') return json(200, { groups: groups.groupsOf(userId).map(read) });
+      const one = /^\/groups\/([^/]+)$/.exec(path);
+      if (method === 'GET' && one) {
+        const groupId = decodeSegment(one[1]);
+        const group = groupId ? groups.view(groupId, userId) : null;
+        return group ? json(200, read(group)) : problem(404, 'group-not-found', 'The group does not exist or the caller is not a member.');
+      }
       if (method === 'POST' && path === '/groups') {
         try { return json(201, groups.create({ ownerId: userId, totalCapVnd: body?.totalCapVnd })); } catch { return problem(422, 'invalid-group', 'totalCapVnd must be a non-negative integer.'); }
       }

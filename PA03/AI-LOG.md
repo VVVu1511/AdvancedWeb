@@ -60,7 +60,7 @@ Parts: dataset loading/search, groups/caps, backend validator, direct-request te
 
 Tool: Claude Code (Claude Opus 5.5)
 
-Parts: shared contracts C0 to C11, member profiles, the seven agent tools, the agent loop and its three limits, the scheduler, the server-side model adapter, the adapter to the lecturer's eval formats, the agent command, the agent service behind `POST /plans`, the deployment integration, the trip request form, tests.
+Parts: shared contracts C0 to C11, member profiles, the seven agent tools, the agent loop and its three limits, the scheduler, the server-side model adapter, the adapter to the lecturer's eval formats, the agent command, the agent service behind `POST /plans`, the deployment integration, the trip request form, place search and detail (API and pages), the group pages, tests.
 
 ### Changed
 
@@ -84,6 +84,11 @@ Parts: shared contracts C0 to C11, member profiles, the seven agent tools, the a
 18. A grid of 1- to 3-day trips with 1 to 6 pins on the published data showed three faults. Pinning many places made phase B send an empty plan to `compute_cost` and fail with a 502. A 3-day trip with two pins on day one left that day empty, because the scheduler kept 2 calls back for each later day's first stop, which needs only its menu call when there is no start place. And a pin open at noon lost its slot to a pin that opens at 18:00. Tests `97c1058` and `8dc2dc4`, fixes `38dba74` and `c64819b`. Every case in the grid now places every pin, or answers 422 with how many stops fit.
 19. `src/team-integration.mjs` awaited the first Open-Meteo forecast with no time limit, so a forecast server that never answered would keep the deployment from starting. Test `906cdb2`, fix `b694da2`: start-up waits 10 seconds at most, then the feed keeps loading in the background.
 
+20. Claude's first composed-app test for search passed no account, and the session store refuses to start without one, so the test failed in its setup before any search. I fixed the setup in its own commit (`cf124f0`), with no assertion changed.
+21. The first group page said that until every member sets a cap, only the group total limits a plan. Reading `src/agent-service.mjs` showed that the server refuses the plan (`409 group-caps-missing`). The page now says the group can plan once every member has set a cap, and the trip form marks a group that is still waiting.
+22. The browser check of the group page showed a cap of 0 VND as "Free", because the page reused the ticket-price formatter; a cap of 0 is a real limit. It also showed member names in capitals and an invite link that did not change the sign-in text when only the fragment changed. All three were fixed before the commit.
+23. Asked whether the search and group pages were right from every angle, Claude reviewed them again against a running server instead of answering yes, and found seven faults the tests had missed: a malformed id (`/places/%E0%A4%A`) gave a 500; a place open since the evening before showed today's hours; the time field did not search; a replaced search cleared the busy state early; no cache header; id order instead of names; a Copy button that stayed "Copied". Tests `8d7c0f7`, fixes `33b2b04` and `3809a18`. The browser check of those fixes then showed 24-hour places as "00:00–00:00 (next day)": test `b059f35`, fix `c88d04f`.
+
 ### Rejected
 
 1. Rejected letting the model call tools freely, and then letting it place the times. Code calls the tools in a fixed order, the model scores and frames the places through structured JSON, and code places the times (the brief's section 5 fallback). A run never makes a thirteenth call, and `tool-log.jsonl` always matches `toolCalls`.
@@ -95,3 +100,6 @@ Parts: shared contracts C0 to C11, member profiles, the seven agent tools, the a
 7. Rejected editing `eval.mjs`, the dev set or the data, or adding our own fields to eval requests. The team requests were converted to the eval's format instead, and the agent command keeps every proposed place as the user's first confirmation.
 8. Rejected reporting the agent's own clock as `seconds`, or any count other than the logged calls as `toolCalls`. `seconds` is the wall time of the whole request, so an independent measurement cannot find less.
 9. Rejected letting pinned places skip the 12-call budget, or raising it, so that more pins fit. The limit is the brief's, and the rubric scores criteria 2 to 4 as 0 without it. The agent refuses the pins that cannot fit, says how many stops fit, and lets the user pin fewer.
+10. Rejected putting the invite token in the link's path or query, where it would reach the server log. It sits in the fragment, and the page joins only when the signed-in user presses Join, so a link opened by mistake adds no one.
+11. Rejected a front-end framework or a single-page rewrite of the trip page for search and groups. The pages are plain HTML and ES modules like the existing UI, with no build step, so the deployment and the CSP stay as they are. The logic each page needs is in `public/place-search.mjs` and `public/group-view.mjs`, tested in Node.
+12. Rejected requiring sign-in to search. The place data holds nothing personal and is in the repository, so search and place pages are public and read-only; groups, plans and caps still need the session.

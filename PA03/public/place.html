@@ -1,0 +1,84 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="description" content="A checked place: opening hours, ticket price and menu.">
+    <title>Place | AI Travel Planner</title>
+    <link rel="stylesheet" href="/styles.css">
+    <script type="module" src="/place.js"></script>
+  </head>
+  <body>
+    <header class="site-header">
+      <a class="brand" href="/">AI Travel Planner</a>
+      <nav class="site-nav" aria-label="Main">
+        <a href="/">Plan a trip</a>
+        <a href="/search.html">Search places</a>
+        <a href="/groups.html">My groups</a>
+      </nav>
+    </header>
+
+    <main>
+      <a id="back" class="back-link" href="/search.html">← Back to search</a>
+      <p id="place-status" class="alert" role="status">Loading the place…</p>
+
+      <article id="place" class="place-detail" hidden>
+        <header class="intro">
+          <p id="place-meta" class="eyebrow"></p>
+          <h1 id="place-name"></h1>
+          <p id="place-name-en" class="lede"></p>
+        </header>
+
+        <dl class="detail-facts">
+          <div><dt>Ticket</dt><dd id="fact-ticket"></dd></div>
+          <div><dt>Price level</dt><dd id="fact-price"></dd></div>
+          <div><dt>Typical visit</dt><dd id="fact-visit"></dd></div>
+          <div><dt>Setting</dt><dd id="fact-setting"></dd></div>
+        </dl>
+
+        <div class="detail-columns">
+          <section aria-labelledby="about-heading">
+            <h2 id="about-heading">About</h2>
+            <p id="place-description" class="detail-text"></p>
+            <p class="detail-address"><span id="place-address"></span> <a id="place-map" rel="noreferrer">Open in OpenStreetMap</a></p>
+            <ul id="place-tags" class="tag-list" aria-label="Interests"></ul>
+          </section>
+
+          <section aria-labelledby="hours-heading">
+            <h2 id="hours-heading">Opening hours</h2>
+            <table class="hours-table">
+              <caption class="visually-hidden">Opening hours by day, Vietnam time</caption>
+              <tbody id="place-hours"></tbody>
+            </table>
+            <p id="place-hours-note" class="detail-note"></p>
+          </section>
+        </div>
+
+        <section aria-labelledby="menu-heading">
+          <h2 id="menu-heading">Menu and tickets</h2>
+          <div class="schedule-table-wrap">
+            <table class="schedule-table">
+              <thead><tr><th scope="col">Item</th><th scope="col">Kind</th><th scope="col">Price</th></tr></thead>
+              <tbody id="place-menu"></tbody>
+            </table>
+          </div>
+        </section>
+
+        <section id="photo-section" aria-labelledby="photo-heading">
+          <h2 id="photo-heading">Photos on Wikimedia Commons</h2>
+          <ul id="place-photos" class="credit-list"></ul>
+        </section>
+      </article>
+    </main>
+
+    <footer class="site-footer">
+      <p>Place, map, media, and weather data credits</p>
+      <nav aria-label="Data credits">
+        <a href="https://www.openstreetmap.org/copyright" rel="noreferrer">OpenStreetMap</a>
+        <a href="https://commons.wikimedia.org/" rel="noreferrer">Wikimedia</a>
+        <a href="https://open-meteo.com/" rel="noreferrer">Open-Meteo</a>
+        <a href="https://project-osrm.org/" rel="noreferrer">OSRM</a>
+      </nav>
+    </footer>
+  </body>
+</html>

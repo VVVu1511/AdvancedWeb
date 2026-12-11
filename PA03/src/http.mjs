@@ -40,7 +40,8 @@ export function createHttpServer(app, { authenticate = () => null, maxBodyBytes 
         return;
       }
       if (reply.destroyed) return;
-      const result = await app.handle({ method: request.method, path: new URL(request.url, `http://${request.headers.host}`).pathname, headers: request.headers, userId, body });
+      const url = new URL(request.url, `http://${request.headers.host}`);
+      const result = await app.handle({ method: request.method, path: url.pathname, query: Object.fromEntries(url.searchParams), headers: request.headers, userId, body });
       if (request.aborted) {
         send(reply, 400, 'The request was aborted.');
         return;
