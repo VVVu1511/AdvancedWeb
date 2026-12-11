@@ -1,0 +1,51 @@
+{
+  "version": "team-fallback-2026-12-07",
+  "source": "Team fallback data; replace with the published checked dataset before PA#3 submission.",
+  "places": [
+    {
+      "id": "museum-1",
+      "name": "City Museum",
+      "type": "museum",
+      "district": "1",
+      "priceLevel": 2,
+      "ticketPriceVnd": 30000,
+      "outdoor": false,
+      "hours": { "1": [[480, 1020]], "2": [[480, 1020]], "3": [[480, 1020]], "4": [[480, 1020]], "5": [[480, 1020]], "6": [[540, 960]], "0": [] },
+      "menu": [{ "id": "entry", "name": "Admission", "priceVnd": 30000 }]
+    },
+    {
+      "id": "cafe-1",
+      "name": "River Cafe",
+      "type": "cafe",
+      "district": "1",
+      "priceLevel": 1,
+      "ticketPriceVnd": 0,
+      "outdoor": false,
+      "hours": { "1": [[480, 720], [780, 1320]], "2": [[480, 720], [780, 1320]], "3": [[480, 720], [780, 1320]], "4": [[480, 720], [780, 1320]], "5": [[480, 720], [780, 1320]], "6": [[480, 1320]], "0": [[480, 1320]] },
+      "menu": [{ "id": "coffee", "name": "Coffee", "priceVnd": 45000 }, { "id": "tea", "name": "Tea", "priceVnd": 35000 }]
+    },
+    {
+      "id": "park-1",
+      "name": "Riverside Park",
+      "type": "park",
+      "district": "4",
+      "priceLevel": 0,
+      "ticketPriceVnd": 0,
+      "outdoor": true,
+      "hours": { "1": [[360, 1260]], "2": [[360, 1260]], "3": [[360, 1260]], "4": [[360, 1260]], "5": [[360, 1260]], "6": [[360, 1260]], "0": [[360, 1260]] },
+      "menu": [{ "id": "entry", "name": "Park entry", "priceVnd": 0 }]
+    },
+    {
+      "id": "incomplete-1",
+      "name": "Incomplete Listing",
+      "type": "cafe",
+      "district": "1",
+      "priceLevel": 1,
+      "ticketPriceVnd": null,
+      "hours": {},
+      "menu": []
+    }
+  ],
+  "travelMinutes": { "museum-1:cafe-1": 15, "cafe-1:park-1": 20, "museum-1:park-1": 25 },
+  "weather": []
+}

@@ -29,3 +29,4 @@ replay_pid*
 !.env.example
 node_modules/
 coverage/
+PA03/var/

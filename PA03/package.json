@@ -1,0 +1,21 @@
+{
+  "name": "ai-travel-planner-pa3",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "start": "node src/server.mjs",
+    "test": "node --test",
+    "plan": "node bin/plan.mjs",
+    "plan:dev": "node bin/plan.mjs --data shared-data --requests travel-eval/dev-set/requests.jsonl --weather travel-eval/dev-set/weather.json --out runs/dev",
+    "eval:dev": "node travel-eval/eval.mjs --data shared-data --requests travel-eval/dev-set/requests.jsonl --plans runs/dev/plans.jsonl --tools runs/dev/tool-log.jsonl --json runs/dev/eval.json",
+    "plan:team": "node bin/plan.mjs --data shared-data --requests runs/team/requests.jsonl --weather runs/team/weather.json --out runs/team/output",
+    "eval:team": "node travel-eval/eval.mjs --data shared-data --requests runs/team/requests.jsonl --plans runs/team/output/plans.jsonl --tools runs/team/output/tool-log.jsonl --json runs/team/output/eval.json"
+  },
+  "engines": {
+    "node": ">=22"
+  },
+  "dependencies": {
+    "@anthropic-ai/sdk": "^1.18.0"
+  }
+}
