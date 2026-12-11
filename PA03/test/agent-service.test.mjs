@@ -234,6 +234,25 @@ test('the day quota holds across hours, and failed model calls count but refused
   assert.equal(failing.calls.length, 3);
 });
 
+test('too many pins get a 422 that says how many stops fit, and the user can pin fewer', async () => {
+  const { service, confirmation, drafts } = setup();
+  assert.equal((await post(service, 'demo-thai', { request: trip, party: 'group' })).status, 201);
+  const candidates = drafts.get('plan-1').candidates.map((candidate) => candidate.placeId);
+  const confirm = (pinnedPlaceIds) => confirmation.handle({ method: 'POST', path: '/plans/plan-1/candidates/confirm', userId: 'demo-thai', body: { pinnedPlaceIds, removedPlaceIds: [] } });
+
+  const refused = await confirm(candidates.slice(0, 6));
+  assert.equal(refused.status, 422, JSON.stringify(refused.body));
+  assert.match(refused.body.type, /schedule-not-possible$/);
+  assert.equal(refused.body.code, 'too-many-pins');
+  assert.match(refused.body.detail, /room for \d+ stops.*Pin fewer places/);
+  assert.equal(drafts.get('plan-1').phase, 'candidate-review', 'the user can still change the pins');
+
+  const accepted = await confirm(candidates.slice(0, 2));
+  assert.equal(accepted.status, 200, JSON.stringify(accepted.body));
+  const placed = accepted.body.schedule.stops.map((stop) => stop.placeId);
+  assert.ok(candidates.slice(0, 2).every((placeId) => placed.includes(placeId)));
+});
+
 test('phase B refuses a draft the caller does not own', async () => {
   const { service } = setup();
   await post(service, 'demo-thai', { request: trip, party: 'group' });
