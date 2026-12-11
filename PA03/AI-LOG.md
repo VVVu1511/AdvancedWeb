@@ -20,6 +20,7 @@ Parts: candidate confirmation, schedule confirmation, sharing and Save gate, dep
 10. The repository had no C7 session implementation or application router. I added test-first coverage for generic credential failures, HttpOnly cookies, expiry, logout, owner-only draft access, and shared group routing. The browser now keeps the workspace hidden until `/session` confirms the user.
 11. I added four public `@example.test` accounts and a real `npm start` entry point. Development mode supports UI, login, groups, persistence, and health checks. Production mode refuses to start until `PA3_INTEGRATION_MODULE` exports both the real schedule builder and fixed Save validator, so an incomplete deployment cannot look valid.
 12. Copilot found five session and restart hazards after the branch rename. I added failing tests first, then introduced browser request generations with abort signals, kept the workspace active when logout fails, moved password checks to asynchronous scrypt, swept expired tokens on login, and persisted group IDs, memberships, caps, and invite links alongside plans. The full suite increased to 109 tests.
+13. The revised Classroom task moved the dev-set publication to 10/12 and submission to Tuesday 15/12 at 22:00. I re-ran all 276 offline tests and the published evaluator, added a release evidence gate, and prepared a validated single-machine Fly configuration with persistent storage. The gate deliberately fails while the deployment URL, recording URL and final self-assessment are missing.
 
 Commits `be12f81`, `7c5b35d`, and `9b41e94` have the same timestamp because Codex ran three sequential `git commit` commands in one automated terminal batch and Git records commit time to the second. Their parent chain and separate diffs preserve the actual order. The history was not rebased, rebuilt, or force-pushed.
 
@@ -32,6 +33,7 @@ Commits `be12f81`, `7c5b35d`, and `9b41e94` have the same timestamp because Code
 5. Rejected changing `data/dataset.json` to fabricate eight candidate places for a demo. Candidate confirmation accepts the real agent's 8 to 12 candidates, while final Save still resolves every stop against the checked catalog.
 6. Rejected claiming a deployment URL, four accounts, recording, or agent run before those artifacts exist. `PA3.md` marks each one as pending.
 7. Rejected deploying the current branch only because Fly credentials were available. The branch still has no real agent or CLI run, so that URL would not satisfy L3 and could incur hosting cost without producing valid evidence.
+8. Rejected creating a Fly app, moving the `pa3` tag or packaging a submission without the server-only model key and public walkthrough evidence. The real agent is now merged, but production startup correctly requires `ANTHROPIC_API_KEY`; tagging an unverified deployment would turn a visible blocker into misleading evidence.
 
 ## Vũ workstream
 
