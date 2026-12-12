@@ -10,7 +10,8 @@
     "plan:dev": "node bin/plan.mjs --data shared-data --requests travel-eval/dev-set/requests.jsonl --weather travel-eval/dev-set/weather.json --out runs/dev",
     "eval:dev": "node travel-eval/eval.mjs --data shared-data --requests travel-eval/dev-set/requests.jsonl --plans runs/dev/plans.jsonl --tools runs/dev/tool-log.jsonl --json runs/dev/eval.json",
     "plan:team": "node bin/plan.mjs --data shared-data --requests runs/team/requests.jsonl --weather runs/team/weather.json --out runs/team/output",
-    "eval:team": "node travel-eval/eval.mjs --data shared-data --requests runs/team/requests.jsonl --plans runs/team/output/plans.jsonl --tools runs/team/output/tool-log.jsonl --json runs/team/output/eval.json"
+    "eval:team": "node travel-eval/eval.mjs --data shared-data --requests runs/team/requests.jsonl --plans runs/team/output/plans.jsonl --tools runs/team/output/tool-log.jsonl --json runs/team/output/eval.json",
+    "release:check": "node bin/release-check.mjs"
   },
   "engines": {
     "node": ">=22"

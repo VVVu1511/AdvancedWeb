@@ -1,6 +1,6 @@
 # AI Travel Planner PA#3
 
-This directory contains the product owners' published place data, shared contracts, group caps, the backend Save validator, the planning agent with its seven tools and the agent command, and the two-stage confirmation flow. The committed real-model run on the dev set is in `runs/dev/`, and the published `eval.mjs` reports PASS on it. The public deployment and the recording are still pending.
+This directory contains the product owners' published place data, shared contracts, group caps, the backend Save validator, the planning agent with its seven tools and the agent command, and the two-stage confirmation flow. The committed real-model run on the dev set is in `runs/dev/`, and the published `eval.mjs` reports PASS on it. Submission is due Tuesday, December 15, 2026, 22:00. The public deployment is <https://web-production-d9a8b564.up.railway.app> and the walkthrough is linked from `PA3.md`.
 
 ## Requirements
 
@@ -69,4 +69,6 @@ Pass both stores to `createConfirmationApi`. The host must persist that director
 - **Committed run:** `runs/dev/`, from `npm run plan:dev` with Claude Opus 5.5 on the lecturer's dev set. `runs/dev/eval-report.txt` is the `eval.mjs` report: **PASS**, 12 plans, no violation, 117 of 117 tool calls with the correct structure, p90 15.8 s, at most 11 tool calls in a plan. `npm run eval:dev` re-scores it.
 - **Cost per plan:** measured on the committed dev-set run (`runs/dev/summary.json`): 91,004 input tokens × $4/M + 17,885 output tokens × $20/M = $0.364 + $0.358 = $0.722 for 12 plans, so **$0.060 per plan**. Each plan made one model call, of about 7,600 input and 1,500 output tokens. See `docs/agent.md`.
 
-The deployment URL and the recording remain pending. The four public test accounts are configured and ready for deployment.
+The four public test accounts in `PA3.md` are configured on the deployment and share one persisted group.
+
+`docs/deployment.md` records the Railway service, volume and verification procedure. `npm run release:check` refuses release while the deployment URL, recording URL or final self-assessment is incomplete.

@@ -5,9 +5,9 @@
 **Team:** Phạm Ngọc Thái (23127472), Vũ Văn Vũ (23127543), Nguyễn Phan Hùng Linh (23127081)  
 **Build window:** Monday 07/12/2026 to Saturday 12/12/2026  
 **Internal feature-complete deadline:** Saturday 12/12/2026, 18:00  
-**Official submission deadline:** Sunday 13/12/2026, 22:00
+**Official submission deadline:** Tuesday 15/12/2026, 22:00
 
-This plan follows the PA#3 rubric and *AI Travel Planner — the class project*, sections 3–7. The team completes and verifies all code and evidence by 12/12; 13/12 is reserved for packaging, final deployment verification, tagging, and submission—not new feature work.
+This plan follows the PA#3 rubric and *AI Travel Planner — the class project*, sections 3–7. The team completes and verifies all code and evidence by 12/12; 13–15/12 are reserved for packaging, final deployment verification, tagging, and submission, not new feature work.
 
 ## Non-negotiable PA#3 rules
 
@@ -75,7 +75,7 @@ Owners must agree the tool/request schemas at the 07/12 kickoff. Vũ supplies st
 | **Thu 10/12** | V3 and T2 complete. Demonstrate real-model tool calls, 8–12 candidates, code-only costing, schema validation, repair loop, and backend validator. |
 | **Fri 11/12** | V4, T3, L1, and L2 complete. Run malicious/direct-request validator tests; demonstrate both confirmations, pin/remove behavior, draft privacy, one shared schedule, and three agent-limit tests. Fix integration defects by 18:00. |
 | **Sat 12/12** | T4 complete by noon; L3 deployment and recording by 15:00; L4 evidence/docs and full regression by 18:00. Each member reviews another area. Stop feature work after 18:00; only release blockers may be fixed. |
-| **Sun 13/12** | Submission-only buffer: recheck public deployment and documents, tag the exact commit `pa3`, push the tag, create the required zip (including `.git`) with ascending student IDs and self-assessed total, and submit before **22:00**. |
+| **Sun 13/12 to Tue 15/12** | Submission-only buffer: recheck public deployment and documents, tag the exact commit `pa3`, push the tag, create the required zip (including `.git`) with ascending student IDs and self-assessed total, and submit by Tuesday **15/12 at 22:00**. |
 
 ## Workload balance and acceptance checklist
 
