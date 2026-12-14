@@ -1,0 +1,12 @@
+.env
+.env.*
+!.env.example
+node_modules
+var
+test
+travel-eval
+runs
+evidence
+docs
+*.pdf
+*.log

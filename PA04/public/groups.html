@@ -1,0 +1,123 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="description" content="Create a travel group, share its invite link, join a group and set your own spending cap.">
+    <title>My groups | AI Travel Planner</title>
+    <link rel="stylesheet" href="/styles.css">
+    <script type="module" src="/groups.js"></script>
+  </head>
+  <body>
+    <header class="site-header">
+      <a class="brand" href="/">AI Travel Planner</a>
+      <nav class="site-nav" aria-label="Main">
+        <a href="/">Plan a trip</a>
+        <a href="/search.html">Search places</a>
+        <a href="/groups.html" aria-current="page">My groups</a>
+      </nav>
+      <div class="header-actions">
+        <span id="session-user" hidden></span>
+        <button id="logout" class="text-button" type="button" hidden>Sign out</button>
+      </div>
+    </header>
+
+    <main>
+      <section id="sign-in" class="sign-in" aria-labelledby="sign-in-heading" hidden>
+        <p class="eyebrow">Test account</p>
+        <h1 id="sign-in-heading">Sign in to see your groups</h1>
+        <p id="sign-in-lede" class="lede">Use one of the four public PA#3 test accounts. These accounts contain no real personal data.</p>
+        <form id="sign-in-form">
+          <label for="email">Email</label>
+          <input id="email" name="email" type="email" autocomplete="email" required>
+          <label for="password">Password</label>
+          <input id="password" name="password" type="password" autocomplete="current-password" required>
+          <p id="sign-in-error" class="form-error" role="alert" hidden></p>
+          <button class="primary-button" type="submit">Sign in</button>
+        </form>
+      </section>
+
+      <div id="workspace" hidden>
+        <section class="intro" aria-labelledby="page-title">
+          <p class="eyebrow">Groups</p>
+          <h1 id="page-title">My groups</h1>
+          <p class="lede">A group shares one total budget. Each member sets their own spending cap, and the agent keeps every plan inside both.</p>
+        </section>
+
+        <p id="status" class="alert" role="status" hidden></p>
+
+        <section id="join-card" class="join-card" aria-labelledby="join-heading" hidden>
+          <h2 id="join-heading">You have an invite link</h2>
+          <p>Join to see the group's budget and members, set your own cap and plan trips together.</p>
+          <div class="action-group">
+            <button id="join-group" class="primary-button" type="button">Join the group</button>
+            <button id="dismiss-join" class="secondary-button" type="button">Not now</button>
+          </div>
+        </section>
+
+        <div id="group-list" class="group-list"></div>
+
+        <section class="create-group" aria-labelledby="create-heading">
+          <h2 id="create-heading">Create a group</h2>
+          <form id="create-form" class="inline-form" novalidate>
+            <label>Group total budget in VND
+              <input name="totalCapVnd" inputmode="numeric" autocomplete="off" placeholder="4.000.000" required>
+            </label>
+            <button class="primary-button" type="submit">Create group</button>
+          </form>
+          <p id="create-error" class="form-error" role="alert" hidden></p>
+        </section>
+      </div>
+    </main>
+
+    <footer class="site-footer">
+      <p>Place, map, media, and weather data credits</p>
+      <nav aria-label="Data credits">
+        <a href="https://www.openstreetmap.org/copyright" rel="noreferrer">OpenStreetMap</a>
+        <a href="https://commons.wikimedia.org/" rel="noreferrer">Wikimedia</a>
+        <a href="https://open-meteo.com/" rel="noreferrer">Open-Meteo</a>
+        <a href="https://project-osrm.org/" rel="noreferrer">OSRM</a>
+      </nav>
+    </footer>
+
+    <template id="group-template">
+      <article class="group-card">
+        <header class="group-card-head">
+          <div>
+            <p class="eyebrow group-role"></p>
+            <h2 class="group-title"></h2>
+          </div>
+          <div class="spending-card">
+            <span>Group total</span>
+            <strong class="group-total"></strong>
+          </div>
+        </header>
+        <p class="group-caps"></p>
+        <p class="alert group-over" hidden></p>
+        <div class="schedule-table-wrap">
+          <table class="schedule-table">
+            <thead><tr><th scope="col">Member</th><th scope="col">Own spending cap</th></tr></thead>
+            <tbody class="group-members"></tbody>
+          </table>
+        </div>
+        <form class="inline-form cap-form" novalidate>
+          <label>My spending cap in VND
+            <input name="spendingCapVnd" inputmode="numeric" autocomplete="off" required>
+          </label>
+          <button class="secondary-button" type="submit">Save my cap</button>
+          <p class="form-error cap-error" role="alert" hidden></p>
+        </form>
+        <div class="invite" hidden>
+          <label>Invite link
+            <span class="invite-row">
+              <input class="invite-url" readonly>
+              <button class="secondary-button copy-invite" type="button">Copy</button>
+            </span>
+          </label>
+          <p class="invite-note">Anyone signed in who opens this link can join. Share it only with your travel group.</p>
+        </div>
+        <button class="text-button show-invite" type="button" hidden>Show the invite link</button>
+      </article>
+    </template>
+  </body>
+</html>

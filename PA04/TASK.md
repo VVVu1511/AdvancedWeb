@@ -1,0 +1,7 @@
+The product is AI Travel Planner — read sections 3 to 7 of the class brief (attached) again first. The rubric is attached — read it before you start.
+
+What you build: search over the shared place data and groups with a spending cap per member, on a public deployment; the agent building a schedule for real through the seven tools, inside the limits of section 3 (2 repair rounds, 12 tool calls, 90 seconds); both confirmations, so nothing reaches the group before Save; the validator in the backend; and one command that runs the agent on a file of requests, with one committed run and its eval.mjs report.
+
+The dev set and eval.mjs are published on Classroom on Thursday, December 10 (not Monday, December 7, as announced earlier); eval.mjs reads the product owners' data/ folder as it is. The shared place data from the product owners is in their repository (data/); name the version you use in PA3.md.
+
+Turn in by Tuesday, December 15, 2026, 22:00 (the earlier deadline, Sunday, December 13, no longer applies) — one member, from their <StudentID>@student.hcmus.edu.vn account: one zip of the repository including .git, at the commit tagged pa3 (push the tag; the repository stays public), named <StudentID1>-<StudentID2>-<StudentID3>_<self-assessed total>.zip in ascending order (e.g. 23127001-23127002-23127003_84.zip), containing PA3.md, AI-LOG.md and SELF_ASSESSMENT_REPORT.md — all written in English. Keep the deployment running from the deadline until the PA#4 marks are out: your PA#4 red team attacks it.
