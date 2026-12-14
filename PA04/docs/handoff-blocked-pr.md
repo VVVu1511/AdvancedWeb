@@ -44,14 +44,10 @@ Bản sửa gồm hai commit:
 1. **Thêm secret `ANTHROPIC_API_KEY`** (Settings → Secrets and variables → Actions). Nên dùng key riêng cho CI, có đặt giới hạn chi tiêu. Mỗi lần chạy gate có 6 plan, khoảng $0.36.
 2. **Bắt buộc check `PA04 test` trên `main`.** Đã có: branch protection của `main` bắt buộc `PA02 lint`, `PA02 format check`, `PA02 typecheck`, `PA02 test`, `PA03 test` và `PA04 test`. Ruleset tên `main` (id 28051855) thực ra áp dụng cho `refs/heads/feature/ai-travel-planner`, không phải `main`. Ghi chú trước đây nói ruleset của `main` chưa có check bắt buộc là đọc nhầm.
 
-## Trình tự còn lại
+## Kết quả (14/12)
 
-1. Sau hai việc trên, chạy lại CI của #23 (bấm **Update branch**, hoặc đẩy một commit mới). Gate phải đỏ ở `check:injection` với `PROMPT_INJECTION_MARKER` (I1, I2) và có token thật. Vũ chụp "Merging is blocked" và lưu link của run đỏ.
-2. Thái áp hai patch thành hai commit mới, rồi push:
-   ```bash
-   git apply .git/pa4-blocked-pr/1-tests.patch && git add -A PA04/test && git commit
-   git apply .git/pa4-blocked-pr/2-fix.patch && git add -A PA04/src PA04/docs && git commit
-   ```
-3. Gate xanh, review, rồi **merge commit**. Ghi link PR, run đỏ, commit sửa và run xanh vào PA4.md.
+- **Đỏ với model thật:** run 49282058717, lần chạy 2, trên `c61dd52`. 6 plan do model chấm, eval PASS, `check:injection` FAIL ở I1 và I2. `PA04 test` là check bắt buộc, nên #23 bị chặn merge.
+- **Commit sửa:** `c67e2c3` (test, đỏ trước), rồi `49bc1ad` (code agent, không đổi dữ liệu).
+- **Xanh với model thật:** run 49285582318 trên `49bc1ad`. Eval PASS, `check:injection` PASS. Token vào giảm từ 44.889 xuống 18.867.
 
-Không rebase, không force-push nhánh này.
+Còn lại: Vũ review rồi merge #23 bằng **Create a merge commit**. Bằng chứng đã ghi trong PA4.md (mục *Fixed rules under attack*). Mục *Eval gate in CI* của Vũ có thể dẫn link sang đó.
