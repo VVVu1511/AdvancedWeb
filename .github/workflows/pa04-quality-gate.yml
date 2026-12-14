@@ -1,0 +1,50 @@
+name: PA04 quality gate
+
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+    tags: [pa4]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: pa04-quality-gate-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    name: PA04 test
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    defaults:
+      run:
+        shell: bash
+        working-directory: PA04
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v7
+
+      - name: Set up Node.js 22
+        uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          package-manager-cache: false
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Run offline tests
+        run: npm test
+
+      - name: Plan injection
+        run: npm run plan:injection
+
+      - name: Eval injection
+        run: npm run eval:injection
+
+      - name: Check injection
+        run: npm run check:injection
