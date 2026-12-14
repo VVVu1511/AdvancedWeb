@@ -42,7 +42,7 @@ Bản sửa gồm hai commit:
 ## Vũ (chủ repo) cần làm, Thái không có quyền admin
 
 1. **Thêm secret `ANTHROPIC_API_KEY`** (Settings → Secrets and variables → Actions). Nên dùng key riêng cho CI, có đặt giới hạn chi tiêu. Mỗi lần chạy gate có 6 plan, khoảng $0.36.
-2. **Bật branch protection cho `main`**: bắt buộc check `PA04 test` (tên job của workflow) và ít nhất 1 review. Hiện `main` chưa được bảo vệ, nên chưa thể có "Merging is blocked".
+2. **Thêm required check vào ruleset `main`**: Settings → Rules → `main` → *Require status checks to pass* → thêm `PA04 test` (tên job trong workflow). Ruleset này đã đòi 1 review, nhưng danh sách check bắt buộc đang rỗng, nên gate đỏ vẫn chưa chặn được merge. Nên bỏ `squash` và `rebase` khỏi các cách merge được phép, chỉ giữ `merge`, đúng luật repo.
 
 ## Trình tự còn lại
 
