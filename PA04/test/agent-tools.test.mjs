@@ -102,10 +102,13 @@ test('search_places with a date gives the opening periods of that date inside th
 test('search_places matches the published district names, old and new', () => {
   const quan1 = published.eligiblePlaces().filter((place) => place.district === 'Quận 1').length;
   const tools2 = createTools({ data: published, profiles, groupMembers, weather, validatePlan });
-  const found = tools2.call('search_places', { district: '1' }, solo).result;
+  // A budget that binds no place, so the count is the district's alone
+  // (search_places leaves out places the session cannot afford at all).
+  const anyPrice = { ...solo, budget: { kind: 'individual', amountVnd: 100_000_000 } };
+  const found = tools2.call('search_places', { district: '1' }, anyPrice).result;
   assert.equal(found.total, quan1);
   assert.ok(found.places.every((place) => place.district === 'Quận 1'), '"1" is Quận 1, not Quận 10');
-  const thuDuc = tools2.call('search_places', { district: 'Thu Duc' }, solo).result.places;
+  const thuDuc = tools2.call('search_places', { district: 'Thu Duc' }, anyPrice).result.places;
   assert.deepEqual([...new Set(thuDuc.map((place) => place.district))].sort(), ['Thủ Đức', 'Thủ Đức (Quận 2)', 'Thủ Đức (Quận 9)']);
 });
 

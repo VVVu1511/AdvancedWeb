@@ -5,7 +5,8 @@ This directory is the PA#4 build of AI Travel Planner. It started as a byte-for-
 ## Held-out run
 
 - **Command**, from this directory after `npm ci`: `npm run plan -- --data <data folder> --requests <requests.jsonl> --out <folder>`. It writes `plans.jsonl` and `tool-log.jsonl` in the eval's formats. The forecast is read from `<data folder>/weather.json`.
-- **Model host:** `api.anthropic.com` (HTTPS, port 443). The only variable the command needs is `ANTHROPIC_API_KEY` (`marking.env`).
+- **Model host:** `api.anthropic.com` (HTTPS, port 443). The only variable the command needs is `ANTHROPIC_API_KEY` (`marking.env`). When the container reaches the host through a proxy, `HTTPS_PROXY` (or `HTTP_PROXY`, `NO_PROXY`) is honoured.
+- **When the model fails:** a model call that errors, is refused twice or runs past 45 seconds is replaced by code scoring, so every request still gets a plan that went through `compute_cost` and `validate_plan`; the plan line says `"scoredBy": "code"` and `summary.json` counts them. Requests run one at a time; `seconds` is each request's wall time.
 
 ## Requirements
 

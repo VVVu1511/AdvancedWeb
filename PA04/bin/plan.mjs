@@ -1,7 +1,12 @@
 #!/usr/bin/env node
 // The agent command (docs/agent.md):
 //
-//   node bin/plan.mjs --data <data folder> --requests <requests.jsonl> --out <output folder> [--weather <file>] [--model <id>]
+//   node bin/plan.mjs --data <data folder> --requests <requests.jsonl> --out <output folder> [--weather <file>] [--model <id>] [--no-fallback]
+//
+// When the model fails, code scores the places so every request still gets a
+// plan; the plan says scoredBy "code" and summary.json counts them.
+// --no-fallback turns that off: a failed model call leaves the request with
+// an error and no stops.
 //
 // The requests, the weather, plans.jsonl and tool-log.jsonl are in the
 // lecturer's formats (travel-eval/README.md), so the output goes straight to
@@ -23,7 +28,8 @@ const { values } = parseArgs({
     requests: { type: 'string' },
     out: { type: 'string' },
     weather: { type: 'string' },
-    model: { type: 'string' }
+    model: { type: 'string' },
+    'no-fallback': { type: 'boolean', default: false }
   }
 });
 
@@ -38,6 +44,7 @@ const summary = await runPlanFile({
   requestsPath: values.requests,
   outDir: values.out,
   weatherPath: values.weather,
-  model
+  model,
+  scoreFallback: !values['no-fallback']
 });
 console.log(JSON.stringify(summary, null, 2));
