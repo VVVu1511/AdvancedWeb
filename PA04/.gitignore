@@ -3,3 +3,7 @@
 # agent inside the job.
 runs/
 var/
+# The key for the held-out run goes beside the zip, never in git; local
+# secrets likewise.
+marking.env
+.env

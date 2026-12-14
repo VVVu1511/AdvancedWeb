@@ -312,8 +312,15 @@ test('pins that cannot fit in 12 tool calls are refused before phase B calls a t
 test('when no confirmed place fits, phase B says so instead of costing an empty plan', async () => {
   const solo = { userId: 'u-owner', groupId: null, budget: { kind: 'individual', amountVnd: 10_000 }, member: 'me', party: [{ label: 'me', interests: ['history', 'cafe'] }] };
   const trip = { ...request, budget: solo.budget };
-  // Every place left costs 25,000 VND or more; the free park is removed.
-  await assert.rejects(bothPhases({}, { removedPlaceIds: ['f03'] }, { context: solo, trip }), (error) => error.code === 'no-stop-fits' && error.status === 422);
+  // search_places already leaves out what a budget cannot pay for, so the
+  // proposal is made with the group's budget and phase B runs with 10,000
+  // VND: every place left costs 25,000 VND or more; the free park is removed.
+  const run = setup({ trip });
+  const proposal = await run.agent.proposeCandidates({ ctx, request });
+  await assert.rejects(
+    run.agent.buildSchedule({ ctx: solo, request: trip, candidates: proposal.candidates, memo: proposal.memo, run: proposal.run, removedPlaceIds: ['f03'] }),
+    (error) => error.code === 'no-stop-fits' && error.status === 422
+  );
 });
 
 // A model call can fail for a passing reason: the API is overloaded (529),
