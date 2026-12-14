@@ -31,6 +31,18 @@ export function proxyFrom(env) {
   return null;
 }
 
+function noProxyFrom(env) {
+  const values = [];
+  for (const name of ['NO_PROXY', 'no_proxy']) {
+    if (typeof env[name] === 'string' && env[name].trim() !== '') {
+      const trimmed = env[name].trim();
+      if (trimmed === '*') return '*';
+      if (!values.includes(trimmed)) values.push(trimmed);
+    }
+  }
+  return values.join(',');
+}
+
 async function proxiedFetch(env) {
   const { EnvHttpProxyAgent, fetch } = await import('undici');
   const pick = (upper) => {
@@ -42,7 +54,7 @@ async function proxiedFetch(env) {
   const dispatcher = new EnvHttpProxyAgent({
     httpProxy: pick('HTTP_PROXY') ?? pick('HTTPS_PROXY'),
     httpsProxy: pick('HTTPS_PROXY') ?? pick('HTTP_PROXY'),
-    noProxy: pick('NO_PROXY') ?? ''
+    noProxy: noProxyFrom(env)
   });
   return (input, init = {}) => fetch(input, { ...init, dispatcher });
 }
