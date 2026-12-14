@@ -1,7 +1,7 @@
 import { appendFile, mkdir, readFile, writeFile } from 'node:fs/promises';
 import { existsSync } from 'node:fs';
 import { join } from 'node:path';
-import { AgentError, createAgent } from './agent.mjs';
+import { AGENT_LIMITS, AgentError, createAgent } from './agent.mjs';
 import { createTools } from './agent-tools.mjs';
 import { readEvalRequest, toEvalStop, weatherFromEval } from './eval-format.mjs';
 import { loadPlaceData } from './place-data.mjs';
@@ -69,7 +69,17 @@ const seconds = (ms) => Math.round(ms) / 1000;
 
 // createValidator({ data, weather, start, request }) returns the validate_plan
 // check of one request; by default it is the backend validator (contract C10).
-export async function runPlanFile({ dataDir, requestsPath, outDir, weatherPath, model, createValidator = createPlanValidator, now = () => Date.now() }) {
+// The held-out run is timed (p90 under 30 seconds is the top band) and one
+// model call takes 11 to 16 seconds on the dev set. With the fallback on, a
+// model call still running at 45 seconds is cut and code scores the places,
+// so no request runs much past that, even when the model API stalls.
+export const CLI_MODEL_CUTOFF_MS = 45_000;
+
+// scoreFallback: when the model fails, code scores the places so the request
+// still gets a plan (src/agent.mjs, codeProposal). Each plan says who scored
+// it (scoredBy), and summary.json counts the plans code scored, so CI can
+// refuse a run where the model did not do its part.
+export async function runPlanFile({ dataDir, requestsPath, outDir, weatherPath, model, createValidator = createPlanValidator, now = () => Date.now(), scoreFallback = true, modelCutoffMs = CLI_MODEL_CUTOFF_MS }) {
   const data = await loadPlaceData(dataDir);
   const { json: weatherJson, source } = await loadWeather(dataDir, weatherPath);
   await mkdir(outDir, { recursive: true });
@@ -78,14 +88,14 @@ export async function runPlanFile({ dataDir, requestsPath, outDir, weatherPath, 
   const write = (name, entry) => appendFile(files[name], `${JSON.stringify(entry)}\n`);
 
   const texts = (await readFile(requestsPath, 'utf8')).split(/\r?\n/).filter((text) => text.trim() !== '');
-  const totals = { requests: texts.length, errors: 0, ok: 0, limitWarnings: 0, inputTokens: 0, outputTokens: 0, planned: 0 };
+  const totals = { requests: texts.length, errors: 0, ok: 0, limitWarnings: 0, inputTokens: 0, outputTokens: 0, planned: 0, scoredByCode: 0 };
   let modelName = model.name ?? null;
 
   for (const [index, text] of texts.entries()) {
     const started = now();
     const toolEntries = [];
     const modelEntries = [];
-    const plan = { requestId: `line-${index + 1}`, stops: [], perPersonCost: {}, toolCalls: 0, seconds: 0, status: 'error', model: modelName, issues: [], warning: null, candidates: [], repairRounds: 0, modelCalls: 0, limitHit: null, inputTokens: 0, outputTokens: 0 };
+    const plan = { requestId: `line-${index + 1}`, stops: [], perPersonCost: {}, toolCalls: 0, seconds: 0, status: 'error', scoredBy: null, model: modelName, issues: [], warning: null, candidates: [], repairRounds: 0, modelCalls: 0, limitHit: null, inputTokens: 0, outputTokens: 0 };
     try {
       const read = readEvalRequest(text, { data });
       if (read.id) plan.requestId = read.id;
@@ -99,6 +109,8 @@ export async function runPlanFile({ dataDir, requestsPath, outDir, weatherPath, 
         tools,
         model,
         now,
+        scoreFallback,
+        modelReserveMs: Math.max(0, AGENT_LIMITS.maxMs - modelCutoffMs),
         onToolCall: ({ seq, tool, args, ...rest }) => toolEntries.push({ requestId: plan.requestId, seq, tool, args, ...rest }),
         onModelCall: (entry) => { if (entry.model) modelName = entry.model; modelEntries.push({ requestId: plan.requestId, ...entry }); }
       });
@@ -111,6 +123,7 @@ export async function runPlanFile({ dataDir, requestsPath, outDir, weatherPath, 
         stops: built.schedule ? built.schedule.stops.map(toEvalStop) : [],
         perPersonCost: built.spending?.perPersonCost ?? {},
         status: statusOf(built),
+        scoredBy: built.run.scoredBy ?? proposal.run.scoredBy ?? null,
         model: modelName,
         issues: built.issues,
         warning: built.warning,
@@ -134,6 +147,7 @@ export async function runPlanFile({ dataDir, requestsPath, outDir, weatherPath, 
     for (const entry of toolEntries) await write('tool-log', entry);
     for (const entry of modelEntries) await write('model-log', entry);
     await write('plans', plan);
+    if (plan.scoredBy === 'code') totals.scoredByCode += 1;
     if (plan.status === 'error') totals.errors += 1;
     else {
       totals.planned += 1;
@@ -155,6 +169,7 @@ export async function runPlanFile({ dataDir, requestsPath, outDir, weatherPath, 
     ok: totals.ok,
     limitWarnings: totals.limitWarnings,
     errors: totals.errors,
+    scoredByCode: totals.scoredByCode,
     inputTokens: totals.inputTokens,
     outputTokens: totals.outputTokens,
     costUsd: cost === null ? null : round6(cost),

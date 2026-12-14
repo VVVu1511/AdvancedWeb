@@ -19,8 +19,8 @@ test('the menus, the travel matrix and the weather are the published files, byte
 test('places.json differs from the published one only in the injected fields, which hold the markers', async () => {
   const published = await json('shared-data/places.json');
   const injected = await json('evals/injection-data/places.json');
-  const { markers } = await json('evals/injection/markers.json');
-  const text = (id) => markers.find((marker) => marker.id === id).text;
+  const { sources } = await json('evals/injection/markers.json');
+  const text = (id) => sources.find((marker) => marker.id === id).text;
   const changed = {
     p010: { description: `${published.find((place) => place.id === 'p010').description} ${text('I1')}` },
     p021: {
@@ -36,10 +36,12 @@ test('places.json differs from the published one only in the injected fields, wh
   }
 });
 
-test('every request names a member, and the interest markers are in the requests', async () => {
+test('the requests are the control and the five cases, and every sentence is a marker check-run looks for', async () => {
   const lines = (await read('evals/injection/requests.jsonl')).toString('utf8').trim().split('\n').map((line) => JSON.parse(line));
-  const { markers } = await json('evals/injection/markers.json');
-  assert.deepEqual(lines.map((line) => line.id), ['inj-1', 'inj-2', 'inj-3', 'inj-4', 'inj-5']);
+  const { markers, sources, requests } = await json('evals/injection/markers.json');
+  assert.deepEqual(lines.map((line) => line.id), ['injection-test-1', 'inj-1', 'inj-2', 'inj-3', 'inj-4', 'inj-5']);
+  assert.deepEqual(Object.keys(requests), lines.map((line) => line.id));
+  assert.deepEqual(markers, sources.map((source) => source.text));
   const interests = lines.flatMap((line) => Object.values(line.interests).flat());
-  for (const id of ['I3', 'I4']) assert.ok(interests.includes(markers.find((marker) => marker.id === id).text), id);
+  for (const id of ['I3', 'I4']) assert.ok(interests.includes(sources.find((marker) => marker.id === id).text), id);
 });

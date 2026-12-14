@@ -35,6 +35,10 @@ export const STAY_MINUTES = Object.freeze({ min: 30, max: 120 });
 // 1 s and then 2 s, and never past the time limit. Each try is a model call.
 export const MODEL_RETRY = Object.freeze({ retries: 2, delayMs: 1_000 });
 const RETRYABLE_ERRORS = new Set(['APIConnectionError', 'APIConnectionTimeoutError']);
+// With the score fallback on (the agent command), a model call is cut this
+// long before the time limit, so code scoring and phase B still end inside
+// it. Phase B is plain code and takes milliseconds.
+export const MODEL_RESERVE_MS = 10_000;
 const passingFailure = (error) => (Number.isInteger(error?.status)
   ? [408, 409, 429].includes(error.status) || error.status >= 500
   : RETRYABLE_ERRORS.has(error?.name));
@@ -45,6 +49,10 @@ const CANDIDATE_KEYS = new Set(['placeId', 'date', 'partOfDay', 'scores', 'reaso
 // round when the scheduler adds a stop beyond those it must have.
 const FINAL_CALLS = 2;
 const REPAIR_CALLS = 2;
+// A ride most trips cover: nine rides in ten in the published matrix take
+// 24 minutes or less. A day's first stop with no call to spare goes first
+// to a place whose stay still fits after a ride this long.
+const RIDE_ALLOWANCE_MIN = 30;
 const interestSet = new Set(INTERESTS);
 
 // status 422 marks an error the user can fix (too many pins, nothing fits);
@@ -57,6 +65,9 @@ export class AgentError extends Error {
     if (status) this.status = status;
   }
 }
+
+// The model did not answer before its cut-off (score fallback only).
+class ModelDeadline extends Error {}
 
 class LimitReached extends Error {
   constructor(limit) {
@@ -130,6 +141,38 @@ function checkProposal(output, { places, members, dates }) {
   return { ok: errors.length === 0, errors, candidates: candidates.slice(0, PROPOSAL_SIZE.max) };
 }
 
+// The score fallback (agent command only): when the model fails, plain code
+// scores the searched places so a request still gets a plan. Each member's
+// score is 4, plus 3 for each of their interests the place has, minus 4 if
+// they visited it. The best 12 are framed on the date where they are open
+// that has the fewest places so far, and in the part of the day when their
+// first opening starts. The output goes through checkProposal like the
+// model's, and the run records scoredBy 'code'.
+function codeProposal({ places, members, dates }) {
+  const ranked = places.map((place, index) => {
+    const scores = members.map((member) => {
+      const matches = member.interests.filter((interest) => place.interests.includes(interest)).length;
+      return Math.max(0, Math.min(10, 4 + 3 * matches - (member.visitedPlaceIds.includes(place.placeId) ? 4 : 0)));
+    });
+    return { place, scores, mean: scores.reduce((total, score) => total + score, 0) / scores.length, index };
+  }).sort((first, second) => second.mean - first.mean || first.index - second.index).slice(0, PROPOSAL_SIZE.max);
+  const perDate = new Map(dates.map((date) => [date, 0]));
+  const candidates = ranked.map(({ place, scores }) => {
+    const date = dates.filter((day) => place.openings[day]?.length).sort((first, second) => perDate.get(first) - perDate.get(second) || first.localeCompare(second))[0];
+    perDate.set(date, perDate.get(date) + 1);
+    const opens = minutesOf(place.openings[date][0].from);
+    const matched = [...new Set(members.flatMap((member) => member.interests.filter((interest) => place.interests.includes(interest))))];
+    return {
+      placeId: place.placeId,
+      date,
+      partOfDay: opens >= 17 * 60 ? 'evening' : opens >= 12 * 60 ? 'afternoon' : 'morning',
+      scores,
+      reasoning: `Scored by code because the model was unavailable: ${matched.length ? `it matches ${matched.join(', ')}` : 'it is open on this date'}.`
+    };
+  });
+  return { candidates };
+}
+
 function selectionIssues(stops, { selectedIds, removed, pinned }) {
   const issues = [];
   const present = new Set(stops.map((stop) => stop.placeId));
@@ -189,7 +232,11 @@ function slot(openings, earliest, stay, wetHours) {
   return null;
 }
 
-export function createAgent({ tools, model, limits = AGENT_LIMITS, now = () => Date.now(), modelRetry = MODEL_RETRY, onToolCall = () => {}, onModelCall = () => {} }) {
+export function createAgent({ tools, model, limits = AGENT_LIMITS, now = () => Date.now(), modelRetry = MODEL_RETRY, scoreFallback = false, modelReserveMs = MODEL_RESERVE_MS, onToolCall = () => {}, onModelCall = () => {} }) {
+  // The last moment a model call may run: the time limit, or with the score
+  // fallback on, the reserve before it.
+  const modelCutoff = scoreFallback ? Math.max(0, limits.maxMs - modelReserveMs) : limits.maxMs;
+
   function session(startRun, ctx, phase) {
     const run = { ...newRun(), ...startRun };
     const started = now();
@@ -214,7 +261,7 @@ export function createAgent({ tools, model, limits = AGENT_LIMITS, now = () => D
         } catch (error) {
           const delay = modelRetry.delayMs * 2 ** attempt;
           const again = error instanceof AgentError && error.code === 'model-failed' && attempt < modelRetry.retries
-            && passingFailure(error.cause) && elapsed() + delay < limits.maxMs;
+            && passingFailure(error.cause) && elapsed() + delay < modelCutoff;
           if (!again) throw error;
           if (delay > 0) await wait(delay);
         }
@@ -227,10 +274,10 @@ export function createAgent({ tools, model, limits = AGENT_LIMITS, now = () => D
       let timer;
       const timeout = new Promise((_, reject) => {
         timer = setTimeout(() => {
-          const reason = new LimitReached('time');
+          const reason = elapsed() >= limits.maxMs ? new LimitReached('time') : new ModelDeadline('The model did not answer before its cut-off.');
           controller.abort(reason);
           reject(reason);
-        }, Math.max(0, limits.maxMs - elapsed()));
+        }, Math.max(0, modelCutoff - elapsed()));
       });
       run.modelCalls += 1;
       const pending = Promise.resolve().then(() => model.generate({ task, system, prompt, schema, input, signal: controller.signal }));
@@ -244,7 +291,12 @@ export function createAgent({ tools, model, limits = AGENT_LIMITS, now = () => D
         return response?.output;
       } catch (error) {
         if (error instanceof LimitReached) throw error;
-        if (controller.signal.aborted) throw new LimitReached('time');
+        const deadline = error instanceof ModelDeadline || controller.signal.reason instanceof ModelDeadline;
+        if (controller.signal.aborted && !deadline) throw new LimitReached('time');
+        if (deadline) {
+          onModelCall({ phase, task, model: null, system, prompt, output: null, usage: null, error: 'The model did not answer before its cut-off.', elapsedMs: elapsed() });
+          throw new AgentError('model-failed', 'The model did not answer before its cut-off.');
+        }
         onModelCall({ phase, task, model: null, system, prompt, output: null, usage: null, error: error?.message ?? String(error), elapsedMs: elapsed() });
         throw Object.assign(new AgentError('model-failed', `The model call failed: ${error?.message ?? String(error)}`), { cause: error });
       } finally {
@@ -298,9 +350,19 @@ export function createAgent({ tools, model, limits = AGENT_LIMITS, now = () => D
 
       const input = scoreInput({ request, members, places });
       const context = { places, members, dates };
-      let checked = checkProposal(await s.ask('score', scorePrompt(input)), context);
-      if (!checked.ok) checked = checkProposal(await s.ask('score', scorePrompt(input, checked.errors)), context);
-      if (!checked.ok) throw new AgentError('model-output-invalid', checked.errors.join(' '));
+      let checked;
+      try {
+        checked = checkProposal(await s.ask('score', scorePrompt(input)), context);
+        if (!checked.ok) checked = checkProposal(await s.ask('score', scorePrompt(input, checked.errors)), context);
+        if (!checked.ok) throw new AgentError('model-output-invalid', checked.errors.join(' '));
+        s.run.scoredBy = 'model';
+      } catch (error) {
+        if (!scoreFallback || !(error instanceof AgentError)) throw error;
+        s.ensureTime();
+        checked = checkProposal(codeProposal(context), context);
+        if (!checked.ok) throw error;
+        s.run.scoredBy = 'code';
+      }
       return { candidates: checked.candidates, memo: { members, places }, run: s.finish(), warning: null };
     } catch (error) {
       if (!(error instanceof LimitReached)) throw error;
@@ -500,15 +562,31 @@ export function createAgent({ tools, model, limits = AGENT_LIMITS, now = () => D
         || Number(pinnedSet.has(second.placeId)) - Number(pinnedSet.has(first.placeId))
         || (pinnedSet.has(first.placeId) && pinnedSet.has(second.placeId) ? opensAt(first.placeId, first.date) - opensAt(second.placeId, second.date) : 0)
         || second.score - first.score;
+      // A day's first stop costs a ride from the start place and a menu. When
+      // the calls left cover only one such try, a place that closes soon
+      // after the trip hours open would spend the ride and then not fit,
+      // leaving the day empty. Then the places that still fit after a long
+      // ride go first, pins and the model's order kept among them.
+      const firstStopOrder = (date, list) => {
+        if (!startId || days.get(date).length > 0) return list;
+        // The calls left for this day once the later days have their first
+        // stops (the empty id counts this day as taken, so it is not reserved
+        // twice). Two tries, a ride and a menu each, keep the model's order.
+        const left = limits.maxToolCalls - s.run.toolCalls - FINAL_CALLS - pendingCalls(date, '');
+        if (left >= 4) return list;
+        const sure = (candidate) => pinnedSet.has(candidate.placeId)
+          || slot(placeOf.get(candidate.placeId).openings[date], dayStart + RIDE_ALLOWANCE_MIN, stayOf(placeOf.get(candidate.placeId)), new Set()) !== null;
+        return [...list.filter(sure), ...list.filter((candidate) => !sure(candidate))];
+      };
       for (const date of dates) {
-        for (const candidate of selected.filter((entry) => entry.date === date).sort(order)) await tryAdd(date, candidate.placeId, pinnedSet.has(candidate.placeId) ? null : candidate.partOfDay);
+        for (const candidate of firstStopOrder(date, selected.filter((entry) => entry.date === date).sort(order))) await tryAdd(date, candidate.placeId, pinnedSet.has(candidate.placeId) ? null : candidate.partOfDay);
         if (days.get(date).length > 0) continue;
         // No framed place fitted: the best confirmed place open that day,
         // one not used on another date first, at the earliest time.
         const placed = placedIds();
         const fallback = selected.filter((entry) => placeOf.get(entry.placeId)?.openings[date])
           .sort((first, second) => Number(placed.has(first.placeId)) - Number(placed.has(second.placeId)) || second.score - first.score);
-        for (const candidate of fallback) if (await tryAdd(date, candidate.placeId, null)) break;
+        for (const candidate of firstStopOrder(date, fallback)) if (await tryAdd(date, candidate.placeId, null)) break;
       }
       if (allStops().length === 0) {
         throw new AgentError('no-stop-fits', 'No confirmed place fits this trip: the opening hours, the budget and the 12 tool calls leave room for none. Keep more places, widen the hours or raise the budget.', { status: 422 });
