@@ -42,7 +42,7 @@ Bản sửa gồm hai commit:
 ## Vũ (chủ repo) cần làm, Thái không có quyền admin
 
 1. **Thêm secret `ANTHROPIC_API_KEY`** (Settings → Secrets and variables → Actions). Nên dùng key riêng cho CI, có đặt giới hạn chi tiêu. Mỗi lần chạy gate có 6 plan, khoảng $0.36.
-2. **Thêm required check vào ruleset `main`**: Settings → Rules → `main` → *Require status checks to pass* → thêm `PA04 test` (tên job trong workflow). Ruleset này đã đòi 1 review, nhưng danh sách check bắt buộc đang rỗng, nên gate đỏ vẫn chưa chặn được merge. Nên bỏ `squash` và `rebase` khỏi các cách merge được phép, chỉ giữ `merge`, đúng luật repo.
+2. **Bắt buộc check `PA04 test` trên `main`.** Đã có: branch protection của `main` bắt buộc `PA02 lint`, `PA02 format check`, `PA02 typecheck`, `PA02 test`, `PA03 test` và `PA04 test`. Ruleset tên `main` (id 28051855) thực ra áp dụng cho `refs/heads/feature/ai-travel-planner`, không phải `main`. Ghi chú trước đây nói ruleset của `main` chưa có check bắt buộc là đọc nhầm.
 
 ## Trình tự còn lại
 
