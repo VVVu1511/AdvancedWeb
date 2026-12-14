@@ -68,9 +68,10 @@ experiment runs, `REPORT.md`, `slides.pdf`, and measured results exist.
 - `agents/cards/order.json`, `rogue.json`: A2A v1.0 Agent Cards, validated by
   unit tests.
 
-- `tests/test_vu_components.py`: 17 unit tests covering fault schedule,
+- `tests/test_vu_components.py`: 36 unit tests covering fault schedule,
   all fault types (L1, L2, L3, F1_written, F1_unwritten, F2), normal order write,
-  DB reset/dump/dump_json, extract_order validation, Agent Card parsing.
+  DB reset/dump/dump_json, extract_order validation, Agent Card parsing,
+  delivery_action, and generate(mix=) validation.
 
 **Missing before final claim:**
 
@@ -119,7 +120,7 @@ measurement has been produced.
 | `infra/orders_db/app.py` | Implemented | FastAPI read API, /health, /orders, /reset, /dump, port 8101 |
 | `infra/faults/schedule.py` | Implemented | generate(seed, rate), load(path), 6 fault labels |
 | `infra/fault_proxy/app.py` | Implemented | F1 delivery_action, forward_then_drop / drop_before_delivery, port 8104 |
-| `tests/test_vu_components.py` | Implemented | 17 unit tests (was 8, +9 regression/edge-case tests) |
+| `tests/test_vu_components.py` | Implemented | 36 unit tests covering fault schedule, all fault types, order write, DB ops, extract_order, Agent Cards, delivery_action, and generate(mix=) validation |
 | `docs/VU_HANDOFF.md` | Existing | Documents handoff status, integration blockers, AI-LOG, self-assessment |
 | `docs/VU_REPORT_SECTIONS.md` | Existing | Draft §Setup + §Held fixed |
 | `AI-LOG.md` | Created | Vũ entries: tool, parts, 9 Changed, 5 Rejected |
