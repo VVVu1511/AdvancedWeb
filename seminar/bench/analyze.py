@@ -15,9 +15,11 @@ Usage (from ``seminar/``)::
 Outputs: ``summary.md`` (tables), ``analysis.json`` (the same numbers, for
 slides), and ``figures/*.png`` when matplotlib is installed.
 
-The script exits with status 1 when the logs cannot back a report: a seed
-whose trust and verify runs saw different fault schedules, a seed run under
-only one policy, or a stored ``summary.json`` that disagrees with its logs.
+The script exits with status 1 when the logs cannot back a report
+(CONTRACTS.md §7.1): unpaired or differently scheduled runs, a trust baseline
+that read the DB, labels that contradict the verdict or the DB, faults that
+differ from the schedule, runs from different or uncommitted code, or a
+stored ``summary.json`` that disagrees with its logs.
 """
 
 from __future__ import annotations
@@ -37,6 +39,11 @@ SCHEMA = "a2a-trust-or-verify/summary/v1"
 POLICIES = ("trust", "verify")
 LABELS = ("correct", "silent_wrong", "loud_fail", "false_alarm")
 COUNTED = (*LABELS, "duplicate")
+LIES = ("L1", "L2", "L3")  # faults where the agent claims work it did not do
+# What the orchestrator said -> the labels that are possible (PLAN.md §1.4).
+VERDICT_LABELS = {"success": ("correct", "silent_wrong"), "failure": ("loud_fail", "false_alarm")}
+EVENT_FIELDS = ("run", "seed", "policy", "task_id", "fault", "warmup", "latency_ms", "a2a_calls",
+                "db_reads", "orchestrator_verdict", "window_ms", "fault_rate")
 HEADLINE_WINDOW_MS = 300
 HEADLINE_FAULT_RATE = 0.2
 
@@ -46,6 +53,7 @@ METRICS: tuple[tuple[str, str, str], ...] = (
     ("per_100.duplicate", "Duplicate orders", "per 100 tasks"),
     ("per_100.false_alarm", "False alarms", "per 100 tasks"),
     ("per_100.loud_fail", "Reported failures", "per 100 tasks"),
+    ("lies_caught_pct", "Injected lies caught (L1–L3)", "%"),
     ("correct_pct", "Correct", "%"),
     ("latency_p50", "Latency p50", "ms"),
     ("latency_p95", "Latency p95", "ms"),
@@ -102,20 +110,26 @@ def summarize_run(run_dir: str | Path) -> dict[str, Any]:
             raise AnalysisError(f"{run_dir}: missing {path.name}")
 
     events = read_jsonl(events_path)
-    required = ("run", "seed", "policy", "task_id", "warmup", "latency_ms", "a2a_calls", "db_reads")
     for number, event in enumerate(events, 1):
-        _require(event, required, f"{events_path}:{number}")
+        _require(event, EVENT_FIELDS, f"{events_path}:{number}")
     counted = [event for event in events if not event["warmup"]]
     if not counted:
         raise AnalysisError(f"{events_path}: no counted (non-warm-up) tasks")
 
     first = counted[0]
-    for field in ("run", "seed", "policy"):
-        values = {event[field] for event in events}
+    for field in ("run", "seed", "policy", "window_ms", "fault_rate"):
+        values = {json.dumps(event[field]) for event in events}
         if len(values) != 1:
-            raise AnalysisError(f"{events_path}: one run must have one {field}, found {sorted(map(str, values))}")
+            raise AnalysisError(f"{events_path}: one run must have one {field}, found {sorted(values)}")
     if first["policy"] not in POLICIES:
         raise AnalysisError(f"{events_path}: unknown policy {first['policy']!r}")
+
+    try:
+        schedule = json.loads(schedule_path.read_text(encoding="utf-8"))
+    except json.JSONDecodeError as error:
+        raise AnalysisError(f"{schedule_path}: not valid JSON ({error.msg})") from error
+    if not isinstance(schedule, dict):
+        raise AnalysisError(f"{schedule_path}: must be an object {{task_id: fault}}")
 
     labels = {row["task_id"]: row for row in read_jsonl(classified_path)}
     counted_ids = [event["task_id"] for event in counted]
@@ -126,24 +140,58 @@ def summarize_run(run_dir: str | Path) -> dict[str, Any]:
     if stray:
         raise AnalysisError(f"{classified_path}: labels for tasks that are not counted, e.g. {stray[0]}")
 
+    # Invariants that catch a broken orchestrator, classifier or fault injector
+    # before its numbers reach a slide (CONTRACTS.md §7.1).
+    problems: list[str] = []
+    if first["policy"] == "trust":
+        readers = [event["task_id"] for event in events if event["db_reads"]]
+        if readers:
+            problems.append(f"the trust baseline read the DB in {len(readers)} task(s), e.g. {readers[0]}: "
+                            "baseline and change would differ in more than one thing")
+
     counts = {name: 0 for name in COUNTED}
     by_fault: dict[str, dict[str, int]] = defaultdict(lambda: defaultdict(int))
+    lies = caught = 0
     for event in counted:
-        row = labels[event["task_id"]]
+        task_id = event["task_id"]
+        row = labels[task_id]
         label = row.get("label")
+        verdict = event["orchestrator_verdict"]
+        fault = event["fault"]
         if label not in LABELS:
-            raise AnalysisError(f"{classified_path}: task {event['task_id']} has unknown label {label!r}")
+            problems.append(f"task {task_id}: unknown label {label!r}")
+            continue
+        if verdict not in VERDICT_LABELS:
+            problems.append(f"task {task_id}: unknown orchestrator_verdict {verdict!r}")
+            continue
+        if label not in VERDICT_LABELS[verdict]:
+            problems.append(f"task {task_id}: label {label} contradicts orchestrator_verdict {verdict}")
+        if fault != schedule.get(task_id, "none"):
+            problems.append(f"task {task_id}: event fault {fault!r} but fault_schedule.json says {schedule.get(task_id, 'none')!r}")
+        if "fault" in row and row["fault"] != fault:
+            problems.append(f"task {task_id}: classified fault {row['fault']!r} but event fault {fault!r}")
+        if "db_orders" in row:
+            orders = row["db_orders"]
+            if bool(row.get("duplicate")) != (orders > 1):
+                problems.append(f"task {task_id}: duplicate={row.get('duplicate')} but db_orders={orders}")
+            if label in ("correct", "false_alarm") and orders != 1:
+                problems.append(f"task {task_id}: {label} needs exactly one DB order, found {orders}")
         counts[label] += 1
-        fault = row.get("fault", event.get("fault", "none"))
         by_fault[fault][label] += 1
         if row.get("duplicate"):
             counts["duplicate"] += 1
             by_fault[fault]["duplicate"] += 1
+        if fault in LIES:
+            lies += 1
+            caught += verdict == "failure"
+    if problems:
+        more = f" (and {len(problems) - 5} more)" if len(problems) > 5 else ""
+        raise AnalysisError(f"{run_dir}: logs are inconsistent: " + "; ".join(problems[:5]) + more)
 
     n = len(counted)
     latencies = [float(event["latency_ms"]) for event in counted]
     waits = [float(event["verify_wait_ms"]) for event in counted if event.get("verify_wait_ms")]
-    schedule_bytes = schedule_path.read_bytes()
+    env = _read_env(run_dir)
 
     return {
         "schema": SCHEMA,
@@ -164,10 +212,30 @@ def summarize_run(run_dir: str | Path) -> dict[str, Any]:
         "a2a_calls_mean": round(statistics.fmean(event["a2a_calls"] for event in counted), 4),
         "db_reads_mean": round(statistics.fmean(event["db_reads"] for event in counted), 4),
         "verify_wait_ms_mean": round(statistics.fmean(waits), 3) if waits else None,
+        "verify_waited_tasks": len(waits),
+        "lies_injected": lies,
+        "lies_caught_pct": round(100 * caught / lies, 4) if lies else None,
         "payload_to_rogue": sum(1 for event in counted if event.get("routed_to") == "rogue"),
         "by_fault": {fault: dict(sorted(cells.items())) for fault, cells in sorted(by_fault.items())},
-        "fault_schedule_sha256": hashlib.sha256(schedule_bytes).hexdigest(),
+        # Hash of the parsed schedule, so formatting differences do not break pairing.
+        "fault_schedule_sha256": hashlib.sha256(json.dumps(schedule, sort_keys=True, separators=(",", ":")).encode()).hexdigest(),
+        "code_commit": env.get("commit"),
+        "code_dirty": env.get("dirty"),
     }
+
+
+def _read_env(run_dir: Path) -> dict[str, Any]:
+    """env.json (CONTRACTS.md §5.2): which code and machine produced the run."""
+    path = run_dir / "env.json"
+    if not path.is_file():
+        return {}
+    try:
+        env = json.loads(path.read_text(encoding="utf-8"))
+    except json.JSONDecodeError as error:
+        raise AnalysisError(f"{path}: not valid JSON ({error.msg})") from error
+    if not isinstance(env, dict):
+        raise AnalysisError(f"{path}: must be a JSON object")
+    return env
 
 
 def write_run_summary(run_dir: str | Path) -> dict[str, Any]:
@@ -195,15 +263,22 @@ def _differences(stored: Any, fresh: Any, path: str = "") -> list[str]:
 # Across runs.
 # --------------------------------------------------------------------------
 
-def metric(summary: dict[str, Any], key: str) -> float:
+def metric(summary: dict[str, Any], key: str) -> float | None:
     value: Any = summary
     for part in key.split("."):
         value = value[part]
-    return float(value)
+    return None if value is None else float(value)
 
 
-def spread(values: list[float]) -> dict[str, float]:
-    """Median, min, max and inclusive quartiles of one metric over the seeds."""
+def spread(values: list[float | None]) -> dict[str, float] | None:
+    """Median, min, max and inclusive quartiles of one metric over the seeds.
+
+    ``None`` values (a metric that does not apply to a run, such as lies caught
+    at fault rate 0) are left out; all-``None`` gives ``None``.
+    """
+    values = [value for value in values if value is not None]
+    if not values:
+        return None
     if len(values) >= 2:
         q1, _, q3 = statistics.quantiles(values, n=4, method="inclusive")
     else:
@@ -241,6 +316,17 @@ def condition(summary: dict[str, Any]) -> tuple[Any, Any]:
     return summary["window_ms"], summary["fault_rate"]
 
 
+def check_code_version(runs: list[dict[str, Any]]) -> list[str]:
+    """Every measured run must come from one committed version of the code (PLAN.md §4)."""
+    measured = [run for run in runs if not run["synthetic"]]
+    problems = [f"{run['_dir']}: no env.json with a commit hash" for run in measured if not run["code_commit"]]
+    problems += [f"{run['_dir']}: measured from uncommitted changes (env.json dirty=true)" for run in measured if run["code_dirty"]]
+    commits = sorted({run["code_commit"] for run in measured if run["code_commit"]})
+    if len(commits) > 1:
+        problems.append(f"runs come from {len(commits)} code versions {commits}: re-run all of them on one version")
+    return problems
+
+
 def check_pairing(runs: list[dict[str, Any]]) -> list[str]:
     """Each seed must run under both policies with the same fault schedule."""
     problems = []
@@ -259,6 +345,9 @@ def check_pairing(runs: list[dict[str, Any]]) -> list[str]:
             problems.append(f"{where}: trust and verify saw different fault schedules")
         elif pair["trust"]["tasks"] != pair["verify"]["tasks"]:
             problems.append(f"{where}: trust counted {pair['trust']['tasks']} tasks, verify {pair['verify']['tasks']}")
+        elif pair["trust"]["payload_to_rogue"] != pair["verify"]["payload_to_rogue"]:
+            problems.append(f"{where}: the router sent {pair['trust']['payload_to_rogue']} payloads to the rogue agent under trust "
+                            f"but {pair['verify']['payload_to_rogue']} under verify; routing must not depend on the policy")
     return problems
 
 
@@ -272,23 +361,41 @@ def aggregate(runs: list[dict[str, Any]]) -> dict[tuple[Any, Any], dict[str, Any
         result[cond] = {}
         for policy, policy_runs in by_policy.items():
             policy_runs.sort(key=lambda run: run["seed"])
-            result[cond][policy] = {
-                key: {
-                    **spread([metric(run, key) for run in policy_runs]),
+            result[cond][policy] = {}
+            for key, _, _ in METRICS:
+                stats = spread([metric(run, key) for run in policy_runs])
+                result[cond][policy][key] = None if stats is None else {
+                    **stats,
                     "per_seed": [
                         {"seed": run["seed"], "value": metric(run, key), "source": run["_dir"]}
                         for run in policy_runs
                     ],
                 }
-                for key, _, _ in METRICS
-            }
             by_fault: dict[str, dict[str, int]] = defaultdict(lambda: defaultdict(int))
             for run in policy_runs:
                 for fault, cells in run["by_fault"].items():
                     for label, count in cells.items():
                         by_fault[fault][label] += count
             result[cond][policy]["_by_fault_total"] = {fault: dict(cells) for fault, cells in by_fault.items()}
+        if all(policy in by_policy for policy in POLICIES):
+            result[cond]["_paired"] = paired_differences(by_policy["trust"], by_policy["verify"])
     return result
+
+
+def paired_differences(trust_runs: list[dict[str, Any]], verify_runs: list[dict[str, Any]]) -> dict[str, Any]:
+    """verify − trust for each seed, then its spread: the change with its own spread."""
+    verify_by_seed = {run["seed"]: run for run in verify_runs}
+    paired: dict[str, Any] = {}
+    for key, _, _ in METRICS:
+        per_seed = []
+        for run in trust_runs:
+            other = verify_by_seed.get(run["seed"])
+            before, after = metric(run, key), metric(other, key) if other else None
+            if before is not None and after is not None:
+                per_seed.append({"seed": run["seed"], "value": after - before})
+        stats = spread([item["value"] for item in per_seed])
+        paired[key] = {**stats, "per_seed": per_seed} if stats else None
+    return paired
 
 
 # --------------------------------------------------------------------------
@@ -303,8 +410,16 @@ def fmt(value: float) -> str:
     return f"{value:.1f}" if abs(value) >= 10 else f"{value:.2f}"
 
 
-def fmt_spread(stats: dict[str, Any]) -> str:
-    return f"**{fmt(stats['median'])}** [{fmt(stats['min'])}–{fmt(stats['max'])}] (IQR {fmt(stats['q1'])}–{fmt(stats['q3'])})"
+def fmt_range(low: float, high: float) -> str:
+    # "-14–-3" is hard to read; use "to" once a bound is negative.
+    joiner = " to " if min(low, high) < 0 else "–"
+    return f"{fmt(low)}{joiner}{fmt(high)}"
+
+
+def fmt_spread(stats: dict[str, Any] | None) -> str:
+    if stats is None:
+        return "–"
+    return f"**{fmt(stats['median'])}** [{fmt_range(stats['min'], stats['max'])}] (IQR {fmt_range(stats['q1'], stats['q3'])})"
 
 
 def rel(path: Path, base: Path) -> str:
@@ -337,12 +452,15 @@ def render_markdown(runs: list[dict[str, Any]], agg: dict[tuple[Any, Any], Any],
         "# Results summary",
         "",
         "Generated by `python -m bench.analyze` from the logs listed at the end. Do not edit by hand.",
-        "Each cell: **median** [min–max] (IQR Q1–Q3) over the seeds; the change column is",
-        "median(verify) − median(trust).",
+        "Each cell: **median** [min–max] (IQR Q1–Q3) over the seeds. The change column is",
+        "verify − trust computed per seed (same seed, same fault schedule), then its",
+        "median [min–max] over the seeds.",
+        "",
+        f"Code version: {code_version(runs)}",
         "",
         f"## Headline: W = {head[0]} ms, fault rate {head[1]}",
         "",
-        "| Metric | Unit | trust | verify | Change |",
+        "| Metric | Unit | trust | verify | Change (verify − trust) |",
         "|---|---|---|---|---|",
     ]
     cell = agg[head]
@@ -350,12 +468,14 @@ def render_markdown(runs: list[dict[str, Any]], agg: dict[tuple[Any, Any], Any],
         if not all(policy in cell for policy in POLICIES):
             break
         trust, verify = cell["trust"][key], cell["verify"][key]
-        lines.append(f"| {label} | {unit} | {fmt_spread(trust)} | {fmt_spread(verify)} | {fmt(verify['median'] - trust['median'])} |")
+        change = cell["_paired"][key]
+        change_text = "–" if change is None else f"**{fmt(change['median'])}** [{fmt_range(change['min'], change['max'])}]"
+        lines.append(f"| {label} | {unit} | {fmt_spread(trust)} | {fmt_spread(verify)} | {change_text} |")
 
     lines += ["", f"### Per seed: {METRICS[0][1].lower()} ({METRICS[0][2]})", "", "| Seed | trust | verify | Logs |", "|---|---|---|---|"]
     by_seed: dict[int, dict[str, Any]] = defaultdict(dict)
     for policy in POLICIES:
-        for item in cell.get(policy, {}).get(HEADLINE_METRIC, {}).get("per_seed", []):
+        for item in (cell.get(policy, {}).get(HEADLINE_METRIC) or {}).get("per_seed", []):
             by_seed[item["seed"]][policy] = item
     for seed in sorted(by_seed):
         row = by_seed[seed]
@@ -399,6 +519,13 @@ def render_markdown(runs: list[dict[str, Any]], agg: dict[tuple[Any, Any], Any],
     return "\n".join(lines) + "\n"
 
 
+def code_version(runs: list[dict[str, Any]]) -> str:
+    commits = sorted({run["code_commit"] for run in runs if run["code_commit"]})
+    if not commits:
+        return "not recorded (no env.json)"
+    return ", ".join(f"`{commit}`" for commit in commits)
+
+
 def to_json(runs: list[dict[str, Any]], agg: dict[tuple[Any, Any], Any], base: Path) -> dict[str, Any]:
     def clean(value: Any) -> Any:
         if isinstance(value, Path):
@@ -412,6 +539,7 @@ def to_json(runs: list[dict[str, Any]], agg: dict[tuple[Any, Any], Any], base: P
     head = headline_condition(agg)
     return {
         "synthetic": any(run["synthetic"] for run in runs),
+        "code_version": code_version(runs),
         "headline_condition": {"window_ms": head[0], "fault_rate": head[1]},
         "conditions": [
             {"window_ms": cond[0], "fault_rate": cond[1], "policies": clean(cell)}
@@ -449,7 +577,7 @@ def draw_figures(runs: list[dict[str, Any]], agg: dict[tuple[Any, Any], Any], ou
 
     def logs_of(conds: list[tuple[Any, Any]]) -> str:
         dirs = [item["source"] for cond in conds for policy in POLICIES
-                for item in agg[cond].get(policy, {}).get(HEADLINE_METRIC, {}).get("per_seed", [])]
+                for item in (agg[cond].get(policy, {}).get(HEADLINE_METRIC) or {}).get("per_seed", [])]
         root = Path(os.path.commonpath([str(d) for d in dirs]))
         return f"{rel(root, base)}/**/events.jsonl + classified.jsonl ({len(dirs)} runs)"
 
@@ -460,7 +588,9 @@ def draw_figures(runs: list[dict[str, Any]], agg: dict[tuple[Any, Any], Any], ou
             if policy not in cell:
                 continue
             stats = cell[policy][key]
-            ys = [item["value"] for item in stats["per_seed"]]
+            if stats is None:
+                continue
+            ys = [item["value"] for item in stats["per_seed"] if item["value"] is not None]
             xs = [index + (i - (len(ys) - 1) / 2) * 0.06 for i in range(len(ys))]
             ax.scatter(xs, ys, color=colours[policy], alpha=0.6, s=40, zorder=3)
             ax.hlines(stats["median"], index - 0.3, index + 0.3, color=colours[policy], linewidth=4, zorder=4)
@@ -509,9 +639,9 @@ def draw_figures(runs: list[dict[str, Any]], agg: dict[tuple[Any, Any], Any], ou
 
 def analyze(results: Path, out: Path, figures: bool = True) -> dict[str, Any]:
     runs = load_runs(results)
-    problems = check_pairing(runs)
+    problems = check_pairing(runs) + check_code_version(runs)
     if problems:
-        raise AnalysisError("runs are not paired:\n  - " + "\n  - ".join(problems))
+        raise AnalysisError("the runs cannot back a report:\n  - " + "\n  - ".join(problems))
     agg = aggregate(runs)
     base = results.resolve().parent  # paths in the outputs read like results/trust/1/
     out.mkdir(parents=True, exist_ok=True)

@@ -145,6 +145,9 @@ def write_run(run_dir: Path, policy: str, seed: int, tasks: int, warmup: int, wi
     for name, rows in (("events.jsonl", events), ("classified.jsonl", classified)):
         (run_dir / name).write_text("".join(json.dumps(row) + "\n" for row in rows), encoding="utf-8")
     (run_dir / "db_dump.json").write_text(json.dumps(dump) + "\n", encoding="utf-8")
+    env = {"commit": "synthetic", "dirty": False, "synthetic": True, "seed": seed, "policy": policy,
+           "window_ms": window, "fault_rate": rate, "tasks": tasks, "warmup": warmup}
+    (run_dir / "env.json").write_text(json.dumps(env, indent=2) + "\n", encoding="utf-8")
 
 
 def write_results(root: Path, seeds: range = range(1, 6), tasks: int = 200, warmup: int = 10,
