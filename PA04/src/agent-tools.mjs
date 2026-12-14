@@ -180,6 +180,18 @@ export function createTools({ data, profiles, groupMembers, weather, validatePla
     return userIds.map((userId, index) => ({ userId, label: labels[index] }));
   }
 
+  // Whether the session could pay for the place's cheapest item at all: per
+  // person against the amount or the lowest cap, and for the whole party
+  // against the group total. The same limits as compute_cost.
+  function affordable(place, ctx) {
+    if (!validateBudget(ctx.budget).ok) return true;
+    const prices = data.menuOf(place.id).map((item) => item.price_vnd);
+    if (prices.length === 0) return true;
+    const { perPersonLimitVnd, groupTotalLimitVnd, partySize } = computeSpending({ stops: [], data, budget: ctx.budget });
+    const cheapest = Math.min(...prices);
+    return cheapest <= perPersonLimitVnd && cheapest * partySize <= groupTotalLimitVnd;
+  }
+
   function sessionBudget(ctx) {
     if (!validateBudget(ctx.budget).ok) throw new ToolError('forbidden', 'The session has no valid budget for this trip.');
     return ctx.budget;
@@ -223,6 +235,7 @@ export function createTools({ data, profiles, groupMembers, weather, validatePla
         if (district !== undefined && !districtMatches(place.district, district)) continue;
         if (setting !== undefined && place.indoor_outdoor !== setting) continue;
         if (priceLevel !== undefined && place.price_level > priceLevel) continue;
+        if (!affordable(place, ctx)) continue;
         let extra = { openingHours: structuredClone(place.opening_hours) };
         if (date !== undefined) {
           if (time !== undefined && !isOpenAt(place.opening_hours, instantOf(date, time))) continue;

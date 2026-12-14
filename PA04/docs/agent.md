@@ -16,7 +16,7 @@ Why this design:
 | Phase | Step | Tool calls |
 | --- | --- | --- |
 | A, candidates | `get_profile { member }` for the user who asks | 1 |
-| | `search_places { date }` for each trip date: places open that day inside the trip hours, best match to the party's interests first, at most 20 | 1 per date |
+| | `search_places { date }` for each trip date: places open that day inside the trip hours that the budget can pay for, best match to the party's interests first, at most 20 | 1 per date |
 | | model **score**: a score from 0 to 10 per member, a date and a part of the day (morning, afternoon, evening) for 8 to 12 places | 0 |
 | *(user confirms: remove or pin)* | | |
 | B, schedule | the pinned places' `get_menu { place }` first, so their money is kept | 1 per pin |
@@ -29,6 +29,10 @@ Why this design:
 **Pins and the budget.** Before phase B calls a tool, it checks that every pin fits with a stop on every day. If they do not, the user gets `422` `schedule-not-possible` (code `too-many-pins`), naming how many stops the trip has room for, and the draft stays in candidate review so they can pin fewer. With no start place, the calls hold 4 pins on a one-day trip, 3 on two days and 2 on three days, if their opening hours allow. If no confirmed place fits at all, the code is `no-stop-fits`.
 
 **Placing a stop.** A stay is the place's typical duration, at most two hours and at least 30 minutes, inside one opening period of that day (the search clips the periods to the trip hours). It starts no earlier than the ride from the previous stop, or from the start place at the day start, and no earlier than the part of the day the model chose (afternoon 12:00, evening 17:00), unless only an earlier time fits. An outdoor stop keeps out of every hour above 60% rain. Money is checked with the code behind `compute_cost` (C2) before the stop is kept. When no framed place fits a date, the best confirmed place open that day is placed at the earliest time, so no day is empty.
+
+**A day's first stop with no call to spare (PA#4).** Three evenings from a start place leave phase B six calls: the two final checks and a ride and a menu for each day's first stop. If a day's first try is a place that closes soon after the trip hours open, the ride is fetched, the stay no longer fits, and the day has no call left. So when the calls left for a day's first stop cover only one try, the places whose stay still fits after a 30-minute ride go first (nine rides in ten in the published matrix take 24 minutes or less); pins and the model's order are kept among them. `test/first-stop.test.mjs`.
+
+**The model fails (PA#4, agent command only).** A model error, an answer refused after one retry, or a call still running at 45 seconds (`CLI_MODEL_CUTOFF_MS`; one call takes 11 to 16 seconds on the dev set, and the held-out run is timed) hands the scoring to plain code (`codeProposal`): per member 4, plus 3 for each of their interests the place has, minus 4 for a place they visited; the best 12, each framed on the open date with the fewest places so far. Its output goes through the same check as the model's, and phase B is unchanged, so the plan still goes through `compute_cost` and `validate_plan`. The run, the plan line and `summary.json` (`scoredByCode`) say so. The web app keeps this off: there a failed model call is still a `502` the user can retry. `--no-fallback` turns it off in the command. `test/model-failure.test.mjs`.
 
 ## Modules
 
@@ -52,7 +56,7 @@ Why this design:
 | Tool | Arguments | Result |
 | --- | --- | --- |
 | `get_profile` | `member` | That member's interests and visited places. Members are labels of the session's party: `me` alone, `m1`, `m2`… in group order in the app, the request's member ids in the agent command. Never account ids or names. |
-| `search_places` | `type`, `district`, `setting` (`indoor` or `outdoor`), `date`, `time`, `priceLevel` (1–4, at most), all optional | Eligible places, best match to the session's interests first, at most 20, with `total`. With a `date`: only places open that day inside the trip hours, with their `openings` as `HH:MM` periods; with a `time` too, places open then. District matching ignores case and Vietnamese marks. |
+| `search_places` | `type`, `district`, `setting` (`indoor` or `outdoor`), `date`, `time`, `priceLevel` (1–4, at most), all optional | Eligible places the session's budget can pay for (the cheapest item within the amount or the lowest cap, and, times the party size, within the group total), best match to the session's interests first, at most 20, with `total`. With a `date`: only places open that day inside the trip hours, with their `openings` as `HH:MM` periods; with a `time` too, places open then. District matching ignores case and Vietnamese marks. |
 | `get_menu` | `place` | `items: [{ item, name, kind, priceVnd }]`. |
 | `get_travel_time` | `from`, `to` | `minutes`, in that direction: the matrix is not symmetric. Any place in the matrix, the start place too. |
 | `get_weather` | `date`, `hour` (0–23) | `rain: [{ hour, percent }]` for the hours with a forecast, `holiday`, `forecast` (whether there is one), and the 60% threshold. |
@@ -94,16 +98,17 @@ Every tool call and model call is logged on the server's standard output as one 
 - **Model:** Claude Opus 5.5 (`claude-opus-5-5`), through the official Anthropic SDK (`@anthropic-ai/sdk`). Override it with the `ATP_MODEL` environment variable or `--model`.
 - **Output:** the call asks for JSON that matches the score schema (`output_config.format`), at `effort: "medium"`, with server-side refusal fallbacks.
 - **Key:** `ANTHROPIC_API_KEY`, read by the SDK on the server, at the first call. It is never in the browser, a log, a prompt or the repository.
+- **Host and proxy (PA#4):** the model host is `api.anthropic.com`. When `HTTPS_PROXY` or `HTTP_PROXY` (or the lower-case forms) is set, the call goes through that proxy (undici's `EnvHttpProxyAgent`, `NO_PROXY` honoured); Node's own `fetch` would ignore it. `test/model-proxy.test.mjs` checks this with a local proxy and a `.invalid` host, so no test reaches the network.
 - **Prompts:** they contain only members by label with their interests and visited places, and checked places. `test/agent.test.mjs`, `test/agent-service.test.mjs` and `test/plan-cli.test.mjs` check that no user id, group id or email reaches a prompt.
 
-**Cost of one plan (measured).** Claude Opus 5.5 costs $4 per million input tokens and $20 per million output tokens. A plan makes one model call, two if the first answer is refused. On the committed dev-set run (`runs/dev/summary.json`) every plan made one call. The 12 calls used 91,004 input and 17,885 output tokens, so 91,004 × $4/M + 17,885 × $20/M = $0.364 + $0.358 = $0.722, and $0.722 / 12 = **$0.060 per plan**. One call averages about 7,600 input tokens and 1,500 output tokens. The run was made before the model retry (`d90932a`) and the pin fixes (`38dba74`). The agent command pins nothing and always has a start place, so its schedules are unchanged, and the retry acts only when a call fails.
+**Cost of one plan (measured).** Claude Opus 5.5 costs $4 per million input tokens and $20 per million output tokens. A plan makes one model call, two if the first answer is refused. On PA#3's committed dev-set run (`../PA03/runs/dev/summary.json`) every plan made one call. The 12 calls used 91,004 input and 17,885 output tokens, so 91,004 × $4/M + 17,885 × $20/M = $0.364 + $0.358 = $0.722, and $0.722 / 12 = **$0.060 per plan**. One call averages about 7,600 input tokens and 1,500 output tokens. The run was made before the model retry (`d90932a`) and the pin fixes (`38dba74`). The agent command pins nothing and always has a start place, so its schedules are unchanged, and the retry acts only when a call fails.
 
 The estimate made before the key was available (4,500 input and 2,000 output tokens, about $0.06) got the total right but the split wrong. The prompt took more tokens than its character count suggested, and the answer took fewer.
 
 ## The agent command
 
 ```bash
-npm run plan -- --data <data folder> --requests <requests.jsonl> --out <output folder> [--weather <file>] [--model <id>]
+npm run plan -- --data <data folder> --requests <requests.jsonl> --out <output folder> [--weather <file>] [--model <id>] [--no-fallback]
 npm run plan:dev && npm run eval:dev     # the dev set, then the published eval on it
 npm run plan:team && npm run eval:team   # the six team requests in runs/team/
 ```
@@ -111,19 +116,19 @@ npm run plan:team && npm run eval:team   # the six team requests in runs/team/
 - **Input:** the lecturer's request format, one JSON object per line: `{ id, asOf, dates, hours: { from, to }, startingPoint, budget, interests: { member: [...] } }` (`travel-eval/README.md`, C5). There is no person at the command line, so the user's first confirmation keeps every proposed place.
 - **Weather:** the eval's format, read from `<data>/weather.json`, or `--weather`. Never from the live forecast, so the run repeats offline. Each request sees only its forecast window, `asOf` to `asOf + 6`. With no file there is no forecast, and the summary says so.
 - **Output:**
-  - `plans.jsonl`: per request, `{ requestId, stops, perPersonCost, toolCalls, seconds }` as the eval reads it, then our own fields: `status`, `issues`, `warning`, `candidates`, `repairRounds`, `modelCalls`, `limitHit`, the model and token counts. `seconds` is the wall time of the whole request.
+  - `plans.jsonl`: per request, `{ requestId, stops, perPersonCost, toolCalls, seconds }` as the eval reads it, then our own fields: `status`, `scoredBy` (`model` or `code`), `issues`, `warning`, `candidates`, `repairRounds`, `modelCalls`, `limitHit`, the model and token counts. `seconds` is the wall time of the whole request.
   - `tool-log.jsonl`: one line per tool call, as the agent made it: `{ requestId, seq, tool, args }`, then the phase and the time. Its count per request always equals `toolCalls`.
   - `model-log.jsonl`: each prompt and answer.
-  - `summary.json`: the totals, and the cost per plan with its arithmetic.
+  - `summary.json`: the totals (`scoredByCode` counts the plans code scored), and the cost per plan with its arithmetic.
 - **A fake-model run on the dev set passes the published `eval.mjs`** (`test/plan-cli.test.mjs`): 12 plans, no violation, 114 of 114 tool calls with the correct structure, 2 or 3 stops per plan in 9 to 11 calls. The model's judgement is the only part that run does not cover.
-- **Team requests** (`runs/team/requests.jsonl`, 6 lines, in the eval's format, `asOf` 17/12), as rubric criterion 5 asks:
+- **Team requests** (`evals/team/requests.jsonl`, 6 lines, in the eval's format, `asOf` 17/12), as rubric criterion 5 asks:
   - a group of four with different caps, twelve interests together;
   - museums on a Monday, when seven places are closed;
-  - an outdoor trip on a rainy afternoon (`runs/team/weather.json` has rain above 60% on 20/12 from 14:00 to 17:59);
+  - an outdoor trip on a rainy afternoon (`evals/team/weather.json` has rain above 60% on 20/12 from 14:00 to 17:59);
   - two days, to midnight;
   - a tight individual budget;
   - a trip from a start place in District 1.
 
-## Not done yet
+## Runs in PA#4
 
-1. **The team requests with the real model.** This is optional, because the dev set is published and its real run is committed (`runs/dev/`, PASS). With the model key in the shell, `npm run plan:team`, then `npm run --silent eval:team > runs/team/output/eval-report.txt`, then commit `runs/team/output/`.
+Runs are not committed in PA#4 (`.gitignore` has `runs/`): CI makes them with the real model and keeps `plans.jsonl`, `tool-log.jsonl`, `model-log.jsonl`, `summary.json` and the eval report as the job's artifacts. The README names the held-out command and the model host.
