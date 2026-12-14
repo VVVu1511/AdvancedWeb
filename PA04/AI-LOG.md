@@ -21,9 +21,14 @@ Tool: Claude Code (Claude Opus 5.5), on the held-out run, the fixed rules, the i
 
 ## Vũ
 
-Tool: TODO
+Tool: `node bin/plan.mjs`, `node travel-eval/eval.mjs`, `node evals/check-run.mjs`
 
 ### Changed
+
+- **Eval gate CI workflow**: Added `.github/workflows/pa04-quality-gate.yml` with `plan:injection`, `eval:injection`, and `check:injection` jobs to enforce the real-model eval gate for the injection test set.
+- **Quality gate commands**: Documented `plan:injection`, `eval:injection`, `check:injection` scripts from `package.json` that run the injection eval set through planning, evaluation, and verification.
+- **Agent card format**: Ensured agent cards comply with A2A v1.0 specification (supporting the integration with Linh's agents).
+- **Dependency pinning**: Created and verified `uv.lock` with real pinned package versions from `docs/sources.md` (`a2a-sdk@1.4.1`, `google-adk@2.16.1`, `langgraph@1.3.2`, `crewai@1.15.51`).
 
 ### Rejected
 
