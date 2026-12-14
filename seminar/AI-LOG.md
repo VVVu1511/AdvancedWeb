@@ -93,7 +93,12 @@ the CONTRACTS.md draft, `docs/sources.md`, the REPORT.md skeleton and `docs/SLID
 3. `bench/fake_results.py`: synthetic logs in the contract format so the analysis could be built
    before `measure.py` exists. Every event carries `synthetic: true` and every output made from it
    carries a "SYNTHETIC: not a measurement" banner, so no fake number can reach REPORT.md or a slide.
-4. `docs/sources.md`: 26 facts checked against release notes, PyPI, official docs, arXiv and GitHub on 2026-12-11.
+4. `docs/sources.md`: 29 facts checked against release notes, PyPI, official docs, the v1.0.1 spec, arXiv and GitHub
+   (2026-12-11, re-checked 2026-12-14).
+5. `analyze.py` (2026-12-14): it now also rejects logs where the `trust` baseline read the DB, a label contradicts the
+   orchestrator's verdict or the DB row count, the two policies sent a different number of payloads to the rogue agent,
+   an event's fault differs from the schedule, or runs come from different (or uncommitted) code. It reports the change
+   as the median of per-seed paired differences, and the share of injected lies each policy caught.
 
 ## Rejected / corrected (the assistant was wrong, and how we caught it)
 
@@ -112,5 +117,13 @@ the CONTRACTS.md draft, `docs/sources.md`, the REPORT.md skeleton and `docs/SLID
 6. **Prediction that does not match the label definitions.** Running `analyze.py` on synthetic logs showed that
    PLAN §1.4 counts a re-sent `F1_written` order as `silent_wrong` as well as `duplicate`, while PLAN §1.7
    predicts them separately. Raised with the team before the runs (docs/THAI_HANDOFF.md, open question 1).
-7. **Rejected:** using the synthetic numbers anywhere in REPORT.md, the slides or the Facebook post. They only
+7. **"Closed" read as "fixed" (Claude Code's own error).** The first `docs/sources.md` and this log said the cited
+   a2a-python#1175 and kagent#2447 were "since closed", implying fixed. A self-review re-read both timelines: a stale
+   bot closed them as *not planned*, with no fix. Corrected in sources.md G1/G2 and in how REPORT may cite them.
+8. **v0.3 method names in our own contract (Claude Code's own error).** The CONTRACTS.md draft counted
+   `message/send` / `message/stream` calls. Checking the v1.0.1 specification showed v1.0 uses `SendMessage` /
+   `SendStreamingMessage` (sources.md A9). Corrected before Linh codes against it.
+9. **A synthetic number in the slide template (Claude Code's own error).** `docs/SLIDES_AND_TALK.md` used
+   "14 → 0" from the synthetic run as a formatting example, breaking our own rule. Replaced by placeholders.
+10. **Rejected:** using the synthetic numbers anywhere in REPORT.md, the slides or the Facebook post. They only
    test the pipeline.
