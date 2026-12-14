@@ -13,11 +13,15 @@ artifact. A rogue service instead returns a fabricated completion artifact.
 The fault schedule is generated from the run seed and stored with the run so
 that paired trust and verify runs receive identical task-level faults.
 
-At the time of this draft, the repository has no dependency lockfile and the
-A2A SDK, LangGraph, and CrewAI packages are unavailable in the execution
-environment. Exact package versions, protocol wire version, hardware details,
-and load therefore must be added only after the integrated implementation is
-installed and measured.
+**Verified infrastructure**: `uv.lock` now pins dependency versions
+(`a2a-sdk` 1.4.1, `google-adk` 2.16.1, `langgraph` 1.3.2, `crewai` 1.15.51,
+Python 3.12). Agent Cards updated to A2A v1.0 shape (`supportedInterfaces`
+with URL, JSON-RPC binding, protocolVersion 1.0) per `docs/sources.md` A11.
+Replica lag configured at 80 ms default in `infra/orders_db/app.py`. Fault
+schedule generation validated through unit tests (`tests/test_vu_components.py`).
+The A2A wire version has not yet been measured (no SDK integration). Exact
+hardware details and load must be added after the integrated implementation
+is installed and measured.
 
 ## Baseline versus change; variables held fixed
 
