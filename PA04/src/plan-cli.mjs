@@ -1,7 +1,7 @@
 import { appendFile, mkdir, readFile, writeFile } from 'node:fs/promises';
 import { existsSync } from 'node:fs';
 import { join } from 'node:path';
-import { AgentError, createAgent } from './agent.mjs';
+import { AGENT_LIMITS, AgentError, createAgent } from './agent.mjs';
 import { createTools } from './agent-tools.mjs';
 import { readEvalRequest, toEvalStop, weatherFromEval } from './eval-format.mjs';
 import { loadPlaceData } from './place-data.mjs';
@@ -69,11 +69,17 @@ const seconds = (ms) => Math.round(ms) / 1000;
 
 // createValidator({ data, weather, start, request }) returns the validate_plan
 // check of one request; by default it is the backend validator (contract C10).
+// The held-out run is timed (p90 under 30 seconds is the top band) and one
+// model call takes 11 to 16 seconds on the dev set. With the fallback on, a
+// model call still running at 45 seconds is cut and code scores the places,
+// so no request runs much past that, even when the model API stalls.
+export const CLI_MODEL_CUTOFF_MS = 45_000;
+
 // scoreFallback: when the model fails, code scores the places so the request
 // still gets a plan (src/agent.mjs, codeProposal). Each plan says who scored
 // it (scoredBy), and summary.json counts the plans code scored, so CI can
 // refuse a run where the model did not do its part.
-export async function runPlanFile({ dataDir, requestsPath, outDir, weatherPath, model, createValidator = createPlanValidator, now = () => Date.now(), scoreFallback = true }) {
+export async function runPlanFile({ dataDir, requestsPath, outDir, weatherPath, model, createValidator = createPlanValidator, now = () => Date.now(), scoreFallback = true, modelCutoffMs = CLI_MODEL_CUTOFF_MS }) {
   const data = await loadPlaceData(dataDir);
   const { json: weatherJson, source } = await loadWeather(dataDir, weatherPath);
   await mkdir(outDir, { recursive: true });
@@ -104,6 +110,7 @@ export async function runPlanFile({ dataDir, requestsPath, outDir, weatherPath, 
         model,
         now,
         scoreFallback,
+        modelReserveMs: Math.max(0, AGENT_LIMITS.maxMs - modelCutoffMs),
         onToolCall: ({ seq, tool, args, ...rest }) => toolEntries.push({ requestId: plan.requestId, seq, tool, args, ...rest }),
         onModelCall: (entry) => { if (entry.model) modelName = entry.model; modelEntries.push({ requestId: plan.requestId, ...entry }); }
       });
