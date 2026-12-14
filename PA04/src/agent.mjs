@@ -49,6 +49,10 @@ const CANDIDATE_KEYS = new Set(['placeId', 'date', 'partOfDay', 'scores', 'reaso
 // round when the scheduler adds a stop beyond those it must have.
 const FINAL_CALLS = 2;
 const REPAIR_CALLS = 2;
+// A ride most trips cover: nine rides in ten in the published matrix take
+// 24 minutes or less. A day's first stop with no call to spare goes first
+// to a place whose stay still fits after a ride this long.
+const RIDE_ALLOWANCE_MIN = 30;
 const interestSet = new Set(INTERESTS);
 
 // status 422 marks an error the user can fix (too many pins, nothing fits);
@@ -558,15 +562,31 @@ export function createAgent({ tools, model, limits = AGENT_LIMITS, now = () => D
         || Number(pinnedSet.has(second.placeId)) - Number(pinnedSet.has(first.placeId))
         || (pinnedSet.has(first.placeId) && pinnedSet.has(second.placeId) ? opensAt(first.placeId, first.date) - opensAt(second.placeId, second.date) : 0)
         || second.score - first.score;
+      // A day's first stop costs a ride from the start place and a menu. When
+      // the calls left cover only one such try, a place that closes soon
+      // after the trip hours open would spend the ride and then not fit,
+      // leaving the day empty. Then the places that still fit after a long
+      // ride go first, pins and the model's order kept among them.
+      const firstStopOrder = (date, list) => {
+        if (!startId || days.get(date).length > 0) return list;
+        // The calls left for this day once the later days have their first
+        // stops (the empty id counts this day as taken, so it is not reserved
+        // twice). Two tries, a ride and a menu each, keep the model's order.
+        const left = limits.maxToolCalls - s.run.toolCalls - FINAL_CALLS - pendingCalls(date, '');
+        if (left >= 4) return list;
+        const sure = (candidate) => pinnedSet.has(candidate.placeId)
+          || slot(placeOf.get(candidate.placeId).openings[date], dayStart + RIDE_ALLOWANCE_MIN, stayOf(placeOf.get(candidate.placeId)), new Set()) !== null;
+        return [...list.filter(sure), ...list.filter((candidate) => !sure(candidate))];
+      };
       for (const date of dates) {
-        for (const candidate of selected.filter((entry) => entry.date === date).sort(order)) await tryAdd(date, candidate.placeId, pinnedSet.has(candidate.placeId) ? null : candidate.partOfDay);
+        for (const candidate of firstStopOrder(date, selected.filter((entry) => entry.date === date).sort(order))) await tryAdd(date, candidate.placeId, pinnedSet.has(candidate.placeId) ? null : candidate.partOfDay);
         if (days.get(date).length > 0) continue;
         // No framed place fitted: the best confirmed place open that day,
         // one not used on another date first, at the earliest time.
         const placed = placedIds();
         const fallback = selected.filter((entry) => placeOf.get(entry.placeId)?.openings[date])
           .sort((first, second) => Number(placed.has(first.placeId)) - Number(placed.has(second.placeId)) || second.score - first.score);
-        for (const candidate of fallback) if (await tryAdd(date, candidate.placeId, null)) break;
+        for (const candidate of firstStopOrder(date, fallback)) if (await tryAdd(date, candidate.placeId, null)) break;
       }
       if (allStops().length === 0) {
         throw new AgentError('no-stop-fits', 'No confirmed place fits this trip: the opening hours, the budget and the 12 tool calls leave room for none. Keep more places, widen the hours or raise the budget.', { status: 422 });
