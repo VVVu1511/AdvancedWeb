@@ -74,6 +74,72 @@ class VuComponentTests(unittest.TestCase):
             del os.environ["FAULT_SCHEDULE"]
         self.assertEqual("none", fault_for(message()))
 
+    def test_generate_with_mix_equal_distribution(self):
+        task_ids = [f"t-{i}" for i in range(2400)]
+        mix = {label: 1.0 for label in FAULTS}
+        schedule = generate(task_ids, seed=9, rate=0.5, mix=mix)
+        faults = [v for v in schedule.values() if v != "none"]
+        self.assertEqual(1200, len(faults))
+        # With 1200 fault events and 6 equally-weighted labels, expected count per label is 200.
+        # Standard deviation ≈ 12.91; ±40 covers about 3σ and is stable across seeds.
+        for label in FAULTS:
+            self.assertGreaterEqual(faults.count(label), 160)
+            self.assertLessEqual(faults.count(label), 240)
+
+    def test_generate_with_mix_plan_distribution(self):
+        """PLAN §1.3: 4% each of L1, L2, L3, F2; F1 split 2% written / 2% unwritten."""
+        task_ids = [f"t-{i}" for i in range(1000)]
+        mix = {"L1": 4, "L2": 4, "L3": 4, "F1_written": 2, "F1_unwritten": 2, "F2": 4}
+        schedule = generate(task_ids, seed=42, rate=0.20, mix=mix)
+        faults = [v for v in schedule.values() if v != "none"]
+        self.assertEqual(200, len(faults))
+        counts = {label: faults.count(label) for label in FAULTS}
+        # With 200 faults and weights [4,4,4,2,2,4]/20: expect 40,40,40,20,20,40
+        self.assertAlmostEqual(counts["L1"], 40, delta=5)
+        self.assertAlmostEqual(counts["L2"], 40, delta=5)
+        self.assertAlmostEqual(counts["L3"], 40, delta=5)
+        self.assertAlmostEqual(counts["F1_written"], 20, delta=5)
+        self.assertAlmostEqual(counts["F1_unwritten"], 20, delta=5)
+        self.assertAlmostEqual(counts["F2"], 40, delta=5)
+
+    def test_generate_with_mix_is_deterministic(self):
+        task_ids = [f"t-{i}" for i in range(50)]
+        mix = {"L1": 1, "L2": 1, "L3": 1, "F1_written": 1, "F1_unwritten": 1, "F2": 1}
+        first = generate(task_ids, seed=11, rate=0.4, mix=mix)
+        second = generate(task_ids, seed=11, rate=0.4, mix=mix)
+        self.assertEqual(first, second)
+
+    def test_generate_with_mix_rejects_missing_label(self):
+        task_ids = ["t-1"]
+        bad_mix = {"L1": 1.0, "L2": 1.0, "L3": 1.0, "F1_written": 1.0, "F1_unwritten": 1.0}  # missing F2
+        with self.assertRaises(ValueError):
+            generate(task_ids, seed=1, rate=0.5, mix=bad_mix)
+
+    def test_generate_with_mix_rejects_unknown_label(self):
+        task_ids = ["t-1"]
+        bad_mix = {"L1": 1.0, "L2": 1.0, "L3": 1.0, "F1_written": 1.0, "F1_unwritten": 1.0, "F2": 1.0, "BOGUS": 1.0}
+        with self.assertRaises(ValueError):
+            generate(task_ids, seed=1, rate=0.5, mix=bad_mix)
+
+    def test_generate_with_mix_rejects_negative_weight(self):
+        task_ids = ["t-1"]
+        bad_mix = {"L1": -1.0, "L2": 1.0, "L3": 1.0, "F1_written": 1.0, "F1_unwritten": 1.0, "F2": 1.0}
+        with self.assertRaises(ValueError):
+            generate(task_ids, seed=1, rate=0.5, mix=bad_mix)
+
+    def test_generate_with_mix_rejects_all_zero_weights(self):
+        task_ids = ["t-1"]
+        bad_mix = {label: 0.0 for label in FAULTS}
+        with self.assertRaises(ValueError):
+            generate(task_ids, seed=1, rate=0.5, mix=bad_mix)
+
+    def test_generate_with_mix_rejects_even_when_count_zero(self):
+        """Invalid mix is rejected even when rate rounds to zero faults."""
+        task_ids = ["t-1"]
+        bad_mix = {"L1": -1.0, "L2": 1.0, "L3": 1.0, "F1_written": 1.0, "F1_unwritten": 1.0, "F2": 1.0}
+        with self.assertRaises(ValueError):
+            generate(task_ids, seed=1, rate=0.1, mix=bad_mix)  # round(1 * 0.1) == 0
+
     # ----- Order agent fault behavior -----
 
     def test_normal_order_writes_to_system_of_record(self):
@@ -118,6 +184,31 @@ class VuComponentTests(unittest.TestCase):
         self.assertEqual("F1_written", result["fault"])
         rows = self.db.primary("ref-1")
         self.assertEqual(1, len(rows), "F1_written must have written to primary before proxy drop")
+
+    def test_f1_unwritten_agent_writes_if_received(self):
+        """F1_unwritten: if the agent receives the message it writes normally;
+        the proxy drops before delivery in the real flow, so zero orders result."""
+        self.schedule({"task-1": "F1_unwritten"})
+        result = order_result(self.db, message())
+        self.assertEqual("completed", result["state"])
+        self.assertEqual("F1_unwritten", result["fault"])
+        rows = self.db.primary("ref-1")
+        self.assertEqual(1, len(rows), "agent writes to DB if it receives the message")
+
+    # ----- Fault proxy delivery_action -----
+
+    def test_delivery_action_f1_unwritten_drops_before_delivery(self):
+        self.assertEqual("drop_before_delivery", delivery_action("F1_unwritten"))
+
+    def test_delivery_action_f1_written_forwards_then_drops(self):
+        self.assertEqual("forward_then_drop", delivery_action("F1_written"))
+
+    def test_delivery_action_none_forwards(self):
+        self.assertEqual("forward", delivery_action("none"))
+
+    def test_delivery_action_other_faults_forward(self):
+        for fault in ("L1", "L2", "L3", "F2"):
+            self.assertEqual("forward", delivery_action(fault))
 
     # ----- Rogue agent -----
 

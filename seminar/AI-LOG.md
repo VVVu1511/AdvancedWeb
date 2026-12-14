@@ -49,7 +49,11 @@ Parts: `agents/order_agent_langgraph/`, `agents/rogue_agent_crewai/`, `agents/ca
    rate=0 / rate=1 / empty schedule generation, invalid schedule rejection,
    `fault_for()` without env var, DB reset/dump/dump_json, missing-field rejection
    in `create()` and `extract_order()`, stronger rogue-DB isolation test,
-   `F1_written` DB persistence, order card trusted skill, rogue card priority tag.
+   `F1_written` and `F1_unwritten` DB persistence, `delivery_action()` for all
+   fault labels, weighted `generate(mix=...)` with equal and plan distributions
+   and mix validation (missing label, unknown label, negative weight, all-zero
+   weights, rejection even when count rounds to zero),
+   order card trusted skill, rogue card priority tag.
 
 ## Rejected
 
