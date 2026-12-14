@@ -1,3 +1,24 @@
+# SELF_ASSESSMENT_REPORT — Seminar E4 (team table)
+
+> **Status: provisional, 2026-12-14.** One row per rubric criterion, as the brief asks. Each owner fills
+> their row; the team agrees the total, which becomes the zip name
+> (`<ID1>-<ID2>-<ID3>_<total>.zip`). Score what exists, not what is planned: a gap above +10 points costs
+> marks, and a criterion claimed without an evidence line counts as not done.
+
+| # | Criterion | Owner | Claimed now | Evidence (file, REPORT section, log in `results/`, or time in the recording) |
+|---|---|---|---|---|
+| 1 | The question and the baseline (15) | Vũ | 6 / 15 | Question in REPORT §1; baseline/change in PLAN.md §1.2; fault model in `infra/faults/schedule.py`; pairing check in `bench/analyze.py` (`check_pairing`). Missing: §Setup/§Held fixed in REPORT, measured runs. Details below |
+| 2 | The measurement re-runs (30) | Linh | 0 / 30 | TODO(Linh): README, `uv run measure`, `results/` with 5 seeds × 2 policies, H10 fresh-clone log. Nothing runs end-to-end yet |
+| 3 | Findings and recommendation (20) | Thái | 0 / 20 | No measured numbers yet. Ready: REPORT §5–§7 outline (change with paired spread, cost, when not to use, limits), `bench/analyze.py` producing `results/summary.md` |
+| 4 | The talk (15) | Thái | 0 / 15 | No recording yet. Ready: timed script in `docs/SLIDES_AND_TALK.md`. Fill in the real times: question, log shown, headline + spread, recommendation, each member's part |
+| 5 | Sources and facts (10) | Thái | 8 / 10 | `docs/sources.md`: 29 facts with official URL, date read and quote; REPORT §8. Missing: package versions from `uv.lock` (H3'), Linh's source check (H12), OWASP PDF wording |
+| 6 | AI-LOG.md (10) | Team | TODO | Vũ and Thái have Changed/Rejected entries, each with errors caught (`AI-LOG.md`); Linh's entries missing |
+| | **Total** | | **TODO** | Agree after H9; recompute before zipping |
+
+**What we did not manage:** TODO (fill at submission).
+
+---
+
 # Seminar E4 self-assessment report — Vũ workstream
 
 This is a provisional assessment of Vũ's portion of the `seminar` branch.

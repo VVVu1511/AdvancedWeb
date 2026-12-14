@@ -28,10 +28,16 @@ Why it matters: A2A v1.0, the first release its authors call stable, shipped
 on 2026-03-12 [S-A1, S-A2], and agents that claim success without doing the
 work are a measured failure mode, not a hypothetical one [S-P1, S-P5].
 
-**Prediction, written before the runs** (PLAN.md §1.7): `trust` gives about
-12 silent wrong orders per 100 tasks plus about 2 duplicates; `verify` gives
-about 0, with false alarms when the wait window `W` is shorter than the
-replica lag, and adds about one DB read plus the lag wait to latency.
+**Prediction, committed before the runs** (the git history of this file is
+the proof; PLAN.md §1.7): `trust` reports success for every injected lie
+(L1–L3, 0% caught), so silent wrong orders ≈ the lie rate; `verify` catches
+them (≈ 100%), gives ≈ 0 silent wrong orders and fewer duplicates, raises
+false alarms when the wait window `W` is shorter than the replica lag, and
+adds about one DB read plus the lag wait to latency.
+TODO(team, before `freeze-v1`): put the numbers back in once two open
+decisions are made (docs/THAI_HANDOFF.md 1 and 4): whether a re-sent
+`F1_written` order counts as `silent_wrong` as well as `duplicate`, and the
+real fault mix (4% per fault type as PLAN says, or 3.3% per label as the code does).
 
 ## 2. Setup (Vũ, ≤ 150 words)
 
@@ -62,13 +68,19 @@ only: silent wrong /100, duplicates /100, false alarms /100, latency p50 and
 p95 (ms), A2A calls and DB reads per task. Figure: `results/figures/headline.png`.
 
 Write, in this order:
-1. **What changed and by how much**: silent wrong orders/100, trust → verify, with spread.
-2. **Which faults it caught**: from the "Outcome by injected fault" table
+1. **What changed and by how much**: the share of injected lies caught
+   (`lies_caught_pct`) and silent wrong orders/100, trust → verify. Quote the
+   "Change" column: it is the per-seed paired difference with its own min–max.
+2. **Say why trust has no spread** on silent wrong orders if that is what the
+   logs show: the schedule injects a fixed number of faults per seed, so trust's
+   count follows the injection. The measured part is what verify catches, what
+   it costs and how that moves with `W`. Say it before the red team does.
+3. **Which faults it caught**: from the "Outcome by injected fault" table
    (expected: L1, L2, L3 become reported failures; F1_written duplicates disappear).
-3. **What it costs**: latency p50/p95 difference in ms, DB reads per task,
+4. **What it costs**: latency p50/p95 difference in ms, DB reads per task,
    false alarms /100; explain false alarms by `verify_wait_ms` vs replica lag.
-4. **Against the prediction** in §1: say where it held and where it did not.
-5. **Sensitivity** (one sentence each): false alarms and latency as W goes
+5. **Against the prediction** in §1: say where it held and where it did not.
+6. **Sensitivity** (one sentence each): false alarms and latency as W goes
    0 → 1000 ms; silent wrong orders as fault rate goes 0 → 30%
    (`results/figures/sensitivity_*.png`).
 
@@ -80,12 +92,21 @@ TODO(Thái, after H6). Shape:
   payments, provisioning); choose `W` from the measured replica lag (the W
   sweep gives the trade-off in numbers).
 - **When not to use it**:
-  - There is no system of record you can read (pure-text answers, third-party
-    side effects you cannot query): verification has nothing to compare.
+  - **You cannot read the other side's system of record.** A2A exists for
+    agents across team and company boundaries; there the orchestrator usually
+    has no read access to the remote team's database. Our setup assumes it
+    does. Without that access (or a trusted read API from the other side),
+    verify is not available at all, and this is the first thing to check.
+  - There is no system of record to read (pure-text answers, third-party side
+    effects you cannot query): verification has nothing to compare.
   - The read path itself is untrusted or served by the same agent.
   - Latency budgets tighter than the replica lag: you trade silent errors for
     false alarms (cite the W = 0 / 100 ms rows).
   - Read-only or idempotent tasks where a wrong answer is cheap to retry.
+- **Costs beyond milliseconds**: a read credential for the orchestrator (a new
+  attack surface and a coupling to the other team's schema), a field-by-field
+  comparison to maintain when the order format changes, and the code branch
+  itself (TODO: lines added by `verify`, from the diff).
 - **What verify does not fix**: the payload still reaches the rogue agent
   (`payload_to_rogue` is the same under both policies), so data leakage needs
   Agent Card checks (signed cards [S-A4], card validation [S-P4]), not verification.
@@ -111,6 +132,7 @@ All read on 2026-12-11. Full table with quotes: `docs/sources.md`.
 - [S-A1] A2A v1.0.0 release notes. https://github.com/a2aproject/A2A/releases/tag/v1.0.0
 - [S-A2] A2A blog, "A2A Protocol Ships v1.0", 2026-03-12. https://github.com/a2aproject/A2A/blob/main/docs/blog/posts/announcing-1.0.md
 - [S-A4] Same post, Signed Agent Cards.
+- [S-A9] A2A specification v1.0.1 (method names, task states, Agent Card `supportedInterfaces`). https://github.com/a2aproject/A2A/blob/v1.0.1/docs/specification.md
 - [S-A7] Linux Foundation press release, 2026-04-09. https://www.linuxfoundation.org/press/a2a-protocol-surpasses-150-organizations-lands-in-major-cloud-platforms-and-sees-enterprise-production-use-in-first-year
 - [S-F*] PyPI: a2a-sdk, google-adk, langgraph, crewai (versions: TODO from uv.lock). https://pypi.org/project/a2a-sdk/
 - [S-S2] OWASP Top 10 for Agentic Applications, 2025-12-09 (ASI07, ASI08, ASI10). https://genai.owasp.org/resource/owasp-top-10-for-agentic-applications-for-2026/
@@ -118,4 +140,4 @@ All read on 2026-12-11. Full table with quotes: `docs/sources.md`.
 - [S-P3] Lotfi et al., A2ABreak, arXiv:2609.10871. https://arxiv.org/abs/2609.10871
 - [S-P4] Guirao Aguilera et al., Securing Agent Cards, arXiv:2611.18887. https://arxiv.org/abs/2611.18887
 - [S-P5] Cemri et al., MAST, arXiv:2503.13657. https://arxiv.org/abs/2503.13657
-- [S-G1..G4] a2a-python#1175, kagent#2447, A2A#1986, a2a-rs#431 (links in docs/sources.md §5).
+- [S-G1..G4] a2a-python#1175 and kagent#2447 (closed as stale, never fixed), A2A#1986 (open), a2a-rs#431 (fixed). Links in docs/sources.md §5.
