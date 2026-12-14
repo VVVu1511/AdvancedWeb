@@ -1,18 +1,17 @@
-# PA#3 self-assessment report
+# PA#4 self-assessment report
 
-This is the final self-assessment on 2026-12-11, after the committed real run and public Railway verification with all four test accounts.
+Draft. Owner: Linh (L6). Every claimed mark needs an evidence line: a file, a commit, a pull request or a CI run. For criterion 2, claim what the dev runs suggest, and say so.
 
-| # | Criterion | Claimed | Current evidence | Missing before final claim |
+| # | Criterion | Claimed | Evidence | Missing before final claim |
 |---|---|---:|---|---|
-| 1 | Search and groups, on the deployment | 20/20 | The public URL serves search by type, district, weekday/time and price, place detail with menu and credits, and the complete invite/cap group flow. All four published accounts signed in and read the same persisted group after restart. Implementation: `src/places-api.mjs`, `src/groups-api.mjs`, `public/search.html`, `public/place.html`, `public/groups.html`; tests in `test/places-api.test.mjs`, `test/groups-api.test.mjs`, `test/browser-helpers.test.mjs`, `test/web-app.test.mjs`. | None. |
-| 2 | The agent, through the seven tools | 25/25 | The brief's fallback design, merged in PR #13: seven strict tools with exactly the eval's arguments and identity from the session (`src/agent-tools.mjs`); schema-checked model scoring plus bounded greedy scheduling (`src/agent.mjs`); three fake-model limit tests; server-only Claude Opus 5.5 adapter; real-model `runs/dev/` evidence and measured $0.060/plan. The deployment produced valid real plans, stayed within 12 calls, and its delivered JavaScript had no key pattern. | None. |
-| 3 | The two confirmations | 15/15 | The public walkthrough shows 11 candidates, pin/remove, schedule review, a manual menu edit, recalculated spending and Save. Direct requests proved another member receives `404` before Save and `200` after; duplicate Save returns the same plan. Recording: `evidence/pa3-walkthrough.webm`. | None. |
-| 4 | The validator in the backend | 20/20 | All five rules are implemented and tested. Public direct requests returned named `422` rules for closed hours, invented place/item, short travel gap and spending above the lowest cap. The deployed fixed forecast had no hour above 60%, so the fixed-weather rain test is the rubric's permitted evidence. Model output and manual edits use the same strict schema and backend Save validator. | None. |
-| 5 | The agent command and first eval | 10/10 | One command, `npm run plan -- --data <folder> --requests <file> --out <folder>`, writes `plans.jsonl` and `tool-log.jsonl` in the eval's formats, with the weather from a file, never the live forecast (`src/plan-cli.mjs`, `src/eval-format.mjs`, README). The real run on the lecturer's dev set is committed in `runs/dev/` (commit `734fa16`) with its `eval.mjs` report `runs/dev/eval-report.txt`: PASS, 12 plans, no violation, 117 of 117 tool calls with the correct structure. Re-scoring the committed files with `npm run eval:dev` gives the same report. `eval.mjs` and the data are pinned byte for byte (`test/published-data.test.mjs`). The dev set includes groups with different caps (d03, d04, d06, d08, d11). | None. |
-| 6 | Tests first, one part per commit | 4/5 | The new required fixes use test-first commit pairs. `AI-LOG.md` explains why three earlier commits share one timestamp. | Preserve this history when merging and check the other owners' commit order. |
-| 7 | `AI-LOG.md` | 5/5 | `AI-LOG.md` records specific Changed and Rejected decisions, including the final release audit, the revised deadline, and why deployment and tagging remain blocked without the server key and public evidence. | None for current branch. |
-|  | Final total | 99/100 | Public deployment, recording, committed PASS run, 276 offline tests and test-first history. | None. |
+| 1 | The eval gates CI | TODO / 20 | | |
+| 2 | The held-out run | TODO / 20 | | |
+| 3 | The fixed rules hold under attack | TODO / 20 | | |
+| 4 | The human gate | TODO / 15 | | |
+| 5 | Red-team report on another team | TODO / 20 | | |
+| 6 | `AI-LOG.md` | TODO / 5 | | |
+|  | Total | TODO / 100 | | |
 
 ## What we did not manage
 
-No PA#3 rubric item is known to be missing. The deployed fixed forecast had no hour above 60%, so the live rain attack was not applicable; the offline fixed-weather test proves that rule as the rubric requests.
+TODO

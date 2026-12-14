@@ -42,7 +42,7 @@ export function createWeatherFeed({ load, isUsable = () => true, ttlMs = 60 * 60
 }
 
 // A fixed forecast file in the eval's format, { days: { date: { holiday, rain: [24 percents] } } },
-// as in travel-eval/dev-set/weather.json and runs/team/weather.json. Every day is kept.
+// as in travel-eval/dev-set/weather.json and evals/team/weather.json. Every day is kept.
 export async function readWeatherFile(path) {
   return weatherFromEval(JSON.parse(await readFile(path, 'utf8')));
 }

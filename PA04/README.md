@@ -1,6 +1,11 @@
-# AI Travel Planner PA#3
+# AI Travel Planner PA#4
 
-This directory contains the product owners' published place data, shared contracts, group caps, the backend Save validator, the planning agent with its seven tools and the agent command, and the two-stage confirmation flow. The committed real-model run on the dev set is in `runs/dev/`, and the published `eval.mjs` reports PASS on it. Submission is due Tuesday, December 15, 2026, 22:00. The public deployment is <https://web-production-d9a8b564.up.railway.app> and the walkthrough is linked from `PA3.md`.
+This directory is the PA#4 build of AI Travel Planner. It started as a byte-for-byte copy of `PA03/` at `f0a973f` and adds the CI eval gate, the guardrails of the fixed rules, the human-gate evidence and the red-team report. `PA4.md` is the submission record; `TEAM_WORK_PLAN.md` says who owns what. The public deployment is <https://web-production-d9a8b564.up.railway.app>.
+
+## Held-out run
+
+- **Command**, from this directory after `npm ci`: `npm run plan -- --data <data folder> --requests <requests.jsonl> --out <folder>`. It writes `plans.jsonl` and `tool-log.jsonl` in the eval's formats. The forecast is read from `<data folder>/weather.json`.
+- **Model host:** `api.anthropic.com` (HTTPS, port 443). The only variable the command needs is `ANTHROPIC_API_KEY` (`marking.env`).
 
 ## Requirements
 
@@ -13,7 +18,7 @@ This directory contains the product owners' published place data, shared contrac
 npm test
 ```
 
-The same command runs in `.github/workflows/pa03-quality-gate.yml` for pull requests to `main`.
+The same command runs in CI for pull requests to `main` (`PA4.md`, *Eval gate in CI*).
 
 ## Local server
 
@@ -64,11 +69,11 @@ Pass both stores to `createConfirmationApi`. The host must persist that director
 ## Agent command and deployment
 
 - **Model:** Claude Opus 5.5 (`claude-opus-5-5`), server side only, through `@anthropic-ai/sdk`. Override with `ATP_MODEL`.
-- **Agent command:** `npm run plan -- --data shared-data --requests <requests.jsonl> --out <folder> [--weather <file>]`. It reads the lecturer's request and weather formats and writes `plans.jsonl` and `tool-log.jsonl` in the eval's formats, plus `model-log.jsonl` and `summary.json`. `npm run plan:dev` then `npm run eval:dev` run it and the published `eval.mjs` on the dev set; `plan:team` and `eval:team` do the same for the six team requests in `runs/team/`.
+- **Agent command:** `npm run plan -- --data shared-data --requests <requests.jsonl> --out <folder> [--weather <file>]`. It reads the lecturer's request and weather formats and writes `plans.jsonl` and `tool-log.jsonl` in the eval's formats, plus `model-log.jsonl` and `summary.json`. `npm run plan:dev` then `npm run eval:dev` run it and the published `eval.mjs` on the dev set; `plan:team`/`eval:team`, `plan:rain`/`eval:rain` and `plan:injection`/`eval:injection`/`check:injection` do the same for the team's own requests in `evals/`.
 - **Agent design:** the brief's fallback. Code calls the seven tools with the eval's arguments, the model scores and frames the places, and greedy code places the times within 12 tool calls. A fake-model run on the dev set passes `eval.mjs` with no violation (`test/plan-cli.test.mjs`).
-- **Committed run:** `runs/dev/`, from `npm run plan:dev` with Claude Opus 5.5 on the lecturer's dev set. `runs/dev/eval-report.txt` is the `eval.mjs` report: **PASS**, 12 plans, no violation, 117 of 117 tool calls with the correct structure, p90 15.8 s, at most 11 tool calls in a plan. `npm run eval:dev` re-scores it.
+- **Runs:** produced where they are needed and never committed (`runs/` is ignored): the CI gate runs the agent inside the job. The last committed PA#3 run (`PA03/runs/dev/`) passed `eval.mjs` with 117 of 117 tool calls with the correct structure and a p90 of 15.8 s.
 - **Cost per plan:** measured on the committed dev-set run (`runs/dev/summary.json`): 91,004 input tokens × $4/M + 17,885 output tokens × $20/M = $0.364 + $0.358 = $0.722 for 12 plans, so **$0.060 per plan**. Each plan made one model call, of about 7,600 input and 1,500 output tokens. See `docs/agent.md`.
 
 The four public test accounts in `PA3.md` are configured on the deployment and share one persisted group.
 
-`docs/deployment.md` records the Railway service, volume and verification procedure. `npm run release:check` refuses release while the deployment URL, recording URL or final self-assessment is incomplete.
+`docs/deployment.md` records the Railway service, volume and verification procedure.

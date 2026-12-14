@@ -10,3 +10,7 @@
 # Listed after *.mjs so that travel-eval/eval.mjs is never converted either.
 shared-data/** -text
 travel-eval/** -text
+
+# Copies of the published data with one documented change (evals/*-data/README.md):
+# byte for byte too, so their pin tests hold on every checkout.
+evals/*-data/** -text

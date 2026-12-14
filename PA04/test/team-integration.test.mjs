@@ -11,7 +11,7 @@ import { createWeatherTable } from '../src/weather.mjs';
 // feed. A fake model and no network.
 
 const data = await loadPlaceData(fileURLToPath(new URL('../shared-data/', import.meta.url)));
-const teamWeather = fileURLToPath(new URL('../runs/team/weather.json', import.meta.url));
+const teamWeather = fileURLToPath(new URL('../evals/team/weather.json', import.meta.url));
 const table = (probability) => createWeatherTable([{ hour: '2026-12-20T15:00:00+07:00', rainProbability: probability }]);
 
 test('the weather feed refreshes a stale forecast in the background and keeps the last good one', async () => {
