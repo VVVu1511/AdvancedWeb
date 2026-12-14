@@ -136,3 +136,23 @@ test('the agent command with the fallback off keeps the old behaviour: an error 
   assert.deepEqual(plans.map((plan) => [plan.status, plan.stops.length, plan.error.code]), [['error', 0, 'model-failed'], ['error', 0, 'model-failed']]);
   assert.equal(summary.scoredByCode, 0);
 });
+
+// The held-out run is timed: p90 under 30 seconds is the top band, and one
+// model call takes 11 to 16 seconds on the dev set. The agent command cuts a
+// model call at 45 seconds (CLI_MODEL_CUTOFF_MS) and code scores the places,
+// so even a stalled model API cannot keep a request past about 46 seconds.
+test('the agent command cuts a stalled model call at its cut-off and still writes the plan', async () => {
+  const paths = await prepareRun();
+  const stalled = { name: 'claude-opus-5-5', generate: ({ signal }) => new Promise((_, reject) => { signal.addEventListener('abort', () => reject(signal.reason)); }) };
+  const started = Date.now();
+  await runPlanFile({ ...paths, model: stalled, modelCutoffMs: 200 });
+  const plans = await readJsonl(join(paths.outDir, 'plans.jsonl'));
+  assert.deepEqual(plans.map((plan) => [plan.status, plan.scoredBy, plan.limitHit]), [['ok', 'code', null], ['ok', 'code', null]]);
+  assert.ok(plans.every((plan) => plan.seconds < 1), plans.map((plan) => plan.seconds).join(', '));
+  assert.ok(Date.now() - started < 2_000);
+});
+
+test('the agent command\'s model cut-off is 45 seconds', async () => {
+  const { CLI_MODEL_CUTOFF_MS } = await import('../src/plan-cli.mjs');
+  assert.equal(CLI_MODEL_CUTOFF_MS, 45_000);
+});
