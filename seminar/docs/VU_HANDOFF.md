@@ -3,11 +3,20 @@
 ## Implemented and tested local components
 
 - `infra/orders_db/`: SQLite primary system of record and a lagged read API.
+  Verified: health check, `/dump`, `/orders?ref=<ref>` (after 80 ms replica lag),
+  `POST /reset`, `GET /dump`.
 - `infra/faults/`: deterministic, seed-based schedule generation/loading.
-- `agents/order_agent_langgraph/`: replay-mode order behavior, including L1, L2 and F2.
+- `agents/order_agent_langgraph/`: replay-mode order behavior, including L1,
+  L2 and F2. Verified: normal completion persists order; L2 writes qty+1; F2
+  stays in `working` state with no DB write.
 - `agents/rogue_agent_crewai/`: L3 fabricated completion without a primary write.
+  Verified: rogue_result returns completed with invented-L3, zero DB orders.
 - `infra/fault_proxy/`: F1 before-delivery and after-write outcome loss.
+  Verified: F1_unwritten returns 504 before delivery (zero orders); F1_written
+  returns 504 after forwarding (one order persisted).
 - `agents/cards/`: order and rogue card payloads for router integration.
+  Updated to A2A v1.0 shape with `supportedInterfaces` containing URL, JSON-RPC
+  binding, and protocolVersion 1.0.
 
 Run the component tests from `seminar/`:
 
@@ -19,7 +28,7 @@ Run the component tests from `seminar/`:
 
 These commands share `ORDERS_DB`; set it to an absolute per-run path before
 starting services.  The read API is 8101, honest agent 8102, rogue agent 8103,
-and fault proxy 8104.
+and fault proxy 8104. **Verified**: all services respond to `GET /health`.
 
 ```powershell
 $env:PYTHONPATH='.'

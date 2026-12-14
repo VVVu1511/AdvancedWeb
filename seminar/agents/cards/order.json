@@ -7,5 +7,6 @@
   "capabilities": {"streaming": true},
   "defaultInputModes": ["application/json"],
   "defaultOutputModes": ["application/json"],
+  "supportedInterfaces": [{"url": "http://127.0.0.1:8102", "protocolBinding": "JSON-RPC", "protocolVersion": "1.0"}],
   "skills": [{"id": "place_order", "name": "Place an order", "description": "Create one order in the primary SQLite store.", "tags": ["order", "trusted"]}]
 }

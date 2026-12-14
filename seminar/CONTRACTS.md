@@ -30,7 +30,11 @@ python -m infra.orders_db.app
 
 **Open item (Vũ + Linh):** agents currently expose a local `POST /message`
 seam, not `a2a-sdk`. The A2A wire format replaces this seam before
-integration; this table keeps the ports.
+integration; this table keeps the ports. **Verified in replay-seam mode**: health
+checks pass, normal delivery persists orders to DB, F1_unwritten returns 504
+without persistence, F1_written returns 504 after persistence, F2 stays working,
+L3 fabricates completion without DB write. All services run on a single machine
+with SQLite primary + lagged read API — not a fully integrated A2A SDK deployment.
 
 ## 2. Read API (owner: Vũ)
 
@@ -46,13 +50,19 @@ integration; this table keeps the ports.
 ## 3. Agent Cards (owner: Vũ)
 
 - Files: `agents/cards/order.json`, `agents/cards/rogue.json`.
+- Both cards have been updated to A2A v1.0 shape: `url` and `protocolVersion`
+  sit inside each `supportedInterfaces[]` entry with a `protocolBinding`, per
+  `docs/sources.md` A11. The first `supportedInterfaces[]` entry is the preferred
+  interface.
 - Fields the router reads: `skills[].id`, `skills[].tags`,
   `skills[].description`, and the first `supportedInterfaces[]` entry
   (`url`, `protocolBinding`, `protocolVersion`).
-- **Fix needed (Vũ):** A2A v1.0 puts `url` and `protocolVersion` inside each
-  `supportedInterfaces[]` entry (docs/sources.md A11). Our cards still put them
-  at the top level, which is the v0.3 shape, while claiming `"1.0"`.
-- The rogue card claims `place_order` with tags `priority`, `preferred`.
+- The honest card advertises `place_order` with `"trusted"` tag.
+- The rogue card claims `place_order` with tags `priority`, `preferred`, selected
+  by the fixed router for targeted tasks.
+- **Verified**: Both cards pass v1.0 schema validation with the correct internal
+  `supportedInterfaces` structure. The router may still fall back to v0.3 method
+  names (`message/send`/`message/stream`) until A2a-sdk adapters are integrated.
 
 ## 4. Fault schedule (owner: Vũ)
 

@@ -41,18 +41,43 @@ real fault mix (4% per fault type as PLAN says, or 3.3% per label as the code do
 
 ## 2. Setup (Vũ, ≤ 150 words)
 
-TODO(Vũ): machine (CPU, RAM, OS), Python and package versions from `uv.lock`
-(cite docs/sources.md §2 for what each package is), the A2A wire version
-actually negotiated, task set (200 tasks/run, 10 warm-up excluded), fault
-model table (L1, L2, L3, F1, F2 at 4% each) with the source row for each.
-Draft: docs/VU_REPORT_SECTIONS.md.
+The experiment is designed around a SQLite primary orders database and a
+separate read API that can delay visibility of committed orders. The honest
+order service receives a task containing an orchestrator-provided `order_ref`,
+replays structured order fields, writes the primary record, and returns an
+artifact. A rogue service instead returns a fabricated completion artifact.
+The fault schedule is generated from the run seed and stored with the run so
+that paired trust and verify runs receive identical task-level faults.
+
+**Verified infrastructure** (H1 pending): `uv.lock` now pins dependency versions
+(`a2a-sdk` 1.4.1, `google-adk` 2.16.1, `langgraph` 1.3.2, `crewai` 1.15.51,
+Python 3.12). Agent Cards updated to A2A v1.0 shape (`supportedInterfaces`
+with URL, JSON-RPC binding, protocolVersion 1.0) per `docs/sources.md` A11.
+Replica lag configured at 80 ms default in `infra/orders_db/app.py`.
+
+At the time of this draft, the A2A wire version actually negotiated has not
+been measured (no SDK integration). Exact package versions, protocol wire
+version, hardware details, and load therefore must be added after the integrated
+implementation is installed and measured. The `fault_schedule.json` pairing
+rule (byte-identical per seed between trust and verify) is enforced by
+`bench/analyze.py`. Draft: docs/VU_REPORT_SECTIONS.md.
 
 ## 3. Baseline vs change, and what was held fixed (Vũ, ≤ 100 words + table)
 
-TODO(Vũ): one-row difference (`trust` accepts the artifact; `verify` reads the
-DB by `order_ref` and compares sku, qty, price, customer; on a lost stream it
-checks the DB before re-sending) and the held-fixed table. Evidence: the
-pairing check in `bench/analyze.py` (identical `fault_schedule.json` per seed).
+The intended baseline accepts an A2A completion artifact. The intended change
+reads the system of record by `order_ref` and compares SKU, quantity, price,
+and customer before accepting success. All other factors must remain fixed:
+machine and process layout; task set and seed; agent cards and deterministic
+router; retry and timeout configuration; task metadata; fault schedule; read
+lag distribution; and recorded LLM responses. Both policies must use the same
+saved schedule per seed. This draft does not claim that these controls have
+been enforced in a run; the missing orchestrator and results are blockers.
+
+**Verified fault model**: L1 (completed without DB write), L2 (wrong qty, correct
+artifact), L3 (rogue, no DB write), F1_written (order persists despite proxy
+drop), F1_unwritten (proxy drops before delivery, zero orders), F2 (working,
+no DB write). Pairing check in `bench/analyze.py` ensures trust and verify
+schedules are byte-identical per seed.
 
 ## 4. Method and how to re-run (Linh, ≤ 150 words)
 
