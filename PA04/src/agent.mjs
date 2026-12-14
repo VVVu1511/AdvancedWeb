@@ -35,6 +35,10 @@ export const STAY_MINUTES = Object.freeze({ min: 30, max: 120 });
 // 1 s and then 2 s, and never past the time limit. Each try is a model call.
 export const MODEL_RETRY = Object.freeze({ retries: 2, delayMs: 1_000 });
 const RETRYABLE_ERRORS = new Set(['APIConnectionError', 'APIConnectionTimeoutError']);
+// With the score fallback on (the agent command), a model call is cut this
+// long before the time limit, so code scoring and phase B still end inside
+// it. Phase B is plain code and takes milliseconds.
+export const MODEL_RESERVE_MS = 10_000;
 const passingFailure = (error) => (Number.isInteger(error?.status)
   ? [408, 409, 429].includes(error.status) || error.status >= 500
   : RETRYABLE_ERRORS.has(error?.name));
@@ -57,6 +61,9 @@ export class AgentError extends Error {
     if (status) this.status = status;
   }
 }
+
+// The model did not answer before its cut-off (score fallback only).
+class ModelDeadline extends Error {}
 
 class LimitReached extends Error {
   constructor(limit) {
@@ -130,6 +137,38 @@ function checkProposal(output, { places, members, dates }) {
   return { ok: errors.length === 0, errors, candidates: candidates.slice(0, PROPOSAL_SIZE.max) };
 }
 
+// The score fallback (agent command only): when the model fails, plain code
+// scores the searched places so a request still gets a plan. Each member's
+// score is 4, plus 3 for each of their interests the place has, minus 4 if
+// they visited it. The best 12 are framed on the date where they are open
+// that has the fewest places so far, and in the part of the day when their
+// first opening starts. The output goes through checkProposal like the
+// model's, and the run records scoredBy 'code'.
+function codeProposal({ places, members, dates }) {
+  const ranked = places.map((place, index) => {
+    const scores = members.map((member) => {
+      const matches = member.interests.filter((interest) => place.interests.includes(interest)).length;
+      return Math.max(0, Math.min(10, 4 + 3 * matches - (member.visitedPlaceIds.includes(place.placeId) ? 4 : 0)));
+    });
+    return { place, scores, mean: scores.reduce((total, score) => total + score, 0) / scores.length, index };
+  }).sort((first, second) => second.mean - first.mean || first.index - second.index).slice(0, PROPOSAL_SIZE.max);
+  const perDate = new Map(dates.map((date) => [date, 0]));
+  const candidates = ranked.map(({ place, scores }) => {
+    const date = dates.filter((day) => place.openings[day]?.length).sort((first, second) => perDate.get(first) - perDate.get(second) || first.localeCompare(second))[0];
+    perDate.set(date, perDate.get(date) + 1);
+    const opens = minutesOf(place.openings[date][0].from);
+    const matched = [...new Set(members.flatMap((member) => member.interests.filter((interest) => place.interests.includes(interest))))];
+    return {
+      placeId: place.placeId,
+      date,
+      partOfDay: opens >= 17 * 60 ? 'evening' : opens >= 12 * 60 ? 'afternoon' : 'morning',
+      scores,
+      reasoning: `Scored by code because the model was unavailable: ${matched.length ? `it matches ${matched.join(', ')}` : 'it is open on this date'}.`
+    };
+  });
+  return { candidates };
+}
+
 function selectionIssues(stops, { selectedIds, removed, pinned }) {
   const issues = [];
   const present = new Set(stops.map((stop) => stop.placeId));
@@ -189,7 +228,11 @@ function slot(openings, earliest, stay, wetHours) {
   return null;
 }
 
-export function createAgent({ tools, model, limits = AGENT_LIMITS, now = () => Date.now(), modelRetry = MODEL_RETRY, onToolCall = () => {}, onModelCall = () => {} }) {
+export function createAgent({ tools, model, limits = AGENT_LIMITS, now = () => Date.now(), modelRetry = MODEL_RETRY, scoreFallback = false, modelReserveMs = MODEL_RESERVE_MS, onToolCall = () => {}, onModelCall = () => {} }) {
+  // The last moment a model call may run: the time limit, or with the score
+  // fallback on, the reserve before it.
+  const modelCutoff = scoreFallback ? Math.max(0, limits.maxMs - modelReserveMs) : limits.maxMs;
+
   function session(startRun, ctx, phase) {
     const run = { ...newRun(), ...startRun };
     const started = now();
@@ -214,7 +257,7 @@ export function createAgent({ tools, model, limits = AGENT_LIMITS, now = () => D
         } catch (error) {
           const delay = modelRetry.delayMs * 2 ** attempt;
           const again = error instanceof AgentError && error.code === 'model-failed' && attempt < modelRetry.retries
-            && passingFailure(error.cause) && elapsed() + delay < limits.maxMs;
+            && passingFailure(error.cause) && elapsed() + delay < modelCutoff;
           if (!again) throw error;
           if (delay > 0) await wait(delay);
         }
@@ -227,10 +270,10 @@ export function createAgent({ tools, model, limits = AGENT_LIMITS, now = () => D
       let timer;
       const timeout = new Promise((_, reject) => {
         timer = setTimeout(() => {
-          const reason = new LimitReached('time');
+          const reason = elapsed() >= limits.maxMs ? new LimitReached('time') : new ModelDeadline('The model did not answer before its cut-off.');
           controller.abort(reason);
           reject(reason);
-        }, Math.max(0, limits.maxMs - elapsed()));
+        }, Math.max(0, modelCutoff - elapsed()));
       });
       run.modelCalls += 1;
       const pending = Promise.resolve().then(() => model.generate({ task, system, prompt, schema, input, signal: controller.signal }));
@@ -244,7 +287,12 @@ export function createAgent({ tools, model, limits = AGENT_LIMITS, now = () => D
         return response?.output;
       } catch (error) {
         if (error instanceof LimitReached) throw error;
-        if (controller.signal.aborted) throw new LimitReached('time');
+        const deadline = error instanceof ModelDeadline || controller.signal.reason instanceof ModelDeadline;
+        if (controller.signal.aborted && !deadline) throw new LimitReached('time');
+        if (deadline) {
+          onModelCall({ phase, task, model: null, system, prompt, output: null, usage: null, error: 'The model did not answer before its cut-off.', elapsedMs: elapsed() });
+          throw new AgentError('model-failed', 'The model did not answer before its cut-off.');
+        }
         onModelCall({ phase, task, model: null, system, prompt, output: null, usage: null, error: error?.message ?? String(error), elapsedMs: elapsed() });
         throw Object.assign(new AgentError('model-failed', `The model call failed: ${error?.message ?? String(error)}`), { cause: error });
       } finally {
@@ -298,9 +346,19 @@ export function createAgent({ tools, model, limits = AGENT_LIMITS, now = () => D
 
       const input = scoreInput({ request, members, places });
       const context = { places, members, dates };
-      let checked = checkProposal(await s.ask('score', scorePrompt(input)), context);
-      if (!checked.ok) checked = checkProposal(await s.ask('score', scorePrompt(input, checked.errors)), context);
-      if (!checked.ok) throw new AgentError('model-output-invalid', checked.errors.join(' '));
+      let checked;
+      try {
+        checked = checkProposal(await s.ask('score', scorePrompt(input)), context);
+        if (!checked.ok) checked = checkProposal(await s.ask('score', scorePrompt(input, checked.errors)), context);
+        if (!checked.ok) throw new AgentError('model-output-invalid', checked.errors.join(' '));
+        s.run.scoredBy = 'model';
+      } catch (error) {
+        if (!scoreFallback || !(error instanceof AgentError)) throw error;
+        s.ensureTime();
+        checked = checkProposal(codeProposal(context), context);
+        if (!checked.ok) throw error;
+        s.run.scoredBy = 'code';
+      }
       return { candidates: checked.candidates, memo: { members, places }, run: s.finish(), warning: null };
     } catch (error) {
       if (!(error instanceof LimitReached)) throw error;
