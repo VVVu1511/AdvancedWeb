@@ -37,8 +37,17 @@ Tool: `node bin/plan.mjs`, `node travel-eval/eval.mjs`, `node evals/check-run.mj
 
 ## Hùng Linh
 
-Tool: TODO
+Tool: Claude Code (Claude Sonnet 5.5), on the human-gate tests, the self-attack script, the deployment notes and the submission files. Every change was test-first; the tests were run before each commit.
 
 ### Changed
 
+- **The self-attack script said *held* for the wrong reason.** Claude's first interest attacks were full sentences. The first run on the deployment answered 422 to both and the script printed *held*. Reading the problem type (`invalid-plan-request`, not `unknown-interest`) showed that the PA03 code refused them only for being over the 40-character limit. We shortened the attacks to 35 characters, made the script count a refusal as held only for `unknown-interest`, and added a test for that case (`877cf2f`). We also deleted that first run's output instead of keeping evidence that overstated the result.
+- **The first run's cost was never spent.** With 35-character attacks, the PA03 deployment would have started real plans on the model. We stopped before running it, asked the owner and kept the run for after the PA04 redeploy. The script has `--live` off by default; without it, no request can reach the model.
+- **A test that stayed green when we deleted a check.** The mutation check of `test/human-gate.test.mjs` showed that deleting the spending check in `src/confirmation-api.mjs` kept all tests green, because the backend validator checks the same cap again. We did not weaken or drop anything: the test for the cap still fails if both go, and `PA4.md` says that rule has two layers (`23e1165`).
+
 ### Rejected
+
+- **A gate on each tool call or each stop.** The seven tools only read or compute, so a gate on them asks a person to approve something harmless, and 12 to 30 questions a plan would be answered "yes" without reading. We kept the two gates where the schedule reaches four people, and pinned the read-only tool list with a test (`88f1dfa`).
+- **Testing the gate through the browser screens.** A hidden or disabled button proves nothing against a direct request. Every human-gate test is a real HTTP request with a real session cookie.
+- **Changing the cap of another member in the live attack to a large number.** If the deployment were weak, that would break the demo group. The script sends the cap the member already has: a break shows as a `200` and changes nothing (`c034820`).
+- **Putting the red-team result into the report before the target exists.** The target is assigned after the PA#3 deadline. `docs/red-team/drafts/linh.md` has the five attacks and empty *Observed* lines; we fill them from real runs only.
