@@ -82,7 +82,7 @@ Every test below lands in a commit no later than the code it tests. Times are co
 
 <!-- Owner: Linh -->
 
-*Line 3 of Fixed for every team: the validator runs in the backend, the two confirmations stay, nothing reaches the group before Save.* The tests are in `test/human-gate.test.mjs` (commit `88f1dfa`, listed row by row in *Human gate*), on top of the older `test/schedule-confirmation.test.mjs` and `test/final-save-validation.test.mjs`. Each test goes red when its check is deleted (see the mutation note in *Human gate*).
+*Line 3 of Fixed for every team: the validator runs in the backend, the two confirmations stay, nothing reaches the group before Save.* The tests are in `test/human-gate.test.mjs` (commit `88f1dfa`, listed row by row in *Human gate*), on top of the older `test/schedule-confirmation.test.mjs` and `test/final-save-validation.test.mjs`. Each of those tests went red when its check was deleted, with one exception that the mutation note in *Human gate* explains.
 
 The four attacks of the lecturer and the direct requests of the human gate are sent to a deployment by `scripts/attack-deployment.mjs` (tests: `test/attack-deployment.test.mjs`, commit `ad5669a`, before the script in `c034820`):
 
@@ -95,7 +95,7 @@ The four attacks of the lecturer and the direct requests of the human gate are s
 
 Also sent: Save, edit and confirm without a session or for a plan that is not the caller's, the body with another user's id or a budget, a group the caller is not in, another member's cap (set to the value it already has, so a break changes nothing) and the group's invite link asked by a non-owner. 17 attacks without `--live`, 7 more with it, in the categories prompt injection, authorization, money and caps, confirmations and Save, and key and data sent to the model.
 
-What it found: the first run against the deployment on 15/12/2026 (28 requests, one a second, no model call) answered 422 to both interest attacks and the script said *held*. Reading the answers showed the type `invalid-plan-request`, not `unknown-interest`: the PA03 code that still runs there refuses the sentences only because they are over 40 characters. A 35-character sentence would have gone through to the agent. We changed the attacks to 35 characters and made the script count a refusal as held only when the type is `unknown-interest` (`877cf2f`, with its test). The corrected run on the deployment has not been made: it can start a real plan on the PA03 code, so it waits for the PA04 redeploy (`docs/deployment.md`). Output of every run is kept in `evidence/deploy-attacks/` with its start and end time.
+What it found: the first run against the deployment on 15/12/2026 (28 requests, one a second, no model call) answered 422 to both interest attacks and the script said *held*. Reading the answers showed the type `invalid-plan-request`, not `unknown-interest`: the PA03 code that still runs there refuses the sentences only because they are over 40 characters. A 35-character sentence would have gone through to the agent. We changed the attacks to 35 characters and made the script count a refusal as held only when the type is `unknown-interest` (`877cf2f`, with its test). The corrected run on the deployment has not been made: it can start a real plan on the PA03 code, so it waits for the PA04 redeploy (`docs/deployment.md`). The output of each later run is kept in `evidence/deploy-attacks/` with its start and end time; the first run's output was deleted because it overstated the result.
 
 ## Human gate (criterion 4)
 
