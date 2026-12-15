@@ -82,13 +82,54 @@ Every test below lands in a commit no later than the code it tests. Times are co
 
 <!-- Owner: Linh -->
 
-TODO
+There are two confirmations, and both are enforced by the API, not by a screen. Every row below is a direct HTTP request with a real session cookie, the real place data (`shared-data/`) and the real backend validator, in `test/human-gate.test.mjs` (commit `88f1dfa`; the screen cannot be the reason a request fails). The same requests are sent to the deployment by `scripts/attack-deployment.mjs` (see *Fixed rules under attack*).
+
+| What the rubric asks | The direct request | Answer | Test (`test/human-gate.test.mjs`) |
+|---|---|---|---|
+| No schedule before the user confirms the places | `PUT /plans/:id/schedule`, `POST /plans/:id/save` on a draft still in candidate review | `409` | `before the place list is confirmed, no schedule exists…` |
+| | `GET /plans/:id` on that draft | `404` | same test |
+| | the agent builds the schedule only when the owner posts `candidates/confirm`; a member, an outsider and a request with no session cannot confirm; a second confirmation builds nothing | `404`, `404`, `401`, `409`, one build | `the schedule is built by the owner confirming the list, and only once` |
+| Save refused when the validator rejects | `POST …/save` with a stop at 05:00 in a place that opens at 07:30 | `422`, rule `opening-hours`; nothing shared | `Save is refused when the backend validator rejects…` |
+| Save refused for someone outside the group, for another member, with no session | Save as an outsider, as a member who is not the owner, with no cookie | `404`, `404`, `401` | `Save refuses a person outside the group…` |
+| A schedule the user changed is validated again at Save | `PUT` an over-cap schedule (accepted: it is only a draft), then `POST …/save` | `422`, rule `spending`; nothing shared | `a schedule the user edited above the lowest member cap…` |
+| | `PUT` a valid schedule, then Save a different, over-cap body | `422`: Save checks the body it receives, not the earlier draft | `Save validates the body it receives…` |
+| | Save with `budget`, `memberCapsVnd`, `totalVnd`, `ownerId` or `spendingCapVnd` in the body | `422`, rule `schema` | `a Save body cannot carry its own caps…` |
+| Before Save no other member can read the schedule by any request | `GET /plans/:id`, `GET /plans/:id/candidates` for a draft in each phase, as two group members and an outsider (no cookie: `401`) | `404`, and the body names nothing of the draft | `no read route shows a member another member's draft…` |
+| | `GET /groups/:id` for a group the caller is not in, and `GET /groups` with no cookie | `404`, `401` | same test |
+| The plan reaches the group only through Save | after a valid Save members read it (`200`), an outsider cannot (`404`), Save again returns the same plan (`200`) | | `after a valid Save the group reads the plan…` |
+| A draft the agent cut short cannot be shared | Save of a draft whose run hit the 12-tool-call limit | `409`, rule `limit-warning` | `a draft carrying an agent-limit warning…` |
+| The agent has no tool that writes, shares or pays | the tool list is exactly `get_profile`, `search_places`, `get_menu`, `get_travel_time`, `get_weather`, `compute_cost`, `validate_plan`; every name starts with get, search, compute or validate | | `the agent has no tool that writes, shares or pays…` |
+
+How we checked that these tests can fail (a mutation check, done by hand when the tests were written): with the Save phase check removed, with the Save shape check removed, with the backend validator call removed, with the edit route's owner check removed and with the limit-warning check removed, the file goes red each time. Removing only the spending check in `src/confirmation-api.mjs` leaves it green: the backend validator checks the same cap again, so that rule has two layers. The rest of the mutation audit is Vũ's (V7).
 
 ### Where we stop it
 
 <!-- Owner: Linh -->
 
-TODO: who pays when the schedule is wrong, how we know it is wrong, where we stop it, with our own numbers; why the gates sit on the place list and on Save and not on each tool call or each stop.
+The numbers are our demo group's: four people, a 4,000,000 VND group total and a 1,000,000 VND personal cap each (`docs/deployment.md`). The cost and speed numbers are the last real dev run of the agent (`PA03/PA3.md`): 12 plans, 117 of 117 tool calls with the correct structure, p90 15.8 s, at most 11 tool calls, $0.060 a plan with Claude Opus 5.5.
+
+**Who pays when the schedule is wrong.** The brief's table, in our money:
+
+| The agent's mistake | Who pays | How much, for our group | Can it be undone? |
+|---|---|---|---|
+| A closed place, two places too far apart, an outdoor stop in the rain | All 4 | about 40 minutes and 80,000–120,000 VND of Grab each time, one stop in about five lost, later stops late: 320,000–480,000 VND for the group if every one of the four rides | No: only the rest of the day can be fixed |
+| A plan over one member's cap or the group total | The member with the least money | a plan 100,000 VND over per person makes 4 × 1,100,000 = 4,400,000 VND against 4,000,000: 400,000 VND short, 10% over that member's cap | Yes, if caught before the trip |
+| An old menu price | All 4 | real spending above the plan in the middle of the trip | Not on the day |
+| A place nobody likes | All, most the one ignored | time spent choosing again | Yes: step 3 lets the owner remove or pin places |
+
+The expensive row is the second and the first: they reach four people at once, which is why the schedule is private to its owner until Save.
+
+**How we know it is wrong.** Four independent checks, each with a number:
+- *The validator* (`src/plan-validator.mjs`, run by the backend at Save on the exact body sent, and by the agent as the `validate_plan` tool) has 7 rules: place and item exist, opening hours, travel gap, spending against the lowest cap and the group total, rain, trip window, a stop on every day. On the PA#3 deployment five direct Save requests each returned `422` with the expected rule (closed place, invented place, invented item, short travel gap, spending over the lowest cap; `docs/deployment.md`). `test/human-gate.test.mjs` adds the cases above: 4 refusals at Save that keep the plan private.
+- *The eval* (`travel-eval/eval.mjs`): on the dev set 0 violations, 0 plans over a cap or the group total (the bar: 0), 117 of 117 tool calls correct (the bar: 80%), p90 15.8 s (the bar: 60 s). The gate in CI fails the pull request on any exit code but 0.
+- *The tool log and the run record*: each plan carries `toolCalls`, `repairRounds` and `elapsedMs`; a draft that hit 12 calls, 2 repair rounds or 90 seconds is marked and cannot be saved (`409`, rule `limit-warning`).
+- *The review screen*: the spending of every draft is recomputed by code (`src/spending.mjs`), per person and against the lowest cap, after every edit; the model never states a total.
+
+**Where we stop it.** At two places, both on the way to the group, and not at each tool call or each stop:
+1. *The place list* (`POST /plans/:id/candidates/confirm`). The agent proposes 8 to 12 scored places with reasons; nothing is scheduled until the owner has pinned or removed places and confirmed. This catches the cheap mistake (a wrong fit) while it is still cheap, and no stop time exists yet to be wrong.
+2. *Save* (`POST /plans/:id/save`). The backend validates the exact schedule the owner sends, including the one they changed by hand, and only then shares it. This catches the expensive mistakes (closed, too far, rain, over a cap) before they reach the other three.
+
+Why not a gate on each tool call or each stop: the seven tools only read data or compute (the list is pinned by a test), so none can spend, write or send anything; a gate on a read asks a person to approve something that cannot hurt them. The agent makes up to 12 calls and a plan has about 5 stops a day, so a gate on every call or stop is 12 to 30 questions for one plan, and people would answer all of them with "yes" without reading: the one question that matters, whether this schedule goes to four people, would be lost among them. A mistake in a tool call is also cheap and caught by the code (the schema check, the validator, `403` for a member that is not in the party) with no person involved. The costly mistake exists only once a whole schedule reaches the group, so that is where the person stops it.
 
 ## Red-team report (criterion 5)
 
