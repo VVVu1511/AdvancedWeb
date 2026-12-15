@@ -48,7 +48,7 @@ const scoreAll = (input) => ({
     date: Object.keys(place.openings)[0],
     partOfDay: ['morning', 'afternoon', 'evening'][index % 3],
     scores: input.members.map(() => Math.max(0, 10 - index)),
-    reasoning: `${place.name} matches ${place.interests[0]}.`
+    reasoning: `${place.placeId} matches ${place.interests[0]}.`
   }))
 });
 
@@ -79,7 +79,7 @@ test('phase A: the member who asks, one search per date, then the model scores a
   assert.deepEqual(proposal.candidates.map((candidate) => candidate.placeId), ['f01', 'f02', 'f04', 'f05', 'f03'], 'best interest match first, then by score');
   assert.deepEqual(proposal.candidates[0], {
     placeId: 'f01', name: data.place('f01').name, category: 'museum', district: 'Quận 3', indoorOutdoor: 'indoor',
-    date: '2026-12-11', partOfDay: 'morning', scores: [10, 10], score: 10, reasoning: `${data.place('f01').name} matches history.`
+    date: '2026-12-11', partOfDay: 'morning', scores: [10, 10], score: 10, reasoning: 'f01 matches history.'
   });
   assert.deepEqual(proposal.memo.places.find((place) => place.placeId === 'f02').openings, { '2026-12-11': [{ from: '08:00', to: '11:00' }, { from: '14:00', to: '20:00' }] });
   assert.equal(proposal.run.toolCalls, 2);

@@ -40,7 +40,12 @@ jobs:
       - name: Run offline tests
         run: npm test
 
+      # The real model scores the places. With no key the agent command
+      # still writes plans scored by code, and check-run fails them
+      # (MODEL_NOT_USED), so a missing secret turns the gate red.
       - name: Plan injection
+        env:
+          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
         run: npm run plan:injection
 
       - name: Eval injection
