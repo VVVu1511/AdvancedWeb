@@ -34,10 +34,9 @@ the proof; PLAN.md §1.7): `trust` reports success for every injected lie
 them (≈ 100%), gives ≈ 0 silent wrong orders and fewer duplicates, raises
 false alarms when the wait window `W` is shorter than the replica lag, and
 adds about one DB read plus the lag wait to latency.
-TODO(team, before `freeze-v1`): put the numbers back in once two open
-decisions are made (docs/THAI_HANDOFF.md 1 and 4): whether a re-sent
-`F1_written` order counts as `silent_wrong` as well as `duplicate`, and the
-real fault mix (4% per fault type as PLAN says, or 3.3% per label as the code does).
+With the contract fixed before `freeze-v1`, the expected trust result is about
+14 silent wrong orders per 100 tasks: 12 from L1–L3 plus about 2 successful
+`F1_written` duplicates, which also count in the overlapping duplicate metric.
 
 ## 2. Setup (Vũ, ≤ 150 words)
 

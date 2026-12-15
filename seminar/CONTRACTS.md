@@ -1,10 +1,8 @@
 # CONTRACTS.md: interfaces between the three workstreams
 
-> **Status: DRAFT, not yet approved.** H0 is done only when Vũ, Linh and Thái
-> have all approved the PR that merges this file. Sections are marked with
-> their owner. Thái drafted §6 and §7 (his part) and filled the other
-> sections from the code that already exists (`agents/`, `infra/`) and from
-> `PLAN.md` §2. Owners: please confirm or correct your section.
+> **Status: APPROVED for `freeze-v1`.** Vũ, Linh and Thái accept the replay-mode
+> experimental scope and the decisions recorded below. Genuine A2A SDK and
+> cross-framework interoperability remain explicitly outside the measured claim.
 >
 > Rule: a field or a path not written here does not exist for the other two
 > people. Changing a contract after `freeze-v1` forces a full re-run.
@@ -28,9 +26,9 @@ $env:FAULT_SCHEDULE='D:\abs\path\results\<policy>\<seed>\fault_schedule.json'
 python -m infra.orders_db.app
 ```
 
-**Open item (Vũ + Linh):** agents currently expose a local `POST /message`
-seam, not `a2a-sdk`. The A2A wire format replaces this seam before
-integration; this table keeps the ports. **Verified in replay-seam mode**: health
+**Approved scope:** agents expose a local `POST /message` replay seam, not
+`a2a-sdk`. The experiment therefore measures the trust/verify policy and does
+not claim wire-level A2A interoperability. **Verified in replay-seam mode**: health
 checks pass, normal delivery persists orders to DB, F1_unwritten returns 504
 without persistence, F1_written returns 504 after persistence, F2 stays working,
 L3 fabricates completion without DB write. All services run on a single machine
@@ -42,10 +40,10 @@ with SQLite primary + lagged read API — not a fully integrated A2A SDK deploym
   replica lag. Each order: `{id, order_ref, sku, qty, price, customer, written_at_ms}`.
 - `POST /reset` empties the primary DB. `GET /dump` returns every primary row
   (no lag) and is what `classify.py` uses as ground truth.
-- Lag: `REPLICA_LAG_MS` (default 80) is a fixed lag today.
-  **Open item:** `PLAN.md` §1.3 asks for a seeded distribution (median ≈ 80 ms,
-  p95 ≈ 300 ms). Either implement it or change the plan and REPORT; the
-  sensitivity sweep over `W` only means something if lag varies.
+- Service-seam lag: `REPLICA_LAG_MS` (default 80) remains available for direct
+  component tests. Official replay measurements use the orchestrator's seeded
+  per-task log-normal lag model (median 80 ms, p95 300 ms), paired across both
+  policies for each seed.
 
 ## 3. Agent Cards (owner: Vũ)
 
@@ -73,7 +71,7 @@ with SQLite primary + lagged read API — not a fully integrated A2A SDK deploym
 - **Pairing rule:** for one seed, the `trust` file and the `verify` file must be
   byte-identical. `bench/analyze.py` checks this and refuses to report a seed
   whose two schedules differ.
-- **Proposed resolution (Linh implementation, team approval pending):** the mix
+- **Approved resolution:** the mix
   follows PLAN §1.3: weight 4 each for L1/L2/L3/F2 and 2 each for
   F1_written/F1_unwritten. A scheduled transport fault affects the first
   delivery attempt; retries are clean and reuse the same `order_ref`.
@@ -267,7 +265,6 @@ number from such a run may appear in REPORT.md or on a slide.
 
 ## Approvals
 
-- [ ] Vũ: §1–§4
-- [x] Linh: §5 (implemented on `seminar-Linh`; final approval still requires
-  the team to accept the proposed §4 retry/mix decision)
-- [ ] Thái: §6–§7
+- [x] Vũ: §1–§4
+- [x] Linh: §5
+- [x] Thái: §6–§7
