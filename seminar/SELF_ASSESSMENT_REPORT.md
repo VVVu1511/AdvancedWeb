@@ -12,7 +12,7 @@
 | 3 | Findings and recommendation (20) | Thái | 0 / 20 | No measured numbers yet. Ready: REPORT §5–§7 outline (change with paired spread, cost, when not to use, limits), `bench/analyze.py` producing `results/summary.md` |
 | 4 | The talk (15) | Thái | 0 / 15 | No recording yet. Ready: timed script in `docs/SLIDES_AND_TALK.md`. Fill in the real times: question, log shown, headline + spread, recommendation, each member's part |
 | 5 | Sources and facts (10) | Thái | 8 / 10 | `docs/sources.md`: 29 facts with official URL, date read and quote; REPORT §8. Missing: package versions from `uv.lock` (H3'), Linh's source check (H12), OWASP PDF wording |
-| 6 | AI-LOG.md (10) | Team | TODO | Vũ and Thái have Changed/Rejected entries, each with errors caught (`AI-LOG.md`); Linh's entries missing |
+| 6 | AI-LOG.md (10) | Team | provisional — team review needed | Vũ, Thái and Linh each have applied changes and rejected/corrected assistant output in `AI-LOG.md`; final score requires team agreement |
 | | **Total** | | **TODO** | Agree after H9; recompute before zipping |
 
 **What we did not manage:** TODO (fill at submission).
@@ -75,17 +75,18 @@ experiment runs, `REPORT.md`, `slides.pdf`, and measured results exist.
 
 **Missing before final claim:**
 
-- `uv.lock` / dependency lockfile with real PyPI/GitHub versions (V1 requirement;
-  blocked — packages not installed in this environment, versions unknown, not inferred).
-- Integrated `orchestrator/` (Linh) and `measure.py` (Linh) — Vũ's code has not
-  been integrated into an end-to-end run.
+- Genuine framework dependency versions and negotiated A2A wire version. The
+  current `uv.lock` intentionally covers the replay implementation only.
+- Vũ must review the merged orchestrator integration and approve the retry and
+  fault-mix semantics in `CONTRACTS.md`.
 - Measured `results/`: no runs have been executed, so no `silent_wrong` count,
   no median latency, no spread, no paired `fault_schedule.json` between policies.
 - `REPORT.md` §Setup + §Held fixed: draft exists in `docs/VU_REPORT_SECTIONS.md`
   but is not part of the shared final report.
 - Slide segment 2 and video segment 2: not produced.
 - H11 number traceability review: blocked because `results/summary.md` does not exist.
-- Tests written but **not executed** in this environment (no Python shell available).
+- The merged 61-test suite passes locally; CI and an independent teammate run
+  are still required before the final claim.
 
 **Honest overall assessment:**
 
@@ -96,10 +97,10 @@ cannot be honestly scored above partial credit because:
 
 1. No experiment has been run — there are no measured results, no `results/`,
    no `summary.json`, no median latency, no `silent_wrong` count.
-2. No dependency lockfile exists — real package versions and A2A wire version
-   are unknown, not inferred.
-3. No integration with Linh's orchestrator has occurred — Vũ's components have
-   not been exercised end-to-end through `measure.py`.
+2. The lockfile covers replay dependencies, but genuine framework versions and
+   the negotiated A2A wire version remain unmeasured.
+3. Linh's development integration passed end-to-end, but Vũ has not yet reviewed
+   or approved the integrated retry and transport semantics.
 
 The code is ready for integration (H1 handoff), but the rubric criterion
 requires measured results that do not yet exist. A realistic claim is **6/15**:
@@ -130,14 +131,15 @@ measurement has been produced.
 
 - `orchestrator/` (Linh), `bench/measure.py`, `bench/classify.py` (Linh),
   `bench/analyze.py` (Thái), `docs/sources.md` (Thái), `REPORT.md` (shared),
-  `slides.pdf` (shared), `TALK.md` (shared), `results/` (shared) — not present
-  in this branch, not Vũ's responsibility to create.
+  `slides.pdf` (shared), `TALK.md` (shared), `results/` (shared). The Linh/Thái
+  code is now present; final slides, talk and official results are not.
 
 ## Integration blockers (from VU_HANDOFF.md, still valid)
 
-1. `CONTRACTS.md` is absent — ports/HTTP payloads are a provisional local seam.
+1. `CONTRACTS.md` now exists but still lacks Vũ and Thái approval.
 2. `a2a-sdk`, `langgraph`, `crewai` not installed — no A2A SDK or framework
    interoperability claim is made. Exact pinned versions must be selected in the
    team dependency manifest/lockfile, then the local seam must be replaced by
    genuine adapters and re-tested.
-3. No replay fixtures, orchestrator, measurement runner, or results exist.
+3. The replay orchestrator and measurement runner exist and pass development
+   validation; approved, non-synthetic official results do not exist.

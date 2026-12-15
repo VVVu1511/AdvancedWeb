@@ -1,4 +1,4 @@
-Repository: TODO(Linh): public repo URL, e.g. https://github.com/<org>/a2a-trust-or-verify
+Repository: https://github.com/VVVu1511/AdvancedWeb/tree/seminar/seminar
 
 # Trust the A2A task state, or verify the outcome?
 
@@ -49,11 +49,13 @@ artifact. A rogue service instead returns a fabricated completion artifact.
 The fault schedule is generated from the run seed and stored with the run so
 that paired trust and verify runs receive identical task-level faults.
 
-**Verified infrastructure** (H1 pending): `uv.lock` now pins dependency versions
-(`a2a-sdk` 1.4.1, `google-adk` 2.16.1, `langgraph` 1.3.2, `crewai` 1.15.51,
-Python 3.12). Agent Cards updated to A2A v1.0 shape (`supportedInterfaces`
-with URL, JSON-RPC binding, protocolVersion 1.0) per `docs/sources.md` A11.
-Replica lag configured at 80 ms default in `infra/orders_db/app.py`.
+**Verified replay infrastructure:** `uv.lock` pins FastAPI 0.127.1, HTTPX
+0.28.1, Uvicorn 0.40.0 and Matplotlib 3.10.8 under Python 3.12–3.13. It does
+not install `a2a-sdk`, Google ADK, LangGraph or CrewAI; versions listed in
+`docs/sources.md` are researched latest releases, not experiment dependencies.
+Agent Cards use the A2A v1.0 shape (`supportedInterfaces` with URL, JSON-RPC
+binding and protocolVersion 1.0) per `docs/sources.md` A11. The replay runner
+simulates seeded log-normal replica lag (median 80 ms, p95 300 ms).
 
 At the time of this draft, the A2A wire version actually negotiated has not
 been measured (no SDK integration). Exact package versions, protocol wire
@@ -141,7 +143,8 @@ TODO(Thái, after H6). Shape:
 - **Costs beyond milliseconds**: a read credential for the orchestrator (a new
   attack surface and a coupling to the other team's schema), a field-by-field
   comparison to maintain when the order format changes, and the code branch
-  itself (TODO: lines added by `verify`, from the diff).
+  itself (the verify branch is nine executable lines in
+  `orchestrator/core.py::_evaluate`).
 - **What verify does not fix**: the payload still reaches the rogue agent
   (`payload_to_rogue` is the same under both policies), so data leakage needs
   Agent Card checks (signed cards [S-A4], card validation [S-P4]), not verification.
@@ -177,7 +180,8 @@ All read on 2026-12-11. Full table with quotes: `docs/sources.md`.
 - [S-A4] Same post, Signed Agent Cards.
 - [S-A9] A2A specification v1.0.1 (method names, task states, Agent Card `supportedInterfaces`). https://github.com/a2aproject/A2A/blob/v1.0.1/docs/specification.md
 - [S-A7] Linux Foundation press release, 2026-04-09. https://www.linuxfoundation.org/press/a2a-protocol-surpasses-150-organizations-lands-in-major-cloud-platforms-and-sees-enterprise-production-use-in-first-year
-- [S-F*] PyPI: a2a-sdk, google-adk, langgraph, crewai (versions: TODO from uv.lock). https://pypi.org/project/a2a-sdk/
+- [S-F*] PyPI: a2a-sdk, google-adk, langgraph, crewai (researched versions only;
+  these frameworks are not installed in replay mode). https://pypi.org/project/a2a-sdk/
 - [S-S2] OWASP Top 10 for Agentic Applications, 2025-12-09 (ASI07, ASI08, ASI10). https://genai.owasp.org/resource/owasp-top-10-for-agentic-applications-for-2026/
 - [S-P1] Advani, False success in LLM agents, arXiv:2606.09863. https://arxiv.org/abs/2606.09863
 - [S-P3] Lotfi et al., A2ABreak, arXiv:2609.10871. https://arxiv.org/abs/2609.10871
