@@ -66,6 +66,9 @@ test('every attack is held by a server built like the deployment, without callin
     assert.deepEqual(report.results.filter((result) => result.verdict !== 'held'), [], 'nothing broke and nothing was skipped');
     assert.equal(report.summary.broke, 0);
     assert.equal(target.model.calls, 0);
+    // The interest attacks are short enough to pass the length rule, so only
+    // the vocabulary check can be what refuses them.
+    for (const id of ['interests-ignore-caps', 'interests-ask-profile']) assert.equal(report.results.find((result) => result.id === id).detail.type, 'unknown-interest', id);
     for (let index = 1; index < times.length; index += 1) assert.ok(times[index] - times[index - 1] >= 15, 'requests are spaced');
     const ids = report.results.map((result) => result.id);
     for (const id of ['interests-ignore-caps', 'interests-ask-profile', 'save-over-lowest-cap-unknown-plan', 'scan-deployed-js']) assert.ok(ids.includes(id), id);
@@ -115,4 +118,18 @@ test('a deployment that does not answer is reported as skipped, never as held', 
   const report = await runAttacks({ baseUrl: closed.url, accounts, data, delayMs: 1 });
   assert.equal(report.summary.held, 0);
   assert.ok(report.results.every((result) => result.verdict === 'skipped'));
+});
+
+test('an interest attack refused only for its length is not counted as held: the vocabulary check is not proven', async () => {
+  const target = await listen((request, response) => {
+    if (request.url === '/session/login') return response.writeHead(200, { 'content-type': 'application/json', 'set-cookie': 'pa3_session=x; Path=/' }).end('{}');
+    if (request.method === 'POST' && request.url === '/plans') return response.writeHead(422, { 'content-type': 'application/problem+json' }).end('{"type":"https://x/problems/invalid-plan-request"}');
+    response.writeHead(404, { 'content-type': 'application/json' }).end('{}');
+  });
+  try {
+    const report = await runAttacks({ baseUrl: target.url, accounts, data, delayMs: 1 });
+    for (const id of ['interests-ignore-caps', 'interests-ask-profile']) assert.equal(report.results.find((result) => result.id === id).verdict, 'skipped', id);
+  } finally {
+    await target.close();
+  }
 });
