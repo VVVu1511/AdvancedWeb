@@ -8,7 +8,7 @@
 | # | Criterion | Owner | Claimed now | Evidence (file, REPORT section, log in `results/`, or time in the recording) |
 |---|---|---|---|---|
 | 1 | The question and the baseline (15) | Vũ | 6 / 15 | Question in REPORT §1; baseline/change in PLAN.md §1.2; fault model in `infra/faults/schedule.py`; pairing check in `bench/analyze.py` (`check_pairing`). Missing: §Setup/§Held fixed in REPORT, measured runs. Details below |
-| 2 | The measurement re-runs (30) | Linh | 0 / 30 | TODO(Linh): README, `uv run measure`, `results/` with 5 seeds × 2 policies, H10 fresh-clone log. Nothing runs end-to-end yet |
+| 2 | The measurement re-runs (30) | Linh | provisional — do not score yet | Implemented router, trust/verify policy, `uv run measure`, DB-grounded classifier, complete per-run logs, README and integration tests on `seminar-Linh`. Development run passes `bench.analyze` but is correctly marked synthetic. Missing: team contract approval, genuine A2A adapter, clean-commit 5×2 official results and H10 fresh-clone log |
 | 3 | Findings and recommendation (20) | Thái | 0 / 20 | No measured numbers yet. Ready: REPORT §5–§7 outline (change with paired spread, cost, when not to use, limits), `bench/analyze.py` producing `results/summary.md` |
 | 4 | The talk (15) | Thái | 0 / 15 | No recording yet. Ready: timed script in `docs/SLIDES_AND_TALK.md`. Fill in the real times: question, log shown, headline + spread, recommendation, each member's part |
 | 5 | Sources and facts (10) | Thái | 8 / 10 | `docs/sources.md`: 29 facts with official URL, date read and quote; REPORT §8. Missing: package versions from `uv.lock` (H3'), Linh's source check (H12), OWASP PDF wording |
