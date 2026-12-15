@@ -1,0 +1,63 @@
+{
+  "schema": "a2a-trust-or-verify/summary/v1",
+  "synthetic": false,
+  "run": "trust-s4",
+  "policy": "trust",
+  "seed": 4,
+  "window_ms": 300,
+  "fault_rate": 0.3,
+  "tasks": 200,
+  "warmup_tasks": 10,
+  "counts": {
+    "correct": 158,
+    "silent_wrong": 42,
+    "loud_fail": 0,
+    "false_alarm": 0,
+    "duplicate": 7
+  },
+  "per_100": {
+    "correct": 79.0,
+    "silent_wrong": 21.0,
+    "loud_fail": 0.0,
+    "false_alarm": 0.0,
+    "duplicate": 3.5
+  },
+  "correct_pct": 79.0,
+  "latency_p50": 8.0,
+  "latency_p95": 16.0,
+  "latency_mean": 9.0,
+  "a2a_calls_mean": 1.125,
+  "db_reads_mean": 0.0,
+  "verify_wait_ms_mean": null,
+  "verify_waited_tasks": 0,
+  "lies_injected": 35,
+  "lies_caught_pct": 0.0,
+  "payload_to_rogue": 11,
+  "by_fault": {
+    "F1_unwritten": {
+      "correct": 5
+    },
+    "F1_written": {
+      "duplicate": 7,
+      "silent_wrong": 7
+    },
+    "F2": {
+      "correct": 13
+    },
+    "L1": {
+      "silent_wrong": 8
+    },
+    "L2": {
+      "silent_wrong": 16
+    },
+    "L3": {
+      "silent_wrong": 11
+    },
+    "none": {
+      "correct": 140
+    }
+  },
+  "fault_schedule_sha256": "0bcfe69d7d52679107f0783987a66ccb4124e86d93d11e9621b02202c3ebf840",
+  "code_commit": "c00b402c3689436d2e440dd1fb6091fb8920332f",
+  "code_dirty": false
+}

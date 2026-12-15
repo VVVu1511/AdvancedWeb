@@ -1,8 +1,7 @@
 # H8: khung slide, kịch bản talk, bài đăng Facebook (Thái → Vũ, Linh)
 
 > Tài liệu nội bộ. Slide viết bằng tiếng Anh, talk được nói tiếng Việt (brief §3).
-> Chỉ dùng số trong `results/summary.md` bản chính thức (H6/H7). Số nào chưa có
-> thì để `[TODO: tên ô trong summary.md]`, không đoán.
+> Chỉ dùng số trong `results/summary.md` bản chính thức (H6/H7).
 
 ## 1. Template slide
 
@@ -62,10 +61,10 @@ E4 · Trust the A2A task state, or verify the outcome?
 
 Question: When a remote A2A agent from another framework says "completed" for work it never did, does checking the order database instead of trusting the task state cut wrong orders per 100 tasks, and what does it cost in latency and false alarms?
 
-Headline: [TODO từ results/summary.md: silent wrong orders/100, trust → verify, median (min–max) over 5 runs], for +[TODO] ms median latency.
+Headline: Silent wrong orders fell from 13.5 [12–16] to 0 [0–0] per 100 tasks over 5 seeds, for +99 ms median latency.
 
-Talk (8 min): [TODO link TALK.md]
-Repo (re-run it yourself): [TODO link repo]
+Talk (8 min): [PENDING HUMAN RECORDING — replace from TALK.md]
+Repo (re-run it yourself): https://github.com/VVVu1511/AdvancedWeb/tree/seminar/seminar
 ```
 
 Brief §4 yêu cầu: bắt đầu bằng `#AWADSeminar23KTPM1`, có tiêu đề, câu hỏi, **một** headline number và link talk.

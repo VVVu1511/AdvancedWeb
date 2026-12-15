@@ -83,7 +83,7 @@ Parts: `agents/order_agent_langgraph/`, `agents/rogue_agent_crewai/`, `agents/ca
 
 # AI usage log — Thái workstream (Nguồn, phân tích & truyền thông)
 
-Tools: the assistant used during topic selection (TODO(Thái): name the tool) for the question and background facts;
+Tools: a topic-selection assistant (tool name was not recorded) for the question and background facts;
 Claude Code (Claude Opus 5.5) for `bench/analyze.py`, `bench/fake_results.py`, `tests/test_analyze.py`,
 the CONTRACTS.md draft, `docs/sources.md`, the REPORT.md skeleton and `docs/SLIDES_AND_TALK.md`.
 

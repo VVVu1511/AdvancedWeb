@@ -1,0 +1,45 @@
+{
+  "schema": "a2a-trust-or-verify/summary/v1",
+  "synthetic": false,
+  "run": "verify-s2",
+  "policy": "verify",
+  "seed": 2,
+  "window_ms": 300,
+  "fault_rate": 0.0,
+  "tasks": 200,
+  "warmup_tasks": 10,
+  "counts": {
+    "correct": 183,
+    "silent_wrong": 0,
+    "loud_fail": 0,
+    "false_alarm": 17,
+    "duplicate": 0
+  },
+  "per_100": {
+    "correct": 91.5,
+    "silent_wrong": 0.0,
+    "loud_fail": 0.0,
+    "false_alarm": 8.5,
+    "duplicate": 0.0
+  },
+  "correct_pct": 91.5,
+  "latency_p50": 85.5,
+  "latency_p95": 310.0,
+  "latency_mean": 114.735,
+  "a2a_calls_mean": 1.0,
+  "db_reads_mean": 1.0,
+  "verify_wait_ms_mean": 104.735,
+  "verify_waited_tasks": 200,
+  "lies_injected": 0,
+  "lies_caught_pct": null,
+  "payload_to_rogue": 0,
+  "by_fault": {
+    "none": {
+      "correct": 183,
+      "false_alarm": 17
+    }
+  },
+  "fault_schedule_sha256": "37724c4be9e84e0573dc9524340d3a38f5a5c217ffea6dfabc42985cd6ab25e4",
+  "code_commit": "c00b402c3689436d2e440dd1fb6091fb8920332f",
+  "code_dirty": false
+}

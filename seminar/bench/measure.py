@@ -28,7 +28,10 @@ def _git(*args: str) -> str:
 
 
 def code_state() -> tuple[str, bool]:
-    return _git("rev-parse", "HEAD"), bool(_git("status", "--porcelain"))
+    # This project lives in a monorepo. Untracked coursework outside seminar/
+    # must not invalidate the experiment, while any change inside this subtree
+    # still makes an official run fail closed.
+    return _git("rev-parse", "HEAD"), bool(_git("status", "--porcelain", "--", "."))
 
 
 def _environment(
