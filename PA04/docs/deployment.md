@@ -1,8 +1,8 @@
-# PA#3 Railway deployment
+# Railway deployment (PA#3, redeployed for PA#4)
 
 Public URL: <https://web-production-d9a8b564.up.railway.app>
 
-Railway project `advancedweb-pa3-23127081` runs service `web` from the PA03 Dockerfile. A 0.5 GB volume named `web-volume` is mounted at `/data`. The service uses one replica because `JsonMapStore` is a single-process file store.
+Railway project `advancedweb-pa3-23127081` runs service `web` from the Dockerfile of the directory it was last deployed from (`PA03/` until the PA#4 redeploy below, then `PA04/`). A 0.5 GB volume named `web-volume` is mounted at `/data`. The service uses one replica because `JsonMapStore` is a single-process file store.
 
 ## Runtime configuration
 
@@ -13,7 +13,42 @@ Railway project `advancedweb-pa3-23127081` runs service `web` from the PA03 Dock
 - `RAILWAY_RUN_UID=0`, because Railway mounts volumes as root
 - `ANTHROPIC_API_KEY` is a sealed Railway variable set through stdin; it is absent from Git, logs and browser files
 
-## Verified on 11/12/2026
+## PA#4 redeploy
+
+Status on 15/12/2026: **not redeployed yet.** The service still runs the PA03 code. A self-attack with `scripts/attack-deployment.mjs` showed that PA03 has no interest-vocabulary check, so the two interest attacks (`interests-ignore-caps`, `interests-ask-profile`) need the PA04 code to be held. The redeploy follows the order of `TEAM_WORK_PLAN.md`: after PA#3 is submitted (15/12 22:00), after the pull requests of Thái and Vũ are merged, then once more on the exact commit that is tagged `pa4`.
+
+Same URL, same project, same service, same volume `/data`, same four test accounts and the same sealed `ANTHROPIC_API_KEY`: the attackers and the lecturer use the URL of PA#3. Nothing in the runtime configuration below changes; `PA04/` keeps the PA#3 routes, session cookie name and environment variable names (`PA3_*`) on purpose.
+
+Before each deploy, on the commit to deploy:
+
+```sh
+npm ci && npm test            # 327+ tests, offline
+git status --short            # empty: the deployed commit is the committed one
+git rev-parse HEAD            # write it in the table below
+```
+
+Deploy, then check, from `PA04/`:
+
+```sh
+railway link
+railway service link web
+railway up . --path-as-root --service web
+curl -s https://web-production-d9a8b564.up.railway.app/healthz
+node scripts/attack-deployment.mjs https://web-production-d9a8b564.up.railway.app --out evidence/deploy-attacks
+# once, with the owner's approval (it starts one real plan, about $0.06 plus the confirmation):
+node scripts/attack-deployment.mjs https://web-production-d9a8b564.up.railway.app --live --out evidence/deploy-attacks
+```
+
+The script writes `attack-<time>.json` and `.txt` with a timestamp; every attack is `held`, `broke` or `skipped`. Expected after the redeploy: 17 held without `--live`, 7 more with it, none broke. A `skipped` is not a pass.
+
+| Deploy | Commit | When | Self-attack output | Result |
+|---|---|---|---|---|
+| First PA#4 deploy | _fill in_ | _fill in_ | `evidence/deploy-attacks/…` | _fill in_ |
+| Final: the `pa4` tag | _fill in_ | _fill in_ | `evidence/deploy-attacks/…` | _fill in_ |
+
+The state survives a redeploy because it lives on `/data`; the demo group (four members, 4,000,000 VND total, 1,000,000 VND each) is kept by `seedTestGroup`, which refuses to start if the stored group does not match the four accounts.
+
+## Verified on 11/12/2026 (PA#3 code)
 
 - `/healthz`, `/`, `/search.html` and `/place.html?id=p001` returned `200`.
 - Search by museum, Quận 3 and price level 2 returned the War Remnants Museum. Its detail returned three menu items and three credited photos.
@@ -31,7 +66,7 @@ The 38.6-second recording is `evidence/pa3-walkthrough.webm` and is linked from 
 
 ## Operations
 
-The Railway Free service sleeps when idle and wakes on the next request. Keep the service, volume and sealed key until the PA#4 marks are released. To deploy a later reviewed commit from `PA03/`:
+The Railway Free service sleeps when idle and wakes on the next request. Keep the service, volume and sealed key until the PA#4 marks are released. To deploy a later reviewed commit, from the directory of that PA:
 
 ```sh
 railway link
