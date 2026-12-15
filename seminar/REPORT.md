@@ -81,9 +81,19 @@ schedules are byte-identical per seed.
 
 ## 4. Method and how to re-run (Linh, ≤ 150 words)
 
-TODO(Linh): `uv run measure`, replay mode, 5 seeds × 2 policies, fresh DB per
-run, how labels are assigned from the primary DB (§1.4 of PLAN.md), where the
-raw logs are. Point to README.md for the step-by-step.
+From a clean commit, `uv run measure --runs 5 --tasks 200 --window 300
+--fault-rate 0.2 --sensitivity` runs five paired seeds under `trust` and
+`verify`. Both policies receive the same deterministic tasks, Agent Cards,
+fault schedule and retry settings. Every run starts with a fresh SQLite
+database and ten uncounted warm-up tasks. Replay mode is the default, so no
+model key or changing model response enters the comparison. The classifier
+joins each event to the final primary-database dump by `order_ref`: success is
+correct only when exactly one stored order matches SKU, quantity, price and
+customer; otherwise it is silently wrong. Failures with a matching order are
+false alarms; other failures are loud. Raw events, schedules, database dumps,
+labels, summaries and environment metadata are stored below `results/`.
+`uv run analyze --results results --out results` validates and aggregates them.
+Fresh-clone steps and the file layout are in README.md.
 
 ## 5. Findings (Thái, ≤ 300 words + 1 table + 1 figure)
 
@@ -138,7 +148,15 @@ TODO(Thái, after H6). Shape:
 
 ## 7. Limits of this measurement (Linh 100 words technical + Thái 100 words)
 
-TODO(Linh): single machine, local network, simulated replica lag, replay-mode LLM.
+Linh (technical): The default experiment runs replay-mode Python service seams
+on one machine, not independent network hosts, and therefore excludes real WAN
+jitter, process contention and framework interoperability failures. Replica lag
+is a deterministic log-normal simulation rather than a real database replica.
+Recorded structured orders replace live LLM extraction, controlling model
+variation but excluding model latency and nondeterminism. Agent Cards declare
+A2A v1.0, but the current implementation does not negotiate the protocol with
+`a2a-sdk`; no cross-framework claim is valid until the disabled `--live` path is
+implemented and tested.
 
 Thái (draft):
 - Faults are injected at a fixed 20% and are independent per task. Real

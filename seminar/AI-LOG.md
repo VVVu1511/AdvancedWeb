@@ -131,3 +131,17 @@ the CONTRACTS.md draft, `docs/sources.md`, the REPORT.md skeleton and `docs/SLID
    "14 → 0" from the synthetic run as a formatting example, breaking our own rule. Replaced by placeholders.
 10. **Rejected:** using the synthetic numbers anywhere in REPORT.md, the slides or the Facebook post. They only
    test the pipeline.
+# Linh — orchestrator and measurement
+
+## Entry: rejected a plausible but invalid “official” development run
+
+- **Tool/use:** Coding assistant implemented the deterministic router,
+  trust/verify orchestration, measurement runner and classifier.
+- **Applied:** Contract fields, paired schedules, primary-DB classification,
+  dirty-tree protection, synthetic development mode and analyzer validation.
+- **Checked/rejected:** The first end-to-end run produced realistic headline
+  numbers, but it came from uncommitted code. I rejected those numbers for the
+  report and required `--development` to stamp every event `synthetic: true`.
+  The existing analyzer then displayed its “NOT A MEASUREMENT” banner. Official
+  results must be regenerated from one clean commit after contract approval.
+

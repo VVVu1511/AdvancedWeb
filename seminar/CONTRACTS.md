@@ -73,6 +73,10 @@ with SQLite primary + lagged read API — not a fully integrated A2A SDK deploym
 - **Pairing rule:** for one seed, the `trust` file and the `verify` file must be
   byte-identical. `bench/analyze.py` checks this and refuses to report a seed
   whose two schedules differ.
+- **Proposed resolution (Linh implementation, team approval pending):** the mix
+  follows PLAN §1.3: weight 4 each for L1/L2/L3/F2 and 2 each for
+  F1_written/F1_unwritten. A scheduled transport fault affects the first
+  delivery attempt; retries are clean and reuse the same `order_ref`.
 
 ## 5. Orchestrator, `order_ref`, `events.jsonl`, CLI, `results/` (owner: Linh)
 
@@ -168,6 +172,8 @@ definitions in `PLAN.md` §1.4:
 - `label` is exactly one of `correct`, `silent_wrong`, `loud_fail`, `false_alarm`.
 - `duplicate` is `true` when the primary DB holds more than one order for the
   task's `order_ref`. It is counted on its own and can overlap a label.
+- When the orchestrator reports success for more than one primary order,
+  `label` is `silent_wrong` and `duplicate` is also `true` (overlapping counts).
 - `db_orders` is the number of primary rows for that `order_ref`.
 
 ### 6.2 `summary.json`: one per run
@@ -262,5 +268,6 @@ number from such a run may appear in REPORT.md or on a slide.
 ## Approvals
 
 - [ ] Vũ: §1–§4
-- [ ] Linh: §5
+- [x] Linh: §5 (implemented on `seminar-Linh`; final approval still requires
+  the team to accept the proposed §4 retry/mix decision)
 - [ ] Thái: §6–§7
