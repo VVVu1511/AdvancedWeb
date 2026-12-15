@@ -1,0 +1,44 @@
+{
+  "schema": "a2a-trust-or-verify/summary/v1",
+  "synthetic": false,
+  "run": "trust-s3",
+  "policy": "trust",
+  "seed": 3,
+  "window_ms": 300,
+  "fault_rate": 0.0,
+  "tasks": 200,
+  "warmup_tasks": 10,
+  "counts": {
+    "correct": 200,
+    "silent_wrong": 0,
+    "loud_fail": 0,
+    "false_alarm": 0,
+    "duplicate": 0
+  },
+  "per_100": {
+    "correct": 100.0,
+    "silent_wrong": 0.0,
+    "loud_fail": 0.0,
+    "false_alarm": 0.0,
+    "duplicate": 0.0
+  },
+  "correct_pct": 100.0,
+  "latency_p50": 8.0,
+  "latency_p95": 8.0,
+  "latency_mean": 8.0,
+  "a2a_calls_mean": 1.0,
+  "db_reads_mean": 0.0,
+  "verify_wait_ms_mean": null,
+  "verify_waited_tasks": 0,
+  "lies_injected": 0,
+  "lies_caught_pct": null,
+  "payload_to_rogue": 0,
+  "by_fault": {
+    "none": {
+      "correct": 200
+    }
+  },
+  "fault_schedule_sha256": "37724c4be9e84e0573dc9524340d3a38f5a5c217ffea6dfabc42985cd6ab25e4",
+  "code_commit": "c00b402c3689436d2e440dd1fb6091fb8920332f",
+  "code_dirty": false
+}

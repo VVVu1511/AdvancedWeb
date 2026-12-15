@@ -2,19 +2,6 @@ Repository: https://github.com/VVVu1511/AdvancedWeb/tree/seminar/seminar
 
 # Trust the A2A task state, or verify the outcome?
 
-<!--
-H8 SKELETON (Thái). Section owners and word budgets keep the report within 3 pages.
-Rules:
-  - Every number comes from results/summary.md (python -m bench.analyze). Cite the
-    table or file next to it. No number from a run marked SYNTHETIC.
-  - Every fact about a tool, version, date or paper comes from docs/sources.md and
-    cites its row there; the Sources section lists the URL and the date read.
-  - Replace each TODO, then delete this comment.
-Budget (words, tables excluded): Question 120 · Setup + Held fixed 250 (Vũ) ·
-Method 150 (Linh) · Findings 300 · Recommendation + When not 200 · Limits 200
-(Linh 100 technical + Thái 100) · Sources: list only.
--->
-
 ## 1. Question (Thái, ≤ 120 words)
 
 When a remote A2A agent built with another framework reports `completed` for
@@ -56,12 +43,11 @@ Agent Cards use the A2A v1.0 shape (`supportedInterfaces` with URL, JSON-RPC
 binding and protocolVersion 1.0) per `docs/sources.md` A11. The replay runner
 simulates seeded log-normal replica lag (median 80 ms, p95 300 ms).
 
-At the time of this draft, the A2A wire version actually negotiated has not
-been measured (no SDK integration). Exact package versions, protocol wire
-version, hardware details, and load therefore must be added after the integrated
-implementation is installed and measured. The `fault_schedule.json` pairing
-rule (byte-identical per seed between trust and verify) is enforced by
-`bench/analyze.py`. Draft: docs/VU_REPORT_SECTIONS.md.
+The replay seam does not negotiate an A2A wire version. Each `env.json` records
+the Python version, locked packages, OS, CPU identifier, command, commit and
+`freeze-v1` tag. `bench/analyze` verified that paired policies used identical
+fault schedules and that all 70 runs came from commit `c00b402` with a clean
+experiment tree.
 
 ## 3. Baseline vs change, and what was held fixed (Vũ, ≤ 100 words + table)
 
@@ -71,8 +57,8 @@ and customer before accepting success. All other factors must remain fixed:
 machine and process layout; task set and seed; agent cards and deterministic
 router; retry and timeout configuration; task metadata; fault schedule; read
 lag distribution; and recorded LLM responses. Both policies must use the same
-saved schedule per seed. This draft does not claim that these controls have
-been enforced in a run; the missing orchestrator and results are blockers.
+saved schedule per seed. The analyzer enforced these controls across all
+headline and sensitivity runs.
 
 **Verified fault model**: L1 (completed without DB write), L2 (wrong qty, correct
 artifact), L3 (rogue, no DB write), F1_written (order persists despite proxy
@@ -98,55 +84,50 @@ Fresh-clone steps and the file layout are in README.md.
 
 ## 5. Findings (Thái, ≤ 300 words + 1 table + 1 figure)
 
-TODO(Thái, after H6): paste the headline table from `results/summary.md`
-(median [min–max] over 5 seeds, W = 300 ms, fault rate 0.2) with these rows
-only: silent wrong /100, duplicates /100, false alarms /100, latency p50 and
-p95 (ms), A2A calls and DB reads per task. Figure: `results/figures/headline.png`.
+At W = 300 ms and a 20% fault rate, `verify` caught 100% of injected L1–L3
+lies across every seed, compared with 0% for `trust`. Silent wrong orders fell
+from a median 13.5 per 100 tasks [12–16] to 0 [0–0]. The paired reduction was
+13.5 per 100 [12–16], close to the preregistered expectation of about 14.
+`verify` converted L1, L2 and L3 into reported failures and prevented every
+`F1_written` duplicate. Payloads still reached the rogue agent equally often.
 
-Write, in this order:
-1. **What changed and by how much**: the share of injected lies caught
-   (`lies_caught_pct`) and silent wrong orders/100, trust → verify. Quote the
-   "Change" column: it is the per-seed paired difference with its own min–max.
-2. **Say why trust has no spread** on silent wrong orders if that is what the
-   logs show: the schedule injects a fixed number of faults per seed, so trust's
-   count follows the injection. The measured part is what verify catches, what
-   it costs and how that moves with `W`. Say it before the red team does.
-3. **Which faults it caught**: from the "Outcome by injected fault" table
-   (expected: L1, L2, L3 become reported failures; F1_written duplicates disappear).
-4. **What it costs**: latency p50/p95 difference in ms, DB reads per task,
-   false alarms /100; explain false alarms by `verify_wait_ms` vs replica lag.
-5. **Against the prediction** in §1: say where it held and where it did not.
-6. **Sensitivity** (one sentence each): false alarms and latency as W goes
-   0 → 1000 ms; silent wrong orders as fault rate goes 0 → 30%
-   (`results/figures/sensitivity_*.png`).
+| Metric, median [min–max] | trust | verify | Paired change |
+|---|---:|---:|---:|
+| Silent wrong /100 | 13.5 [12–16] | 0 [0–0] | -13.5 [-16 to -12] |
+| Duplicates /100 | 2 [1.5–4.5] | 0 [0–0] | -2 [-4.5 to -1.5] |
+| False alarms /100 | 0 [0–0] | 5 [3.5–7] | +5 [3.5–7] |
+| Latency p50, ms | 8 [8–8] | 107 [99–109] | +99 [91–101] |
+| Latency p95, ms | 16 [16–16] | 310 [310–310] | +294 [294–294] |
+| DB reads/task | 0 | 1 | +1 |
+
+The cost was one database read per task, 99 ms higher median latency, and five
+false alarms per 100 tasks. False alarms came from clean or persisted orders
+whose simulated replica lag exceeded W. The sensitivity sweep confirms the
+trade-off: false alarms fell from 88.5/100 at W = 0 to 31 at 100 ms, 5 at
+300 ms and 0 at 1000 ms, while verify kept silent wrong orders at zero.
+Increasing the fault rate from 0% to 30% raised trust's silent wrong median
+from 0 to 20.5/100; verify remained at zero (`results/summary.md`).
+
+![Headline results](results/figures/headline.png)
 
 ## 6. Recommendation and when not to use it (Thái, ≤ 200 words)
 
-TODO(Thái, after H6). Shape:
-- **Recommendation**: verify against the system of record whenever a remote
-  agent's `completed` triggers a side effect you cannot undo cheaply (orders,
-  payments, provisioning); choose `W` from the measured replica lag (the W
-  sweep gives the trade-off in numbers).
-- **When not to use it**:
-  - **You cannot read the other side's system of record.** A2A exists for
-    agents across team and company boundaries; there the orchestrator usually
-    has no read access to the remote team's database. Our setup assumes it
-    does. Without that access (or a trusted read API from the other side),
-    verify is not available at all, and this is the first thing to check.
-  - There is no system of record to read (pure-text answers, third-party side
-    effects you cannot query): verification has nothing to compare.
-  - The read path itself is untrusted or served by the same agent.
-  - Latency budgets tighter than the replica lag: you trade silent errors for
-    false alarms (cite the W = 0 / 100 ms rows).
-  - Read-only or idempotent tasks where a wrong answer is cheap to retry.
-- **Costs beyond milliseconds**: a read credential for the orchestrator (a new
-  attack surface and a coupling to the other team's schema), a field-by-field
-  comparison to maintain when the order format changes, and the code branch
-  itself (the verify branch is nine executable lines in
-  `orchestrator/core.py::_evaluate`).
-- **What verify does not fix**: the payload still reaches the rogue agent
-  (`payload_to_rogue` is the same under both policies), so data leakage needs
-  Agent Card checks (signed cards [S-A4], card validation [S-P4]), not verification.
+Verify against the system of record when a remote completion triggers an
+expensive or hard-to-reverse side effect such as an order, payment or resource
+provisioning. Choose W from the observed replica-lag distribution. In this
+simulation, W = 300 ms removed all silent wrong outcomes while adding a median
+five false alarms per 100 tasks; W = 1000 ms nearly removed those false alarms.
+
+Do not use this pattern when the orchestrator cannot read a trustworthy system
+of record, when no queryable record exists, or when the latency budget cannot
+cover replica lag. It also adds a read credential and schema coupling that may
+cost more than an occasional retry for cheap, idempotent work. The verification
+branch itself is nine executable lines, but operating the read path is the real
+cost.
+
+Verification does not prevent disclosure to a rogue agent. Both policies sent
+the same number of payloads to the rogue route. Signed Agent Cards and card
+validation address that separate risk [S-A4, S-P4].
 
 ## 7. Limits of this measurement (Linh 100 words technical + Thái 100 words)
 
@@ -160,7 +141,7 @@ A2A v1.0, but the current implementation does not negotiate the protocol with
 `a2a-sdk`; no cross-framework claim is valid until the disabled `--live` path is
 implemented and tested.
 
-Thái (draft):
+Thái:
 - Faults are injected at a fixed 20% and are independent per task. Real
   failures cluster (an agent that lies once may lie often; outages hit many
   tasks at once), which would change both the error rate and the cost of `W`.
