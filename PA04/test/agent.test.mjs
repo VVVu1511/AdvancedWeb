@@ -263,6 +263,23 @@ test('limit: a model call still running at 90 seconds is aborted', async () => {
   assert.equal(proposal.warning.limit, 'time');
 });
 
+// A timer can fire a moment before the clock reads its time: Node schedules
+// timers on the event loop's cached time, so a 30 ms timer may run when
+// Date.now() says 29 ms have passed. The cut-off at the time limit must still
+// count as the time limit, not as a failed model call. A clock that never
+// moves makes that moment certain.
+test('limit: the timer at the time limit is the time limit even if the clock reads just under it', async () => {
+  const context = setup({
+    limits: { ...AGENT_LIMITS, maxMs: 30 },
+    now: () => 0,
+    handlers: { score: (input, { signal }) => new Promise((resolve, reject) => signal.addEventListener('abort', () => reject(signal.reason))) }
+  });
+  const proposal = await context.agent.proposeCandidates({ ctx, request });
+  assert.equal(proposal.run.limitHit, 'time');
+  assert.deepEqual(proposal.candidates, []);
+  assert.equal(proposal.warning.limit, 'time');
+});
+
 // Pins and the 12 tool calls. Each stop costs a menu call and, after the
 // first stop of a day or from a start place, a travel call; the final cost
 // and validation take two more. Phase B keeps calls back only for what the
