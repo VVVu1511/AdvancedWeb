@@ -1,0 +1,3 @@
+# Keep PDFs byte-exact: a CRLF checkout breaks the xref offsets of slides.pdf.
+*.pdf binary
+*.png binary
