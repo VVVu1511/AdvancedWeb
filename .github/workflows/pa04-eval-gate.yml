@@ -1,0 +1,95 @@
+name: PA04 eval gate
+
+on:
+  pull_request:
+    branches: [main]
+  push:
+    tags: [pa4]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: pa04-eval-gate-${{ github.ref }}
+  cancel-in-progress: true
+
+defaults:
+  run:
+    shell: bash
+    working-directory: PA04
+
+jobs:
+  PA04-test:
+    name: PA04 test
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v7
+
+      - name: Set up Node.js 22
+        uses: actions/setup-node@v7
+        with:
+          node-version: '22'
+          package-manager-cache: false
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Run offline tests
+        run: npm test
+
+  PA04-eval-gate:
+    name: PA04 eval gate
+    needs: [PA04-test]
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    env:
+      ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v7
+
+      - name: Set up Node.js 22
+        uses: actions/setup-node@v7
+        with:
+          node-version: '22'
+          package-manager-cache: false
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Plan and eval dev set
+        run: |
+          set -euo pipefail
+          out="$RUNNER_TEMP/pa04-runs/dev"
+          mkdir -p "$out"
+          node bin/plan.mjs --data shared-data --requests travel-eval/dev-set/requests.jsonl --out "$out"
+          node travel-eval/eval.mjs --data shared-data --requests travel-eval/dev-set/requests.jsonl --plans "$out/plans.jsonl" --tools "$out/tool-log.jsonl" --json "$out/eval.json"
+
+      - name: Plan and eval team requests
+        run: |
+          set -euo pipefail
+          out="$RUNNER_TEMP/pa04-runs/team"
+          mkdir -p "$out"
+          node bin/plan.mjs --data shared-data --requests evals/team/requests.jsonl --out "$out"
+          node travel-eval/eval.mjs --data shared-data --requests evals/team/requests.jsonl --plans "$out/plans.jsonl" --tools "$out/tool-log.jsonl" --json "$out/eval.json"
+
+      - name: Plan and eval rain cases
+        run: |
+          set -euo pipefail
+          out="$RUNNER_TEMP/pa04-runs/rain"
+          mkdir -p "$out"
+          node bin/plan.mjs --data evals/rain-data --requests evals/rain/requests.jsonl --out "$out"
+          node travel-eval/eval.mjs --data evals/rain-data --requests evals/rain/requests.jsonl --plans "$out/plans.jsonl" --tools "$out/tool-log.jsonl" --json "$out/eval.json"
+
+      - name: Upload eval artifacts
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: pa4-eval-report
+          path: |
+            ${{ runner.temp }}/pa04-runs/**/plans.jsonl
+            ${{ runner.temp }}/pa04-runs/**/tool-log.jsonl
+            ${{ runner.temp }}/pa04-runs/**/eval.json
+            ${{ runner.temp }}/pa04-runs/**/summary.json
