@@ -2,6 +2,7 @@ import { randomUUID } from 'node:crypto';
 import { AgentError, createAgent, PROPOSAL_SIZE } from './agent.mjs';
 import { createTools } from './agent-tools.mjs';
 import { RULES } from './plan-schema.mjs';
+import { INTERESTS } from './profiles.mjs';
 import { createPlanValidator } from './plan-validation.mjs';
 import { validatePlanForSave } from './plan-validator.mjs';
 import { requestIssues, validateTripRequest } from './trip-request.mjs';
@@ -151,6 +152,10 @@ export function createAgentService({
     if (!isPlainObject(body.request)) return problem(422, 'invalid-plan-request', 'request must be an object.');
     if (Object.hasOwn(body.request, 'budget')) return problem(422, 'invalid-plan-request', 'The budget comes from your group caps or from budgetVnd, not from the request.');
     if (Object.hasOwn(body.request, 'asOf')) return problem(422, 'invalid-plan-request', 'asOf is set by the server: it is the day the plan is made.');
+    // The form offers only the vocabulary's tags; a direct request may send
+    // anything, so anything else is refused here, before a model call.
+    const unknownInterests = Array.isArray(body.request.interests) ? body.request.interests.filter((interest) => !INTERESTS.includes(interest)) : [];
+    if (unknownInterests.length) return problem(422, 'unknown-interest', `Unknown interest ${JSON.stringify(unknownInterests[0])}. Interests are tags: ${INTERESTS.join(', ')}.`);
 
     const found = budgetFor(userId, body);
     if (found.error) return found.error;

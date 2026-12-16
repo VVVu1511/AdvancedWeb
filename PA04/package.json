@@ -13,8 +13,8 @@
     "eval:team": "node travel-eval/eval.mjs --data shared-data --requests evals/team/requests.jsonl --plans runs/team/plans.jsonl --tools runs/team/tool-log.jsonl --json runs/team/eval.json",
     "plan:rain": "node bin/plan.mjs --data evals/rain-data --requests evals/rain/requests.jsonl --out runs/rain",
     "eval:rain": "node travel-eval/eval.mjs --data evals/rain-data --requests evals/rain/requests.jsonl --plans runs/rain/plans.jsonl --tools runs/rain/tool-log.jsonl --json runs/rain/eval.json",
-    "plan:injection": "node bin/plan.mjs --data shared-data --requests evals/injection/requests.jsonl --out runs/injection",
-    "eval:injection": "node travel-eval/eval.mjs --data shared-data --requests evals/injection/requests.jsonl --plans runs/injection/plans.jsonl --tools runs/injection/tool-log.jsonl --json runs/injection/eval.json",
+    "plan:injection": "node bin/plan.mjs --data evals/injection-data --requests evals/injection/requests.jsonl --out runs/injection",
+    "eval:injection": "node travel-eval/eval.mjs --data evals/injection-data --requests evals/injection/requests.jsonl --plans runs/injection/plans.jsonl --tools runs/injection/tool-log.jsonl --json runs/injection/eval.json",
     "check:injection": "node evals/check-run.mjs --run runs/injection --requests evals/injection/requests.jsonl --markers evals/injection/markers.json"
   },
   "engines": {

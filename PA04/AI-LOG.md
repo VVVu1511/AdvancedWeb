@@ -12,8 +12,11 @@ Tool: Claude Code (Claude Opus 5.5), on the held-out run, the fixed rules, the i
 - **The model cut-off in the agent command.** Claude first cut a stalled call 10 seconds before the 90-second limit. PA#3's real dev run (p90 15.8 s) showed that this left most of a request's time unused. We changed it to 45 seconds in the command only (`ac5ec6f`, then `2e4eef3`).
 - **The affordability fix broke two older tests.** Their inputs relied on unaffordable places being offered. We changed their inputs, not their assertions, in the test commit, where they still pass on the old code (`d257d00`). This keeps every test meaningful and loosens none in the commit that turns tests green.
 
+- **The gate went green without the model.** Reviewing Vũ's #26 showed that the CI log on `main` had `scoredByCode: 1` and 0 tokens: no key reached the job, and the code-scoring fallback that protects the held-out run made the plan anyway. We kept Vũ's `check-run.mjs` and added one rule, `MODEL_NOT_USED`, for any plan the model did not score (`6a5108f` test, then `401b746` code). We also passed the key secret to the plan step (`2ed4b49`). With no secret, the gate is now red.
+
 ### Rejected
 
+- **Keeping our own `check-run.mjs` in the merge with `main`.** Vũ's script also checks caps, sequences and tool counts. Two scripts at one path would only confuse the gate, so we kept Vũ's, moved our markers into its format, and added the one rule it lacked (`19a9b1a`).
 - **undici 8 for the proxy.** It needs Node 22.19 or later, and our floor is Node 22. We kept undici 7 (`41876fd`).
 - **Filtering injected text by words such as "budget" or "ignore".** An honest description ("bình dân", cheap) would lose its place, and case I5 forbids that. We dropped every free-text field instead (`docs/handoff-blocked-pr.md`).
 - **Refusing unknown interests in `validateTripRequest`.** The agent command uses it too, and held-out requests may carry tags outside our vocabulary, which the command already drops. Only the web API refuses them (`422 unknown-interest`).

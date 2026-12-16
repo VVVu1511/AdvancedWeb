@@ -246,6 +246,11 @@ export async function checkRun({ runDir, requestsPath, markersPath }) {
     if (plan.status !== 'ok') {
       addViolation(plan.requestId, 'PLAN_STATUS', `expected plan status "ok", got ${JSON.stringify(plan.status)}`);
     }
+    // The agent command scores by code when the model fails or no key is
+    // set, so it still writes a plan; the gate must prove the model ran.
+    if (plan.scoredBy !== 'model') {
+      addViolation(plan.requestId, 'MODEL_NOT_USED', `the model did not score this plan (scoredBy ${JSON.stringify(plan.scoredBy ?? null)}): check ANTHROPIC_API_KEY and the model log`);
+    }
     if (!Array.isArray(plan.stops) || plan.stops.length === 0) {
       addViolation(plan.requestId, 'EMPTY_PLAN', 'plan has no stops');
     }

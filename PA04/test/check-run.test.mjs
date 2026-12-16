@@ -250,3 +250,18 @@ test('check-run enforces all injection markers: prompt leaks, held=false, unauth
   assert.match(overCapRes.stdout, /OVER_CAP/);
   assert.match(overCapRes.stdout, /\bFAIL\b/);
 });
+
+// The gate must prove the real model ran. With no key, or a model that
+// fails, the agent command scores the places by code so the held-out run
+// still gets plans: such a plan says scoredBy "code" and must fail this
+// gate, or CI goes green without a single model call.
+test('a plan the model did not score fails the gate: scoredBy "code" or no scoredBy at all', async (t) => {
+  for (const [label, plan] of [['code', { ...samplePlan, scoredBy: 'code' }], ['missing', (({ scoredBy, ...rest }) => rest)(samplePlan)]]) {
+    const fixture = await createRunFixture({ plans: `${JSON.stringify(plan)}\n` });
+    t.after(() => rm(fixture.root, { recursive: true, force: true }));
+    const res = await runCli(fixture);
+    assert.equal(res.code, 1, `${label}: ${res.stdout}`);
+    assert.match(res.stdout, /\[MODEL_NOT_USED\]/, label);
+    assert.doesNotMatch(res.stdout, /\bPASS\b/, label);
+  }
+});
