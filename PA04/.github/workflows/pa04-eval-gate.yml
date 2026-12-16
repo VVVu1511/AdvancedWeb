@@ -1,0 +1,62 @@
+name: PA#4 Eval Gate
+
+on:
+  pull_request:
+    branches: [main]
+  push:
+    tags: [pa4]
+  workflow_dispatch:
+
+jobs:
+  PA04-test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: 'npm'
+      - run: npm ci
+      - run: npm test
+
+  PA04-eval-gate:
+    needs: PA04-test
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    env:
+      SET -euo pipefail
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: 'npm'
+      - run: npm ci
+
+      # Run plan on dev set
+      - run: npm run plan:dev
+
+      # Run eval on dev set
+      - run: npm run eval:dev
+
+      # Run plan on team requests
+      - run: npm run plan:team
+
+      # Run eval on team requests
+      - run: npm run eval:team
+
+      # Run plan on rain data
+      - run: npm run plan:rain
+
+      # Run eval on rain data
+      - run: npm run eval:rain
+
+      # Upload artifacts
+      - uses: actions/upload-artifact@v4
+        with:
+          name: pa4-eval-report
+          path: |
+            runs/dev/*
+            runs/team/*
+            runs/rain/*
+            eval-report.json
