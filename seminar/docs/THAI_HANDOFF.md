@@ -107,13 +107,22 @@ python -m unittest discover -s tests
 7. **The real deadline.** The brief's 2026-11-29 has passed and PLAN says it
    moved; fill the real dates into Ngày 1–12.
 
-## H10 checklist (Thái, after freeze)
+## H10: the measurement re-run from a fresh clone (Thái, 2026-12-16)
 
-- A machine or user account that has never run the project; no cached
-  `.venv`, no `uv` cache shortcuts beyond what README says.
-- Follow README only, copy every command and its full output.
-- Compare each number with REPORT: inside the reported min–max or not.
-- Send the log to Linh; repeat until a clean run passes.
+`docs/H10_FRESH_CLONE.md` re-ran the tests and `analyze`. This re-ran the
+measurement itself, on Windows 11, from a new clone of `seminar` at `86298f0`:
+
+```console
+uv sync --locked --dev
+uv run measure --runs 5 --tasks 200 --window 300 --fault-rate 0.2 --results build/h10
+uv run analyze --results build/h10 --out build/h10 --no-figures
+```
+
+- `measure` took 52 s; every `env.json` records `dirty: false`.
+- The headline table matches `results/summary.md` cell for cell.
+- `classified.jsonl` is byte-identical to `results/<policy>/<seed>/` for all
+  10 headline runs, so the labels do not depend on the machine or the commit
+  after `freeze-v1`. The sensitivity runs were not repeated.
 
 ## Remaining for Thái
 
