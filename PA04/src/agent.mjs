@@ -236,6 +236,10 @@ export function createAgent({ tools, model, limits = AGENT_LIMITS, now = () => D
   // The last moment a model call may run: the time limit, or with the score
   // fallback on, the reserve before it.
   const modelCutoff = scoreFallback ? Math.max(0, limits.maxMs - modelReserveMs) : limits.maxMs;
+  // A cut-off set at the time limit is the time limit. The timer decides that
+  // from what it was set for: Node can run a timer a millisecond before the
+  // clock reads its time, and a second reading would call it a model deadline.
+  const cutoffIsLimit = modelCutoff >= limits.maxMs;
 
   function session(startRun, ctx, phase) {
     const run = { ...newRun(), ...startRun };
@@ -274,7 +278,7 @@ export function createAgent({ tools, model, limits = AGENT_LIMITS, now = () => D
       let timer;
       const timeout = new Promise((_, reject) => {
         timer = setTimeout(() => {
-          const reason = elapsed() >= limits.maxMs ? new LimitReached('time') : new ModelDeadline('The model did not answer before its cut-off.');
+          const reason = cutoffIsLimit || elapsed() >= limits.maxMs ? new LimitReached('time') : new ModelDeadline('The model did not answer before its cut-off.');
           controller.abort(reason);
           reject(reason);
         }, Math.max(0, modelCutoff - elapsed()));
