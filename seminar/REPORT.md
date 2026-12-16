@@ -116,7 +116,10 @@ Verify against the system of record when a remote completion triggers an
 expensive or hard-to-reverse side effect such as an order, payment or resource
 provisioning. Choose W from the observed replica-lag distribution. In this
 simulation, W = 300 ms removed all silent wrong outcomes while adding a median
-five false alarms per 100 tasks; W = 1000 ms nearly removed those false alarms.
+five false alarms per 100 tasks. W = 1000 ms removed those false alarms
+(median 0 [0–0.5]) but raised verify's p95 latency from 310 ms to 1010 ms,
+because a task with no stored order waits the full W; p50 stayed at 107 ms
+(`results/analysis.json`, `latency_p95` by W).
 
 Do not use this pattern when the orchestrator cannot read a trustworthy system
 of record, when no queryable record exists, or when the latency budget cannot
@@ -142,18 +145,20 @@ A2A v1.0, but the current implementation does not negotiate the protocol with
 implemented and tested.
 
 Thái:
-- Faults are injected at a fixed 20% and are independent per task. Real
-  failures cluster (an agent that lies once may lie often; outages hit many
-  tasks at once), which would change both the error rate and the cost of `W`.
-- The replica lag is simulated from a fixed distribution; a real replica with
-  a longer tail raises false alarms for the same `W`.
-- Our router is deterministic; an LLM router may pick the rogue agent more or
-  less often [S-P4], which changes the L3 share but not whether verify catches it.
-- We count leaked payloads but do not measure their harm.
+- Faults are independent per task with fixed weights (rate swept 0–30%). Real
+  failures cluster, which would widen trust's spread across runs.
+- Replica lag is simulated (p95 300 ms). A real replica with a longer tail
+  raises false alarms at the same `W`.
+- Latencies are local (trust p50 8 ms): only the added read and wait transfer
+  to a real network, not the absolute numbers.
+- An LLM router, unlike ours, may pick the rogue agent more or less often
+  [S-P4]: the L3 share changes, not whether verify catches it.
+- We count leaked payloads but not their harm.
 
 ## 8. Sources (Thái)
 
-All read on 2026-12-11. Full table with quotes: `docs/sources.md`.
+Read on 2026-12-11; S-A9 and the issue states in S-G1..G4 were read on 2026-12-14.
+Full table with quotes: `docs/sources.md`.
 
 - [S-A1] A2A v1.0.0 release notes. https://github.com/a2aproject/A2A/releases/tag/v1.0.0
 - [S-A2] A2A blog, "A2A Protocol Ships v1.0", 2026-03-12. https://github.com/a2aproject/A2A/blob/main/docs/blog/posts/announcing-1.0.md

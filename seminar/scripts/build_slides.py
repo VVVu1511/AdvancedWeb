@@ -141,13 +141,13 @@ def build() -> None:
     c.setFont("Helvetica", 18)
     c.setFillColor(MUTED)
     c.drawString(54, 350, "Stable release, 12 March 2026")
-    y = 385
+    y = 420
     y = bullet(c, "Agents can report success without performing the requested work.", 510, y, 390)
     y = bullet(c, "A poisoned Agent Card can route a payload to a rogue service.", 510, y, 390)
     y = bullet(c, "Outcome-stream loss can hide whether a side effect occurred.", 510, y, 390)
-    box(c, 54, 145, 846, 110, fill=HexColor("#fff7ed"), stroke="#fed7aa")
+    box(c, 54, 120, 846, 110, fill=HexColor("#fff7ed"), stroke="#fed7aa")
     text(c, "Question: does checking the order database remove silent wrong outcomes, and what latency and false-alarm cost does it add?",
-         80, 215, 790, size=22, font="Helvetica-Bold", color=INK, leading=29)
+         80, 190, 790, size=22, font="Helvetica-Bold", color=INK, leading=29)
     footer(c, "Sources: REPORT §1; docs/sources.md S-A1, S-P1, S-P3, S-P4")
     c.showPage()
 
@@ -275,7 +275,12 @@ def build() -> None:
         c.setFont("Helvetica", 14); c.setFillColor(MUTED); c.drawString(800, y + 3, label)
         y -= 62
     text(c, "False alarms per 100 tasks, median over 5 seeds", 735, 125, 180, size=14, color=INK, leading=19)
-    footer(c, "Source: results/summary.md, Sensitivity; results/figures/sensitivity_window.png")
+    box(c, 54, 44, 640, 82, fill=HexColor("#fff7ed"), stroke="#fed7aa")
+    c.setFont("Helvetica-Bold", 16); c.setFillColor(TRUST)
+    c.drawString(74, 98, "The cost of a longer W is the tail, not the median")
+    text(c, "verify latency p95 rises from 310 ms (W = 300) to 1010 ms (W = 1000); p50 stays 107 ms.",
+         74, 70, 610, size=15, color=INK, leading=19)
+    footer(c, "Source: results/summary.md, Sensitivity; results/analysis.json latency_p95 by W; results/figures/sensitivity_window.png")
     c.showPage()
 
     # 11 Recommendation

@@ -2,6 +2,11 @@
 
 > Tài liệu nội bộ. Slide viết bằng tiếng Anh, talk được nói tiếng Việt (brief §3).
 > Chỉ dùng số trong `results/summary.md` bản chính thức (H6/H7).
+>
+> **Cập nhật 2026-12-16:** bản cuối là `slides.pdf` (build bằng
+> `uv run --with reportlab python scripts/build_slides.py`) và `TALK.md`.
+> Kịch bản nói chỉ còn ở `TALK.md`; §3 bên dưới đã bỏ. §1 (quy ước slide) và §4
+> (bài đăng Facebook) vẫn dùng. Bảng §2 đã sửa cho khớp `slides.pdf`.
 
 ## 1. Template slide
 
@@ -22,36 +27,23 @@
 | 1 | Title + question | "Your A2A agent says 'completed'. Should you believe it?" + câu hỏi đầy đủ (REPORT §1) | Thái |
 | 2 | Why it matters | A2A v1.0 stable 2026-03-12 [S-A1]; false success là failure mode đã đo được: "3% đến 75.8% số lần thất bại, tùy bối cảnh" [S-P1], không trích 75.8% một mình; rogue agent qua Agent Card [S-P3, S-P4]; bug stream thật đã bị đóng do stale, chưa ai sửa [S-G1, S-G2] | Thái |
 | 3 | Baseline vs change | Bảng 2 cột trust / verify, một điểm khác nhau | Thái |
-| 4 | Architecture | Sơ đồ orchestrator → proxy → order agent / rogue agent → DB; 3 framework | Vũ |
-| 5 | Fault model | Bảng L1, L2, L3, F1, F2, mỗi dòng một nguồn [S-P*, S-G*] | Vũ |
+| 4 | Architecture | Sơ đồ router → fault proxy → order agent / rogue agent → SQLite primary; replay seams, không claim interoperability của SDK | Vũ |
+| 5 | Fault model | Bảng 6 lỗi L1, L2, L3, F1 written, F1 unwritten, F2: hành vi và rủi ro | Vũ |
 | 6 | Held fixed + demo | Bảng held fixed; chụp lệnh `uv run measure` đang chạy | Vũ |
 | 7 | The run log | Ảnh log thật (`results/trust/1/events.jsonl` + output của lệnh đo) | Linh |
 | 8 | Headline | `results/figures/headline.png` + con số lớn: **% lời nói dối bị bắt** (trust → verify) và silent wrong /100, kèm cột Change (hiệu từng cặp seed) | Linh |
 | 9 | Cost | `results/figures/latency.png` + DB reads/task + false alarms/100 | Linh |
-| 10 | Sensitivity | `results/figures/sensitivity_window.png` (W càng nhỏ, báo động giả càng nhiều) | Thái |
+| 10 | Sensitivity | `results/figures/sensitivity_window.png` (W càng nhỏ, báo động giả càng nhiều) + cái giá của W dài: p95 310 → 1010 ms | Thái |
 | 11 | Recommendation | Khuyến nghị 1 câu + 3 gạch "When NOT to use" | Thái |
 | 12 | Limits + what verify does not fix | `payload_to_rogue` như nhau ở hai policy; lỗi tương quan; lag giả lập | Thái |
 
-## 3. Kịch bản talk (≤ 8:00, cả 3 người cùng nói)
+## 3. Kịch bản talk
 
-| Thời gian | Người | Slide | Nói gì (ý chính) |
-|---|---|---|---|
-| 0:00–0:20 | Thái | 1 | Mở bằng câu hỏi: "Agent của team khác báo `completed`. Mình có nên tin không?" Đọc câu hỏi đầy đủ, nêu đơn vị đo: wrong orders/100 tasks, ms, false alarms/100 |
-| 0:20–1:00 | Thái | 2 | Vì sao quan trọng: A2A v1.0 đã stable từ 12/3/2026; paper false success: từ 3% đến 75.8% số lần thất bại là "báo thành công giả", tùy bối cảnh (không nói 75.8% một mình); A2ABreak tìm 11 lỗ hổng, có rogue agent |
-| 1:00–1:30 | Thái | 3 | Baseline vs change: chỉ khác một nhánh trong orchestrator. Dự đoán trước khi chạy: trust ≈ 12/100, verify ≈ 0 |
-| 1:30–2:15 | Vũ | 4 | Kiến trúc: ADK orchestrator, LangGraph order agent, CrewAI rogue agent, tất cả qua `a2a-sdk` |
-| 2:15–2:50 | Vũ | 5 | 5 loại lỗi, mỗi loại có bằng chứng ngoài đời |
-| 2:50–3:30 | Vũ | 6 | Cái gì giữ cố định; demo lệnh đo chạy (cắt video 10–15 giây) |
-| 3:30–4:10 | Linh | 7 | Log chạy thật: một dòng event, cách gán nhãn từ primary DB |
-| 4:10–4:50 | Linh | 8 | Headline: % lời nói dối bị bắt và silent wrong /100, kèm spread qua 5 seed. Nói rõ vì sao trust không có spread (số lỗi tiêm cố định mỗi seed) |
-| 4:50–5:30 | Linh | 9 | Cái giá: latency p50/p95, DB reads, false alarms |
-| 5:30–6:10 | Thái | 10 | Độ nhạy theo W: chọn W theo replica lag thật |
-| 6:10–7:00 | Thái | 11 | Khuyến nghị + khi nào **không** nên dùng |
-| 7:00–7:30 | Thái | 12 | Giới hạn: verify không chặn rò rỉ dữ liệu sang rogue agent; lỗi tương quan; lag giả lập. Kết bằng khuyến nghị 1 câu |
-| 7:30–8:00 | — | — | Dự phòng 30 giây |
-
-**Bằng chứng cho SELF_ASSESSMENT tiêu chí 4:** sau khi quay, ghi mốc thời gian thật của:
-mở câu hỏi, log chạy, headline + spread, khuyến nghị, và đoạn của từng người.
+Đã chuyển sang `TALK.md` (bảng thời gian của cả nhóm, các con số bắt buộc nói, và
+gợi ý từng slide cho đoạn của Thái). Bản nháp trước khi có kết quả có ba câu sai
+so với bản chạy thật, nên đã bỏ: kiến trúc "ADK, LangGraph, CrewAI qua
+`a2a-sdk`" (bản replay không cài các framework này), dự đoán "trust ≈ 12/100"
+(dự đoán đã commit là ≈ 14) và "trust không có spread" (kết quả thật 12–16).
 
 ## 4. Bài đăng Facebook (soạn sẵn để Linh đăng)
 

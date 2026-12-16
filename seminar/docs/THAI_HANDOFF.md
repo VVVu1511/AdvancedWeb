@@ -1,18 +1,33 @@
 # Thái handoff: analysis, sources, report skeleton
 
-Updated 2026-12-14 after a self-review (see AI-LOG, Thái entries 7–9).
+Updated 2026-12-16. `freeze-v1` (`c00b402`) is measured: 70 official runs in
+`results/`. The sections "For Linh", "For Vũ" and "Open questions" below record
+what was asked before the freeze; the status column of the table says how each
+ended.
 
 ## What exists now
 
 | Item | File | State |
 |---|---|---|
-| Contract draft (all sections; Thái owns §6–§7) | `CONTRACTS.md` | Waiting for the three approvals |
-| Analysis script | `bench/analyze.py` | Works on synthetic logs; refuses logs that break CONTRACTS §7.1; 19 tests in `tests/test_analyze.py` |
-| Synthetic log generator | `bench/fake_results.py` | Marks every event `synthetic: true`, writes `env.json` with commit `synthetic` |
-| Verified sources | `docs/sources.md` | 29 facts (2026-12-11, re-checked 2026-12-14); H3' still open |
-| REPORT skeleton (H8) | `REPORT.md` | §1 Question written; prediction waits for decisions 1 and 4; other sections have owners + word budgets |
-| Slides, talk script, Facebook post (H8) | `docs/SLIDES_AND_TALK.md` | Waiting for the official numbers |
-| Self-assessment table | `SELF_ASSESSMENT_REPORT.md` | Team table added; Thái's rows provisional, Vũ's and Linh's rows to fill |
+| Contract | `CONTRACTS.md` | Approved for `freeze-v1` |
+| Analysis script | `bench/analyze.py` | Accepted all 70 official runs; `results/summary.md` and `results/analysis.json` are its output |
+| Verified sources | `docs/sources.md` | 29 facts (2026-12-11, re-checked 2026-12-14). Open: OWASP PDF wording (S2), not quoted anywhere |
+| REPORT, Thái's sections | `REPORT.md` §1, §5–§8 | Filled with official numbers; §6 states the tail-latency cost of a longer W |
+| Slides | `slides.pdf`, built by `scripts/build_slides.py` | 12 slides; Thái presents 1–3 and 10–12 |
+| Talk | `TALK.md` | Team timing, required numbers, Thái's slide cues and a publishing checklist. Recording: **not done** |
+| Self-assessment | `SELF_ASSESSMENT_REPORT.md` | 78/100 before the recording; criterion 4 needs the video and its times |
+
+### How the open questions ended
+
+| # | Question | Outcome |
+|---|---|---|
+| 1 | Duplicate also `silent_wrong`? | Yes when reported as success; prediction ≈ 14 committed in `4d7c1d6` before `freeze-v1` |
+| 2 | Do faults hit retries? | No: a fault affects the first delivery only |
+| 3 | Fixed 80 ms lag | Replaced by a seeded log-normal lag (median 80 ms, p95 300 ms) |
+| 4 | Fault mix | PLAN §1.3 weights (4% L1, L2, L3, F2; 2% each F1) |
+| 5 | Python version | 3.12–3.13 (`pyproject.toml`); frameworks not installed in replay mode |
+| 6 | Which repository | `VVVu1511/AdvancedWeb`, folder `seminar/` (REPORT line 1) |
+| 7 | Real deadline | **Still open:** confirm with the lecturer |
 
 Try it from `seminar/`:
 
@@ -92,15 +107,25 @@ python -m unittest discover -s tests
 7. **The real deadline.** The brief's 2026-11-29 has passed and PLAN says it
    moved; fill the real dates into Ngày 1–12.
 
-## H10 checklist (Thái, after freeze)
+## H10: the measurement re-run from a fresh clone (Thái, 2026-12-16)
 
-- A machine or user account that has never run the project; no cached
-  `.venv`, no `uv` cache shortcuts beyond what README says.
-- Follow README only, copy every command and its full output.
-- Compare each number with REPORT: inside the reported min–max or not.
-- Send the log to Linh; repeat until a clean run passes.
+`docs/H10_FRESH_CLONE.md` re-ran the tests and `analyze`. This re-ran the
+measurement itself, on Windows 11, from a new clone of `seminar` at `86298f0`:
 
-## Still blocked
+```console
+uv sync --locked --dev
+uv run measure --runs 5 --tasks 200 --window 300 --fault-rate 0.2 --results build/h10
+uv run analyze --results build/h10 --out build/h10 --no-figures
+```
 
-- H3' (verified versions): needs `uv.lock` from Vũ/Linh.
-- T5 (real numbers), Findings, Recommendation, slides, talk: need H6.
+- `measure` took 52 s; every `env.json` records `dirty: false`.
+- The headline table matches `results/summary.md` cell for cell.
+- `classified.jsonl` is byte-identical to `results/<policy>/<seed>/` for all
+  10 headline runs, so the labels do not depend on the machine or the commit
+  after `freeze-v1`. The sensitivity runs were not repeated.
+
+## Remaining for Thái
+
+- Record slides 1–3 and 10–12 (cues in `TALK.md`), with Vũ and Linh in one video of at most 8:00.
+- Put the link in `TALK.md`, the times in `SELF_ASSESSMENT_REPORT.md` criterion 4, recompute the total.
+- Build the zip `<ID1>-<ID2>-<ID3>_<total>.zip` and check it holds every file the brief lists.

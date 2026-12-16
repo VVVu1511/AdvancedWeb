@@ -131,6 +131,13 @@ the CONTRACTS.md draft, `docs/sources.md`, the REPORT.md skeleton and `docs/SLID
    "14 → 0" from the synthetic run as a formatting example, breaking our own rule. Replaced by placeholders.
 10. **Rejected:** using the synthetic numbers anywhere in REPORT.md, the slides or the Facebook post. They only
    test the pipeline.
+11. **A recommendation without its tail cost.** The REPORT §6 draft said W = 1000 ms "nearly removed" the false
+   alarms. Reading `results/analysis.json` by W showed verify's p95 rising from 310 ms to 1010 ms, because a
+   task with no stored order waits the full W. Added to REPORT §6, slide 10 and the talk.
+12. **A talk script written before the results (Claude Code's own error).** The H8 script in
+   `docs/SLIDES_AND_TALK.md` had Vũ say the agents run on ADK, LangGraph and CrewAI through `a2a-sdk`, and had
+   Thái predict "≈ 12". Compared with README and the freeze-v1 contract, the replay build installs none of those
+   frameworks and the committed prediction is ≈ 14. The script now lives only in `TALK.md`.
 # Linh — orchestrator and measurement
 
 ## Entry: rejected a plausible but invalid “official” development run
