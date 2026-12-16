@@ -36,6 +36,10 @@
 - `results/analysis.json` preserves per-seed values and paired differences.
 - `results/figures/` contains headline, latency and two sensitivity figures.
 - REPORT §6 names conditions where verification should not be used.
+- REPORT §6 states the cost of a longer W: p95 310 ms → 1010 ms at W = 1000
+  (`results/analysis.json`), also on slide 10.
+- REPORT §7 says what would change the result: clustered faults, a longer lag
+  tail, network latency and an LLM router.
 
 ## Criterion 4 evidence still required
 
@@ -43,6 +47,7 @@ After recording, replace the pending link in `TALK.md`, verify it while signed
 out, and record the actual timestamps for: the question, run log, headline and
 spread, recommendation, and each member's speaking segment. The video must not
 exceed eight minutes.
+Thái's slide cues and the publishing checklist are in `TALK.md`.
 
 ## Criterion 5 evidence
 
