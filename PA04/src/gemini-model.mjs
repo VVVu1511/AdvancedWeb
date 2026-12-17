@@ -12,6 +12,7 @@ import { proxiedFetch, proxyFrom } from './claude-model.mjs';
 // matches the task's schema; agent.mjs still checks every value before it is
 // used. The agent's time limit aborts the request through signal. Behind the
 // held-out run's proxy the request goes through HTTPS_PROXY, as for Claude.
+// GEMINI_BASE_URL replaces the host (tests, or a team's own endpoint).
 
 export const GEMINI_HOST = 'generativelanguage.googleapis.com';
 export const DEFAULT_GEMINI_MODEL = 'gemini-2.5-flash';
@@ -35,7 +36,8 @@ export function createGeminiModel({ fetch: injected, model = DEFAULT_GEMINI_MODE
       if (!key) throw new Error('GEMINI_API_KEY is not set.');
       fetchPromise ??= Promise.resolve(proxyFrom(env) ? proxiedFetch(env) : globalThis.fetch);
       const send = await fetchPromise;
-      const response = await send(`https://${GEMINI_HOST}/v1beta/models/${encodeURIComponent(model)}:generateContent`, {
+      const base = (env.GEMINI_BASE_URL?.trim() || `https://${GEMINI_HOST}`).replace(/\/+$/, '');
+      const response = await send(`${base}/v1beta/models/${encodeURIComponent(model)}:generateContent`, {
         method: 'POST',
         headers: { 'content-type': 'application/json', 'x-goog-api-key': key },
         body: JSON.stringify({
