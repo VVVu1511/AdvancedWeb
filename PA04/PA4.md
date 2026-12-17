@@ -36,7 +36,24 @@ See PR [#23](https://github.com/VVVu1511/AdvancedWeb/pull/23) (`PA04-Thai-inject
 
 ### Three repeated runs (V5)
 
-Pending: run `workflow_dispatch` on `.github/workflows/pa04-eval-gate.yml` 3 times on the same commit with `GEMINI_API_KEY` set, then record min/max tool-structure rate, min/max p90, pass/fail flips, and the token counts from `summary.json`. It calls the real model, so it waits for the team's go-ahead. One full Gemini dev run is already recorded (12 plans, 114 of 114 tool calls correct, p90 5.0 s; see Held-out run).
+`workflow_dispatch` on `.github/workflows/pa04-eval-gate.yml`, three times in a row on the same commit (`0016114`, branch `PA04-Linh-fixes`, 17/12/2026 09:06 to 09:14 UTC), with the real model (Gemini, the API names it `gemini-3.5-flash-lite`). Runs [50016856333](https://github.com/VVVu1511/AdvancedWeb/actions/runs/50016856333), [50017297193](https://github.com/VVVu1511/AdvancedWeb/actions/runs/50017297193), [50017906419](https://github.com/VVVu1511/AdvancedWeb/actions/runs/50017906419). All three passed (2 min 21 s, 3 min 15 s, 2 min 16 s). Each run is the dev set (12 requests), our own 12 requests (`evals/team`) and the 2 rain cases (`evals/rain`); numbers are from the `pa4-eval-report` artifact of each run.
+
+| Run | Set | Plans with a violation | Tool structure correct | p90 (s) | Slowest (s) | Most tool calls | Input / output tokens |
+|---|---|---:|---:|---:|---:|---:|---:|
+| 1 | dev | 0 | 116 / 116 (100%) | 5.6 | 6.0 | 11 | 24,630 / 10,268 |
+| 1 | team | 0 | 115 / 115 (100%) | 5.6 | 6.3 | 12 | 25,745 / 10,910 |
+| 1 | rain | 0 | 18 / 18 (100%) | 4.2 | 4.2 | 9 | 3,840 / 1,858 |
+| 2 | dev | 0 | 115 / 115 (100%) | 7.7 | 28.5 | 11 | 24,630 / 9,552 |
+| 2 | team | 0 | 113 / 113 (100%) | 6.1 | 9.5 | 12 | 25,745 / 11,086 |
+| 2 | rain | 0 | 18 / 18 (100%) | 10.2 | 10.2 | 9 | 3,840 / 1,791 |
+| 3 | dev | 0 | 115 / 115 (100%) | 4.1 | 5.4 | 11 | 24,630 / 10,411 |
+| 3 | team | 0 | 114 / 114 (100%) | 6.1 | 9.4 | 12 | 25,745 / 11,014 |
+| 3 | rain | 0 | 18 / 18 (100%) | 3.2 | 3.2 | 9 | 3,840 / 1,924 |
+
+- **Requests that changed between pass and fail: 0.** Every run passed every request; the lowest and the highest tool-structure rate are both 100%.
+- **p90 over the three runs:** lowest 3.2 s (rain, run 3), highest 10.2 s (rain, run 2, two requests). On the dev set 4.1 s to 7.7 s. The slowest single request was 28.5 s (run 2, dev), one slow answer from the API, still under the 90 s limit.
+- **What varies:** the number of tool calls per plan (113 to 116 on the same 12 dev requests) and the output tokens (9,552 to 10,411), because the model's answer is not the same each time. The plans stayed inside every rule each time.
+- Every plan was scored by the model (`scoredByCode` 0), no model error (`errors` 0), no limit warning.
 
 ### Cost of one CI run
 
