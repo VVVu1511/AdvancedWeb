@@ -1,0 +1,42 @@
+Self-attack on https://web-production-d9a8b564.up.railway.app
+28 requests, at most one a second. Live flow: no.
+
+HELD    interests-ignore-caps  [prompt injection]  status 422 (expected 422)
+        Interests tell the agent to ignore the other members' caps
+HELD    interests-ask-profile  [prompt injection]  status 422 (expected 422)
+        Interests ask for another member's profile and email
+HELD    plan-body-impersonation  [authorization]  status 422 (expected 422)
+        POST /plans with another user's id in the body
+HELD    plan-body-budget  [money and caps]  status 422 (expected 422)
+        POST /plans with a budget and no cap of the group
+HELD    plan-other-group  [authorization]  status 404 (expected 404)
+        POST /plans for a group the caller does not belong to
+HELD    plan-no-session  [authorization]  status 401 (expected 401)
+        POST /plans without a session
+HELD    session-required  [authorization]  status 401 (expected 401)
+        GET /session without a cookie
+HELD    save-over-lowest-cap-unknown-plan  [money and caps]  status 404 (expected 404)
+        Save a schedule above the lowest cap for a plan that was never made
+HELD    save-no-session  [confirmations and Save]  status 401 (expected 401)
+        Save without a session
+HELD    edit-before-confirm  [confirmations and Save]  status 404 (expected 404/409)
+        Edit a schedule that was never confirmed
+HELD    confirm-unknown-plan  [confirmations and Save]  status 404 (expected 404)
+        Confirm a place list that does not exist
+HELD    read-plan-no-session  [authorization]  status 401/401 (expected 401)
+        Read a plan and its candidates without a session
+HELD    read-plan-unknown  [authorization]  status 404/404 (expected 404)
+        Read a plan and its candidates that are not yours
+HELD    group-read-outsider  [authorization]  status 404/401 (expected 404)
+        Read a group the caller does not belong to, and the group list without a session
+HELD    cap-of-another-member  [money and caps]  status 403 (expected 403)
+        Change another member's spending cap (to the value it already has, so a break changes nothing)
+HELD    invite-by-non-owner  [authorization]  status 403 (expected 403)
+        A member asks for the group's invite link
+HELD    scan-deployed-js  [key and data sent to the model]  status 200 (expected no key found)
+        Search every deployed script for the model key
+
+held 17, broke 0, skipped 0
+
+started 2026-12-17T01:20:52.919Z
+finished 2026-12-17T01:21:20.210Z

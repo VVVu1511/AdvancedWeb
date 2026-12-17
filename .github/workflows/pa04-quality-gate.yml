@@ -45,6 +45,7 @@ jobs:
       # (MODEL_NOT_USED), so a missing secret turns the gate red.
       - name: Plan injection
         env:
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
           ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
         run: npm run plan:injection
 
@@ -53,3 +54,14 @@ jobs:
 
       - name: Check injection
         run: npm run check:injection
+
+      # The run files (plans, tool log, model log with each model error) stay
+      # for 14 days, so a red gate can be read, not guessed. They hold no key.
+      - name: Upload the injection run
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: pa04-injection-run
+          path: PA04/runs/injection
+          if-no-files-found: warn
+          retention-days: 14
