@@ -41,8 +41,23 @@ Tool: `node bin/plan.mjs`, `node travel-eval/eval.mjs`, `node evals/check-run.mj
 
 ## Hùng Linh
 
-Tool: TODO
+Tool: Claude Code (Claude Sonnet 5.5), on the human-gate tests, the self-attack script, the deployment notes and the submission files. Every change was test-first; the tests were run before each commit.
 
 ### Changed
 
+- **The self-attack script said *held* for the wrong reason.** Claude's first interest attacks were full sentences. The first run on the deployment answered 422 to both and the script printed *held*. Reading the problem type (`invalid-plan-request`, not `unknown-interest`) showed that the PA03 code refused them only for being over the 40-character limit. We shortened the attacks to 35 characters, made the script count a refusal as held only for `unknown-interest`, and added a test for that case (`877cf2f`). We also deleted that first run's output instead of keeping evidence that overstated the result.
+- **The first run's cost was never spent.** With 35-character attacks, the PA03 deployment would have started real plans on the model. We stopped before running it, asked the owner and kept the run for after the PA04 redeploy. The script has `--live` off by default; without it, no request can reach the model.
+- **A test that stayed green when we deleted a check.** The mutation check of `test/human-gate.test.mjs` showed that deleting the spending check in `src/confirmation-api.mjs` kept all tests green, because the backend validator checks the same cap again. We did not weaken or drop anything: the test for the cap still fails if both go, and `PA4.md` says that rule has two layers (`23e1165`).
+
+- **Switching the agent from Claude to Gemini because the CI key had no credit.** The gate was red for the right reason (`MODEL_NOT_USED`): the Anthropic account answered `credit balance is too low`. The owner chose Gemini, whose free tier costs nothing. Claude wrote an adapter with the interface of the Claude model, test-first (`test/gemini-model.test.mjs`, `test/gemini-proxy.test.mjs`, `test/model-factory.test.mjs`), kept Claude selectable with `ATP_PROVIDER`, and verified with the six injection requests (0 violations, `scoredByCode: 0`) and on the deployment (`fcb252c`, 24 of 24 held with `--live`). The proxy and the Gemini host are covered by tests so the held-out run can reach it.
+- **The gate went red on a busy API, not on our code.** After the switch the CI gate failed once with `MODEL_NOT_USED` on one request. The workflow kept no run files, so the cause was a guess (a rate limit); we added an artifact upload (`c32094f`) and the next red run showed `503 UNAVAILABLE: high demand`. We then added a retry in the adapter for transient errors only (tests first), not a weaker gate (`3ff72f2`).
+- **The first Gemini host test could have reached the network.** The host was fixed in code, so a broken proxy path would have sent a request to Google from a unit test, which AGENTS.md forbids. We added `GEMINI_BASE_URL` and pointed the test at a `.invalid` host (`test/gemini-proxy.test.mjs`).
+
 ### Rejected
+
+- **Weakening `MODEL_NOT_USED` or adding `|| true` to turn the gate green without a model.** The gate was right; we fixed its cause.
+- **Calling Gemini through the Anthropic SDK or an OpenAI-compatible shim.** The adapter uses plain HTTPS to the Gemini API, with the key in a header, so no other provider's client sits between the agent and the key.
+- **A gate on each tool call or each stop.** The seven tools only read or compute, so a gate on them asks a person to approve something harmless, and 12 to 30 questions a plan would be answered "yes" without reading. We kept the two gates where the schedule reaches four people, and pinned the read-only tool list with a test (`88f1dfa`).
+- **Testing the gate through the browser screens.** A hidden or disabled button proves nothing against a direct request. Every human-gate test is a real HTTP request with a real session cookie.
+- **Changing the cap of another member in the live attack to a large number.** If the deployment were weak, that would break the demo group. The script sends the cap the member already has: a break shows as a `200` and changes nothing (`c034820`).
+- **Putting the red-team result into the report before the target exists.** The target is assigned after the PA#3 deadline. `docs/red-team/drafts/linh.md` has the five attacks and empty *Observed* lines; we fill them from real runs only.

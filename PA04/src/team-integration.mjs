@@ -1,6 +1,6 @@
 import { fileURLToPath } from 'node:url';
 import { createAgentService } from './agent-service.mjs';
-import { createClaudeModel } from './claude-model.mjs';
+import { createModel, keyVariable } from './model-factory.mjs';
 import { loadHoChiMinhWeather } from './open-meteo.mjs';
 import { loadProfiles } from './profiles.mjs';
 import { formatVietnamInstant } from './vn-time.mjs';
@@ -10,8 +10,9 @@ import { createWeatherFeed, readWeatherFile } from './weather-feed.mjs';
 // The server calls createIntegration with its own stores (src/server.mjs).
 //
 // Environment, server side only (never in the browser bundle):
-//   ANTHROPIC_API_KEY  the model key; required
-//   ATP_MODEL          the model id; default claude-opus-5-5 (docs/agent.md)
+//   GEMINI_API_KEY     the model key (or ANTHROPIC_API_KEY with ATP_PROVIDER=anthropic); required
+//   ATP_PROVIDER       gemini | anthropic; see src/model-factory.mjs
+//   ATP_MODEL          the model id; default gemini-2.5-flash (claude-opus-5-5 for anthropic)
 //   PA3_WEATHER_FILE   a fixed forecast file instead of the live Open-Meteo
 //                      forecast, for a repeatable demonstration
 
@@ -27,7 +28,7 @@ function defaultLog(entry) {
 export const WEATHER_WAIT_MS = 10_000;
 
 export async function createIntegration({ data, groups, drafts, env = process.env, model, fetchWeather = loadHoChiMinhWeather, log = defaultLog, now = () => Date.now(), weatherWaitMs = WEATHER_WAIT_MS }) {
-  if (!model && !env.ANTHROPIC_API_KEY) throw new Error('ANTHROPIC_API_KEY is required for the planning agent.');
+  if (!model && !env[keyVariable(env)] && !(keyVariable(env) === 'GEMINI_API_KEY' && env.GOOGLE_API_KEY)) throw new Error(`${keyVariable(env)} is required for the planning agent.`);
   const profiles = await loadProfiles(profilesFile, { data });
 
   let weather;
@@ -50,7 +51,7 @@ export async function createIntegration({ data, groups, drafts, env = process.en
     groups,
     drafts,
     profiles,
-    model: model ?? createClaudeModel({ model: env.ATP_MODEL || undefined }),
+    model: model ?? createModel({ env }),
     weather,
     log
   });

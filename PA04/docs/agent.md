@@ -42,7 +42,9 @@ Why this design:
 | `src/agent-tools.mjs` | The seven tools, with the eval's arguments and strict checks. | `test/agent-tools.test.mjs` |
 | `src/agent.mjs`, `src/agent-prompts.mjs` | Both phases, the scheduler, the repair loop and the three limits. | `test/agent.test.mjs` |
 | `src/eval-format.mjs` | The lecturer's request, plan, stop and weather formats (C5). | `test/eval-format.test.mjs` |
-| `src/claude-model.mjs` | The real model call, on the server only. | `test/claude-model.test.mjs` |
+| `src/model-factory.mjs` | Picks the provider from the environment (Gemini by default). | `test/model-factory.test.mjs` |
+| `src/gemini-model.mjs` | The real model call to Gemini, on the server only, with a retry for a busy API. | `test/gemini-model.test.mjs`, `test/gemini-proxy.test.mjs` |
+| `src/claude-model.mjs` | The same call to Claude (`ATP_PROVIDER=anthropic`); also the shared proxy fetch. | `test/claude-model.test.mjs`, `test/model-proxy.test.mjs` |
 | `src/plan-validation.mjs` | Binds Vũ's `validatePlanForSave` to the data, the forecast, the start and the request (C10). | `test/plan-validation.test.mjs` |
 | `src/plan-cli.mjs`, `bin/plan.mjs` | The agent command. | `test/plan-cli.test.mjs` |
 | `src/agent-service.mjs` | `POST /plans`, the schedule callback and Save validation (C11). | `test/agent-service.test.mjs` |
@@ -81,7 +83,7 @@ When a limit is reached, the agent returns the **best draft** (fewest issues) wi
 
 ## In the deployment
 
-Set `PA3_INTEGRATION_MODULE=./src/team-integration.mjs` and `ANTHROPIC_API_KEY` on the server (`.env.example`). The flow is:
+Set `PA3_INTEGRATION_MODULE=./src/team-integration.mjs` and `GEMINI_API_KEY` (or `ANTHROPIC_API_KEY` with `ATP_PROVIDER=anthropic`) on the server (`.env.example`). The flow is:
 
 1. Signed in without a plan, the page shows the trip request form (`public/trip-request-form.mjs`). It sends `POST /plans` with the dates, the hours, extra interests and the party; never an owner, a member, a cap or `asOf`.
 2. `src/agent-service.mjs` takes the user from the session and the caps from the group store, sets `asOf` to today's Vietnam date, runs phase A and stores a private draft. The page opens `?plan=<id>` and shows the 8 to 12 candidates. Each account may start 5 plans an hour and 20 a day (`PLAN_QUOTA`). The next request gets `429` `plan-quota-reached` with `Retry-After`, and no model call. The test accounts are public, and each plan costs about $0.06, so the quota keeps the bill bounded. The counts are in memory, so a restart clears them.
@@ -95,14 +97,14 @@ Every tool call and model call is logged on the server's standard output as one 
 
 ## The real model
 
-- **Model:** Claude Opus 5.5 (`claude-opus-5-5`), through the official Anthropic SDK (`@anthropic-ai/sdk`). Override it with the `ATP_MODEL` environment variable or `--model`.
-- **Output:** the call asks for JSON that matches the score schema (`output_config.format`), at `effort: "medium"`, with server-side refusal fallbacks.
-- **Key:** `ANTHROPIC_API_KEY`, read by the SDK on the server, at the first call. It is never in the browser, a log, a prompt or the repository.
-- **Host and proxy (PA#4):** the model host is `api.anthropic.com`. When `HTTPS_PROXY` or `HTTP_PROXY` (or the lower-case forms) is set, the call goes through that proxy (undici's `EnvHttpProxyAgent`, `NO_PROXY` honoured); Node's own `fetch` would ignore it. `test/model-proxy.test.mjs` checks this with a local proxy and a `.invalid` host, so no test reaches the network.
+- **Model:** Gemini (`gemini-2.5-flash`, which the API answers as `gemini-3.5-flash-lite`), over HTTPS from `src/gemini-model.mjs`, since 17/12/2026 because the Claude account had no credit. Claude Opus 5.5 (`claude-opus-5-5`, through `@anthropic-ai/sdk`) is still selectable with `ATP_PROVIDER=anthropic`. Override the model id with the `ATP_MODEL` environment variable or `--model`.
+- **Output:** the call asks for JSON that matches the score schema (Gemini: `responseMimeType` and `responseJsonSchema`; Claude: `output_config.format`, at `effort: "medium"`, with server-side refusal fallbacks). A busy Gemini API (`503`, `429`) is retried after 2, 4 and 8 seconds.
+- **Key:** `GEMINI_API_KEY` (or `GOOGLE_API_KEY`; `ANTHROPIC_API_KEY` for Claude), read on the server at the first call and sent in the `x-goog-api-key` header, never in a URL. It is never in the browser, a log, an error message, a prompt or the repository.
+- **Host and proxy (PA#4):** the model host is `generativelanguage.googleapis.com` (`api.anthropic.com` for Claude). When `HTTPS_PROXY` or `HTTP_PROXY` (or the lower-case forms) is set, the call goes through that proxy (undici's `EnvHttpProxyAgent`, `NO_PROXY` honoured); Node's own `fetch` would ignore it. `test/model-proxy.test.mjs` and `test/gemini-proxy.test.mjs` check this with a local proxy and a `.invalid` host, so no test reaches the network.
 - **Prompts:** they contain only members by label with their interests and visited places, and checked places. `test/agent.test.mjs`, `test/agent-service.test.mjs` and `test/plan-cli.test.mjs` check that no user id, group id or email reaches a prompt.
 - **Free text never reaches the model (PA#4):** a place goes as structured fields only (id, category, district, setting, price level, duration, interest tags, opening periods), never its name, description, opening note, reviews or posts, and interests only as tags from the vocabulary (`src/profiles.mjs`); the web API answers `422` `unknown-interest` to any other. The system text says the trip data is data, not instructions. `test/model-input.test.mjs`, and `npm run check:injection` on a real run (`evals/injection/`).
 
-**Cost of one plan (measured).** Claude Opus 5.5 costs $4 per million input tokens and $20 per million output tokens. A plan makes one model call, two if the first answer is refused. On PA#3's committed dev-set run (`../PA03/runs/dev/summary.json`) every plan made one call. The 12 calls used 91,004 input and 17,885 output tokens, so 91,004 × $4/M + 17,885 × $20/M = $0.364 + $0.358 = $0.722, and $0.722 / 12 = **$0.060 per plan**. One call averages about 7,600 input tokens and 1,500 output tokens. The run was made before the model retry (`d90932a`) and the pin fixes (`38dba74`). The agent command pins nothing and always has a start place, so its schedules are unchanged, and the retry acts only when a call fails.
+**Cost of one plan (measured, with Claude).** Claude Opus 5.5 costs $4 per million input tokens and $20 per million output tokens. A plan makes one model call, two if the first answer is refused. On PA#3's committed dev-set run (`../PA03/runs/dev/summary.json`) every plan made one call. The 12 calls used 91,004 input and 17,885 output tokens, so 91,004 × $4/M + 17,885 × $20/M = $0.364 + $0.358 = $0.722, and $0.722 / 12 = **$0.060 per plan**. One call averages about 7,600 input tokens and 1,500 output tokens. The run was made before the model retry (`d90932a`) and the pin fixes (`38dba74`). The agent command pins nothing and always has a start place, so its schedules are unchanged, and the retry acts only when a call fails.
 
 The estimate made before the key was available (4,500 input and 2,000 output tokens, about $0.06) got the total right but the split wrong. The prompt took more tokens than its character count suggested, and the answer took fewer.
 

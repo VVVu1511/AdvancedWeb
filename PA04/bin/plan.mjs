@@ -12,11 +12,11 @@
 // lecturer's formats (travel-eval/README.md), so the output goes straight to
 // travel-eval/eval.mjs: `npm run plan:dev`, then `npm run eval:dev`.
 //
-// It calls the real model, so it needs ANTHROPIC_API_KEY in the environment
-// of this process (or an `ant auth login` profile). It is never run by the
+// It calls the real model, so it needs GEMINI_API_KEY (or ANTHROPIC_API_KEY
+// with ATP_PROVIDER=anthropic) in the environment of this process. It is never run by the
 // unit tests.
 import { parseArgs } from 'node:util';
-import { createClaudeModel } from '../src/claude-model.mjs';
+import { createModel } from '../src/model-factory.mjs';
 import { runPlanFile } from '../src/plan-cli.mjs';
 
 // validate_plan runs the backend validator that Save uses
@@ -38,7 +38,7 @@ if (!values.data || !values.requests || !values.out) {
   process.exit(2);
 }
 
-const model = createClaudeModel({ model: values.model || process.env.ATP_MODEL || undefined });
+const model = createModel({ model: values.model });
 const summary = await runPlanFile({
   dataDir: values.data,
   requestsPath: values.requests,

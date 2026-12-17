@@ -48,7 +48,8 @@ test('a forecast server that never answers holds up start-up for 10 seconds at m
 });
 
 test('the integration refuses to start without a model key, so a deployment never fails later', async () => {
-  await assert.rejects(createIntegration({ data, groups: new GroupStore(), drafts: new Map(), env: {} }), /ANTHROPIC_API_KEY/);
+  await assert.rejects(createIntegration({ data, groups: new GroupStore(), drafts: new Map(), env: {} }), /GEMINI_API_KEY/, 'Gemini is the default provider');
+  await assert.rejects(createIntegration({ data, groups: new GroupStore(), drafts: new Map(), env: { ATP_PROVIDER: 'anthropic' } }), /ANTHROPIC_API_KEY/, 'the Claude provider still needs its own key');
 });
 
 test('the integration plans for a seeded account and validates Save with its weather', async () => {

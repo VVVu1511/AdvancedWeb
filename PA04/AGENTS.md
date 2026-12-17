@@ -5,13 +5,13 @@ Rules for anyone, person or assistant, who changes `PA04/`. `PA04/` started as a
 ## Stack
 
 - Node.js 22, native `node:http`, and the built-in Node test runner.
-- The planning agent calls Claude (`claude-opus-5-5`, override with `ATP_MODEL`) from the server and the agent command only, through `@anthropic-ai/sdk`. The model host is `api.anthropic.com`.
+- The planning agent calls Gemini (`gemini-2.5-flash`, override with `ATP_MODEL`) from the server and the agent command only, over HTTPS (`src/gemini-model.mjs`); the model host is `generativelanguage.googleapis.com`. `ATP_PROVIDER=anthropic` with `ANTHROPIC_API_KEY` selects Claude (`claude-opus-5-5`, `@anthropic-ai/sdk`, host `api.anthropic.com`) instead.
 
 ## Commands
 
 - `npm test` runs every test offline, with a fake model and no key.
 - `npm start` starts the server.
-- `npm run plan -- --data <folder> --requests <file> --out <folder>` is the agent command. It calls the real model and needs `ANTHROPIC_API_KEY`.
+- `npm run plan -- --data <folder> --requests <file> --out <folder>` is the agent command. It calls the real model and needs `GEMINI_API_KEY` (or `ANTHROPIC_API_KEY` with `ATP_PROVIDER=anthropic`).
 - `npm run plan:dev && npm run eval:dev`: the dev set. `plan:team`/`eval:team`, `plan:rain`/`eval:rain`, `plan:injection`/`eval:injection`/`check:injection`: the team's own requests.
 
 ## Conventions
