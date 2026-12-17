@@ -5,7 +5,7 @@ This directory is the PA#4 build of AI Travel Planner. It started as a byte-for-
 ## Held-out run
 
 - **Command**, from this directory after `npm ci`: `npm run plan -- --data <data folder> --requests <requests.jsonl> --out <folder>`. It writes `plans.jsonl` and `tool-log.jsonl` in the eval's formats. The forecast is read from `<data folder>/weather.json`.
-- **Model host:** `api.anthropic.com` (HTTPS, port 443). The only variable the command needs is `ANTHROPIC_API_KEY` (`marking.env`). When the container reaches the host through a proxy, `HTTPS_PROXY` (or `HTTP_PROXY`, `NO_PROXY`) is honoured.
+- **Model host:** `generativelanguage.googleapis.com` (HTTPS, port 443), the Gemini API. The only variable the command needs is `GEMINI_API_KEY` (`marking.env`). With `ATP_PROVIDER=anthropic` and `ANTHROPIC_API_KEY` the same command calls Claude instead, and the host is `api.anthropic.com`. When the container reaches the host through a proxy, `HTTPS_PROXY` (or `HTTP_PROXY`, `NO_PROXY`) is honoured.
 - **When the model fails:** a model call that errors, is refused twice or runs past 45 seconds is replaced by code scoring, so every request still gets a plan that went through `compute_cost` and `validate_plan`; the plan line says `"scoredBy": "code"` and `summary.json` counts them. Requests run one at a time; `seconds` is each request's wall time.
 
 ## Requirements
@@ -69,7 +69,7 @@ Pass both stores to `createConfirmationApi`. The host must persist that director
 
 ## Agent command and deployment
 
-- **Model:** Claude Opus 5.5 (`claude-opus-5-5`), server side only, through `@anthropic-ai/sdk`. Override with `ATP_MODEL`.
+- **Model:** Gemini (`gemini-2.5-flash` by default), server side only, over HTTPS with the key in a header (`src/gemini-model.mjs`); the provider is chosen by `src/model-factory.mjs` (`ATP_PROVIDER`, else the key that is set). Claude Opus 5.5 (`claude-opus-5-5`, `@anthropic-ai/sdk`) stays available with `ATP_PROVIDER=anthropic`. Override the model id with `ATP_MODEL`. The first real run with Gemini (the six injection requests) cost nothing on the free tier; no paid price is claimed for it.
 - **Agent command:** `npm run plan -- --data shared-data --requests <requests.jsonl> --out <folder> [--weather <file>]`. It reads the lecturer's request and weather formats and writes `plans.jsonl` and `tool-log.jsonl` in the eval's formats, plus `model-log.jsonl` and `summary.json`. `npm run plan:dev` then `npm run eval:dev` run it and the published `eval.mjs` on the dev set; `plan:team`/`eval:team`, `plan:rain`/`eval:rain` and `plan:injection`/`eval:injection`/`check:injection` do the same for the team's own requests in `evals/`.
 - **Agent design:** the brief's fallback. Code calls the seven tools with the eval's arguments, the model scores and frames the places, and greedy code places the times within 12 tool calls. A fake-model run on the dev set passes `eval.mjs` with no violation (`test/plan-cli.test.mjs`).
 - **Runs:** produced where they are needed and never committed (`runs/` is ignored): the CI gate runs the agent inside the job. The last committed PA#3 run (`PA03/runs/dev/`) passed `eval.mjs` with 117 of 117 tool calls with the correct structure and a p90 of 15.8 s.

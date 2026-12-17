@@ -45,6 +45,7 @@ jobs:
       # (MODEL_NOT_USED), so a missing secret turns the gate red.
       - name: Plan injection
         env:
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
           ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
         run: npm run plan:injection
 
