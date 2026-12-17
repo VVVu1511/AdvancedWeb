@@ -16,7 +16,7 @@ Status: in progress. Due Thursday, December 17, 2026, 22:00. Each section names 
 
 ### Workflows
 
-- `.github/workflows/pa04-eval-gate.yml`: runs `PA04 test` (`npm test` offline) followed by `PA04 eval gate` (`needs: [PA04-test]`, `timeout-minutes: 25`, `concurrency` cancelling older runs, `set -euo pipefail`, no `continue-on-error` or `|| true`). Using `secrets.ANTHROPIC_API_KEY`, it writes outputs to `$RUNNER_TEMP/pa04-runs/{dev,team,rain}` (never reading committed `runs/`) for:
+- `.github/workflows/pa04-eval-gate.yml`: runs `PA04 test` (`npm test` offline) followed by `PA04 eval gate` (`needs: [PA04-test]`, `timeout-minutes: 25`, `concurrency` cancelling older runs, `set -euo pipefail`, no `continue-on-error` or `|| true`). Using `secrets.GEMINI_API_KEY` / `secrets.ANTHROPIC_API_KEY`, it writes outputs to `$RUNNER_TEMP/pa04-runs/{dev,team,rain}` (never reading committed `runs/`) for:
   - `travel-eval/dev-set/requests.jsonl` on `shared-data/`
   - `evals/team/requests.jsonl` on `shared-data/`
   - `evals/rain/requests.jsonl` on `evals/rain-data/`
