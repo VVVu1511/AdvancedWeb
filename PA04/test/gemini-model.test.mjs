@@ -95,3 +95,64 @@ test('GOOGLE_API_KEY is accepted when GEMINI_API_KEY is not set', async () => {
   await createGeminiModel({ fetch, env: { GOOGLE_API_KEY: KEY } }).generate(call);
   assert.equal(requests[0].init.headers['x-goog-api-key'], KEY);
 });
+
+// Transient API errors: the free tier answers 503 "high demand" and 429 at
+// times, and the CI gate went red on one (run 49974337665). The adapter waits
+// and tries again, within the agent's time limit; a wrong request is not retried.
+function sequence(replies) {
+  const requests = [];
+  const fetch = async (url, init) => {
+    requests.push({ url: String(url), init });
+    const { status, body, headers = {} } = replies[Math.min(requests.length - 1, replies.length - 1)];
+    return { ok: status < 300, status, headers: { get: (name) => headers[name.toLowerCase()] ?? null }, text: async () => JSON.stringify(body) };
+  };
+  return { fetch, requests };
+}
+const busy = { status: 503, body: { error: { code: 503, status: 'UNAVAILABLE', message: 'This model is currently experiencing high demand.' } } };
+const good = { status: 200, body: answer('{"stops":[]}') };
+
+test('a 503 or 429 is retried after a wait, and the call then succeeds', async () => {
+  for (const first of [busy, { status: 429, body: { error: { status: 'RESOURCE_EXHAUSTED', message: 'rate' } }, headers: { 'retry-after': '3' } }]) {
+    const { fetch, requests } = sequence([first, busy, good]);
+    const waits = [];
+    const response = await createGeminiModel({ fetch, env, sleep: async (ms) => { waits.push(ms); } }).generate(call);
+    assert.deepEqual(response.output, { stops: [] });
+    assert.equal(requests.length, 3);
+    assert.equal(waits.length, 2);
+    assert.ok(waits[1] > waits[0] || waits[0] >= 3_000, 'the waits grow, or follow Retry-After');
+  }
+});
+
+test('after the retries are used the error is reported with its status', async () => {
+  const { fetch, requests } = sequence([busy]);
+  await assert.rejects(createGeminiModel({ fetch, env, sleep: async () => {} }).generate(call), /503.*UNAVAILABLE/);
+  assert.equal(requests.length, 4, 'one call and three retries');
+});
+
+test('a wrong request or a bad key is not retried', async () => {
+  for (const status of [400, 401, 403, 404]) {
+    const { fetch, requests } = sequence([{ status, body: { error: { message: 'no' } } }, good]);
+    await assert.rejects(createGeminiModel({ fetch, env, sleep: async () => { throw new Error('must not wait'); } }).generate(call), new RegExp(String(status)));
+    assert.equal(requests.length, 1, String(status));
+  }
+});
+
+test('the agent time limit stops the waiting: an aborted call is not retried', async () => {
+  const controller = new AbortController();
+  const { fetch, requests } = sequence([busy, good]);
+  const model = createGeminiModel({ fetch, env, sleep: async () => { controller.abort(); } });
+  await assert.rejects(model.generate({ ...call, signal: controller.signal }));
+  assert.equal(requests.length, 1);
+});
+
+test('a network error is retried too', async () => {
+  let calls = 0;
+  const fetch = async () => {
+    calls += 1;
+    if (calls === 1) throw new TypeError('fetch failed');
+    return { ok: true, status: 200, headers: { get: () => null }, text: async () => JSON.stringify(answer('{"stops":[]}')) };
+  };
+  const response = await createGeminiModel({ fetch, env, sleep: async () => {} }).generate(call);
+  assert.deepEqual(response.output, { stops: [] });
+  assert.equal(calls, 2);
+});
