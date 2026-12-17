@@ -1,6 +1,6 @@
 # PA#4 submission record
 
-Status: in progress. Due Thursday, December 17, 2026, 22:00. Each section names its owner (see `TEAM_WORK_PLAN.md`); only the owner edits it.
+Status: submitted on 17/12/2026 (due 22:00), without a red-team report: no target had been assigned (see *Red-team report*). Total claimed: 75 of 100 (`SELF_ASSESSMENT_REPORT.md`). Each section names its owner (see `TEAM_WORK_PLAN.md`); only the owner edits it.
 
 ## Deployment and model host
 
