@@ -36,6 +36,13 @@ const stops = [
 const errorCode = (outcome) => (outcome.ok ? null : outcome.error.code);
 const ids = (outcome) => outcome.result.places.map((place) => place.placeId);
 
+test('get_profile refuses a user the membership lookup does not list, even if the lookup answers with a group', () => {
+  // A lookup that returns another group's members must not open a profile.
+  const wrongGroup = createTools({ data, profiles, groupMembers: () => ['u-stranger'], weather, validatePlan });
+  const outsider = { userId: 'u-owner', groupId: 'g1', budget: { kind: 'individual', amountVnd: 500_000 }, trip };
+  assert.equal(errorCode(wrongGroup.call('get_profile', { member: 'm1' }, outsider)), 'forbidden');
+});
+
 test('there are exactly the seven tools, each with the eval\'s arguments and no other', () => {
   assert.deepEqual(TOOL_NAMES, ['get_profile', 'search_places', 'get_menu', 'get_travel_time', 'get_weather', 'compute_cost', 'validate_plan']);
   const argumentsOf = Object.fromEntries(TOOL_NAMES.map((name) => {
