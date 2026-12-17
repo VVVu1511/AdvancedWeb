@@ -21,13 +21,15 @@ async function startProxy() {
 }
 
 const call = { task: 'score', system: 'system text', prompt: 'prompt text', schema: { type: 'object', additionalProperties: false, properties: {} } };
+// The proxy refuses every connection; no retry, so each name makes one CONNECT.
+const noRetry = { retries: 0, delayMs: 0, maxDelayMs: 0 };
 const baseEnv = { GEMINI_API_KEY: 'test-key-not-real', GEMINI_BASE_URL: 'https://gemini.invalid' };
 
 test('with HTTPS_PROXY set, the Gemini call goes through that proxy to the model host', async () => {
   for (const name of ['HTTPS_PROXY', 'https_proxy', 'HTTP_PROXY']) {
     const proxy = await startProxy();
     try {
-      await assert.rejects(createGeminiModel({ env: { ...baseEnv, [name]: proxy.url } }).generate(call));
+      await assert.rejects(createGeminiModel({ retry: noRetry, env: { ...baseEnv, [name]: proxy.url } }).generate(call));
       assert.deepEqual(proxy.connects, ['gemini.invalid:443'], name);
     } finally {
       await proxy.close();
@@ -38,7 +40,7 @@ test('with HTTPS_PROXY set, the Gemini call goes through that proxy to the model
 test('NO_PROXY keeps the model host off the proxy', async () => {
   const proxy = await startProxy();
   try {
-    await assert.rejects(createGeminiModel({ env: { ...baseEnv, HTTPS_PROXY: proxy.url, NO_PROXY: 'gemini.invalid' } }).generate(call));
+    await assert.rejects(createGeminiModel({ retry: noRetry, env: { ...baseEnv, HTTPS_PROXY: proxy.url, NO_PROXY: 'gemini.invalid' } }).generate(call));
     assert.deepEqual(proxy.connects, []);
   } finally {
     await proxy.close();

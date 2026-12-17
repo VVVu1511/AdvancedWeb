@@ -17,6 +17,18 @@ import { proxiedFetch, proxyFrom } from './claude-model.mjs';
 export const GEMINI_HOST = 'generativelanguage.googleapis.com';
 export const DEFAULT_GEMINI_MODEL = 'gemini-2.5-flash';
 const MAX_OUTPUT_TOKENS = 16_000;
+// A busy API (503, 500, 502, 504, 429) or a dropped connection is tried again
+// after a wait that doubles, or the Retry-After the API names (at most 30 s);
+// the agent's time limit still ends everything through the signal. A wrong
+// request or a bad key (400, 401, 403, 404) is not retried.
+export const GEMINI_RETRY = Object.freeze({ retries: 3, delayMs: 2_000, maxDelayMs: 30_000 });
+const TRANSIENT = new Set([429, 500, 502, 503, 504]);
+const sleepFor = (ms, signal) => new Promise((resolve, reject) => {
+  if (signal?.aborted) { reject(signal.reason ?? new Error('aborted')); return; }
+  const timer = setTimeout(resolve, ms);
+  signal?.addEventListener('abort', () => { clearTimeout(timer); reject(signal.reason ?? new Error('aborted')); }, { once: true });
+});
+
 const REFUSAL_REASONS = new Set(['SAFETY', 'PROHIBITED_CONTENT', 'BLOCKLIST', 'SPII', 'RECITATION', 'IMAGE_SAFETY']);
 
 function keyFrom(env) {
@@ -26,7 +38,7 @@ function keyFrom(env) {
 
 const withoutKey = (text, key) => (key ? String(text).split(key).join('[key]') : String(text));
 
-export function createGeminiModel({ fetch: injected, model = DEFAULT_GEMINI_MODEL, env = process.env } = {}) {
+export function createGeminiModel({ fetch: injected, model = DEFAULT_GEMINI_MODEL, env = process.env, retry = GEMINI_RETRY, sleep = sleepFor } = {}) {
   let fetchPromise = injected ? Promise.resolve(injected) : null;
 
   return Object.freeze({
@@ -37,7 +49,8 @@ export function createGeminiModel({ fetch: injected, model = DEFAULT_GEMINI_MODE
       fetchPromise ??= Promise.resolve(proxyFrom(env) ? proxiedFetch(env) : globalThis.fetch);
       const send = await fetchPromise;
       const base = (env.GEMINI_BASE_URL?.trim() || `https://${GEMINI_HOST}`).replace(/\/+$/, '');
-      const response = await send(`${base}/v1beta/models/${encodeURIComponent(model)}:generateContent`, {
+      const url = `${base}/v1beta/models/${encodeURIComponent(model)}:generateContent`;
+      const init = {
         method: 'POST',
         headers: { 'content-type': 'application/json', 'x-goog-api-key': key },
         body: JSON.stringify({
@@ -46,9 +59,28 @@ export function createGeminiModel({ fetch: injected, model = DEFAULT_GEMINI_MODE
           generationConfig: { responseMimeType: 'application/json', responseJsonSchema: schema, maxOutputTokens: MAX_OUTPUT_TOKENS }
         }),
         signal
-      });
-
-      const raw = await response.text();
+      };
+      let response;
+      let raw;
+      for (let attempt = 0; ; attempt += 1) {
+        let failure = null;
+        try {
+          response = await send(url, init);
+          raw = await response.text();
+          if (response.ok || !TRANSIENT.has(response.status)) break;
+        } catch (error) {
+          if (signal?.aborted) throw error;
+          failure = error;
+        }
+        if (attempt >= retry.retries) {
+          if (failure) throw new Error(withoutKey(`The Gemini API could not be reached: ${failure.message}`, key));
+          break;
+        }
+        const named = failure ? Number.NaN : Number(response.headers?.get?.('retry-after'));
+        const wait = Number.isFinite(named) && named > 0 ? named * 1_000 : retry.delayMs * 2 ** attempt;
+        await sleep(Math.min(wait, retry.maxDelayMs), signal);
+        if (signal?.aborted) throw signal.reason ?? new Error('aborted');
+      }
       let reply = null;
       try { reply = JSON.parse(raw); } catch { /* not JSON */ }
       if (!response.ok) {
