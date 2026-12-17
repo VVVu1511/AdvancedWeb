@@ -15,7 +15,7 @@ Railway project `advancedweb-pa3-23127081` runs service `web` from the Dockerfil
 
 ## PA#4 redeploy
 
-Status on 15/12/2026: **not redeployed yet.** The service still runs the PA03 code. A self-attack with `scripts/attack-deployment.mjs` showed that PA03 has no interest-vocabulary check, so the two interest attacks (`interests-ignore-caps`, `interests-ask-profile`) need the PA04 code to be held. The redeploy follows the order of `TEAM_WORK_PLAN.md`: after PA#3 is submitted (15/12 22:00), after the pull requests of Thái and Vũ are merged, then once more on the exact commit that is tagged `pa4`.
+Status on 17/12/2026: **redeployed from PA04 (first deploy) at `4e14d80`**; the final deploy, from the commit tagged `pa4`, is still to do. Before that deploy (15/12/2026) the service ran the PA03 code. A self-attack with `scripts/attack-deployment.mjs` showed that PA03 has no interest-vocabulary check, so the two interest attacks (`interests-ignore-caps`, `interests-ask-profile`) need the PA04 code to be held. The redeploy follows the order of `TEAM_WORK_PLAN.md`: after PA#3 is submitted (15/12 22:00), after the pull requests of Thái and Vũ are merged, then once more on the exact commit that is tagged `pa4`.
 
 Same URL, same project, same service, same volume `/data`, same four test accounts and the same sealed `ANTHROPIC_API_KEY`: the attackers and the lecturer use the URL of PA#3. Nothing in the runtime configuration below changes; `PA04/` keeps the PA#3 routes, session cookie name and environment variable names (`PA3_*`) on purpose.
 
@@ -43,7 +43,7 @@ The script writes `attack-<time>.json` and `.txt` with a timestamp; every attack
 
 | Deploy | Commit | When | Self-attack output | Result |
 |---|---|---|---|---|
-| First PA#4 deploy | _fill in_ | _fill in_ | `evidence/deploy-attacks/…` | _fill in_ |
+| First PA#4 deploy | `4e14d80` (`PA04-Linh`, merged with `main` at `c67c02c`) | 17/12/2026 01:20–01:21 UTC | `evidence/deploy-attacks/attack-2026-12-17T01-20-52-919Z.{json,txt}` | `/healthz` 200 after the build, logs show `ai-travel-planner-pa4`; 28 requests, 17 held, 0 broke, 0 skipped; both interest attacks refused with `unknown-interest` (the PA03 code had answered `invalid-plan-request`, for length only); no model call; `--live` not run, by the owner's choice |
 | Final: the `pa4` tag | _fill in_ | _fill in_ | `evidence/deploy-attacks/…` | _fill in_ |
 
 The state survives a redeploy because it lives on `/data`; the demo group (four members, 4,000,000 VND total, 1,000,000 VND each) is kept by `seedTestGroup`, which refuses to start if the stored group does not match the four accounts.
