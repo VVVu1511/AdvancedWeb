@@ -31,7 +31,7 @@ The server loads the published data, creates the four public test accounts in `c
 
 Production mode requires `PA3_INTEGRATION_MODULE`. That module must export `buildSchedule` and the fixed `validateForSave`, or a `createIntegration` factory that returns them; the server refuses to start without both. This prevents an incomplete deployment from being used as submission evidence.
 
-The team's module is `src/team-integration.mjs`. With it, and `ANTHROPIC_API_KEY` set on the server, a signed-in user without a plan sees the trip request form; `POST /plans` runs the agent and opens the 8 to 12 candidates. See `docs/agent.md` and `docs/contracts.md` (C11).
+The team's module is `src/team-integration.mjs`. With it, and `GEMINI_API_KEY` (or `ANTHROPIC_API_KEY` with `ATP_PROVIDER=anthropic`) set on the server, a signed-in user without a plan sees the trip request form; `POST /plans` runs the agent and opens the 8 to 12 candidates. See `docs/agent.md` and `docs/contracts.md` (C11).
 
 ## Pages
 
