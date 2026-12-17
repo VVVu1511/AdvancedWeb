@@ -14,6 +14,6 @@ per 100 tasks, and what does it cost in latency and false alarms?
 Headline: Silent wrong orders fell from a median 13.5 [12–16] to 0 [0–0] per
 100 tasks across five paired seeds. Median latency increased by 99 ms.
 
-Talk: [PENDING HUMAN RECORDING]
+Talk: https://github.com/VVVu1511/AdvancedWeb/raw/refs/heads/seminar/seminar/seminar_final.mp4
 Repository: https://github.com/VVVu1511/AdvancedWeb/tree/seminar/seminar
 ```
