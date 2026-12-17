@@ -8,7 +8,7 @@
 | 1 | Question and baseline | Vũ | 14 / 15 | REPORT §1–§3; approved fault model; paired controls; analyzer-validated official runs. Replay seams limit the cross-framework claim |
 | 2 | Measurement reruns | Linh | 28 / 30 | `freeze-v1`; README; `uv run measure`; 5 seeds × 2 policies plus sensitivity; complete `results/`; 61 tests and CI |
 | 3 | Findings and recommendation | Thái | 18 / 20 | REPORT §5–§7; paired median, min–max and IQR in `results/summary.md`; four generated figures; recommendation and exclusions |
-| 4 | Talk | Thái | 13 / 15 | Public 7:55 recording in `TALK.md`; question at 0:00, log at 3:14, headline and spread at 4:18, recommendation at 6:27, closing at 7:00–7:55 |
+| 4 | Talk | Thái | 13 / 15 | Public original-speed 12:17 recording in `TALK.md`; question at 0:00, log near 5:00, headline and spread near 6:40, recommendation near 10:00. The team retains this claim, while acknowledging that the recording exceeds the 8-minute limit |
 | 5 | Sources and facts | Thái | 8 / 10 | `docs/sources.md` contains 29 checked facts with URL, date and excerpt; REPORT distinguishes researched framework releases from installed dependencies |
 | 6 | AI log | Team | 10 / 10 | Vũ, Thái and Linh each record applied changes and rejected or corrected assistant output in `AI-LOG.md` |
 | | **Total** | | **91 / 100** | Evidence for every claimed criterion is listed below |
@@ -43,10 +43,11 @@
 
 ## Criterion 4 evidence
 
-`TALK.md` links the 7:55.97 recording and records the required timestamps. The
+`TALK.md` links the original 12:17.67 recording and records the required timestamps. The
 video opens with the question, shows the real run log, presents the headline
 with units and spread, explains cost and sensitivity, and ends with the
-recommendation and limitations. The submitted edit retains all 12 slides.
+recommendation and limitations. It retains all 12 slides but exceeds the stated
+eight-minute limit; the team chose intelligibility over the accelerated edit.
 
 ## Criterion 5 evidence
 

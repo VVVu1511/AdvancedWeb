@@ -2,9 +2,9 @@
 
 Recording: https://github.com/VVVu1511/AdvancedWeb/raw/refs/heads/seminar/seminar/seminar_final.mp4
 
-Duration: **7:55.97** at 1280×720, with audio. The submission edit uniformly
-accelerates the original 12:17 recording by 1.55× so the complete 12-slide talk
-fits the eight-minute limit without removing a section.
+Duration: **12:17.67** at 1280×720, with audio. This is the original recording
+at normal playback speed. It is easier to understand than the accelerated edit,
+but it exceeds the brief's eight-minute limit.
 
 ## Timed script (7:30 plus 0:30 buffer)
 
@@ -43,11 +43,11 @@ Spoken in Vietnamese. Each number comes from `results/summary.md` or
 ## Recording evidence
 
 - Question and measurement units: 0:00.
-- Baseline versus change: about 1:37.
-- Architecture and fault model: about 2:09–2:42.
-- Real event log: about 3:14.
-- Headline with unit and spread: about 4:18.
-- Cost: about 4:50.
-- Sensitivity: about 5:23.
-- Recommendation: about 6:27.
-- Limits and closing: about 7:00–7:55.
+- Baseline versus change: about 2:30.
+- Architecture and fault model: about 3:20–4:10.
+- Real event log: about 5:00.
+- Headline with unit and spread: about 6:40.
+- Cost: about 7:30.
+- Sensitivity: about 8:20.
+- Recommendation: about 10:00.
+- Limits and closing: about 10:50–12:17.

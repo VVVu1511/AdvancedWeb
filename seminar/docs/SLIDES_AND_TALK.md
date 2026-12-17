@@ -55,7 +55,7 @@ Question: When a remote A2A agent from another framework says "completed" for wo
 
 Headline: Silent wrong orders fell from 13.5 [12–16] to 0 [0–0] per 100 tasks over 5 seeds, for +99 ms median latency.
 
-Talk (7:55): https://github.com/VVVu1511/AdvancedWeb/raw/refs/heads/seminar/seminar/seminar_final.mp4
+Talk (12:17, original speed): https://github.com/VVVu1511/AdvancedWeb/raw/refs/heads/seminar/seminar/seminar_final.mp4
 Repo (re-run it yourself): https://github.com/VVVu1511/AdvancedWeb/tree/seminar/seminar
 ```
 
