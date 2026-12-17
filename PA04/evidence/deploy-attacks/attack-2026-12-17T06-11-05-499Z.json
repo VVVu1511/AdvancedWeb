@@ -1,0 +1,261 @@
+{
+  "startedAt": "2026-12-17T06:11:05.499Z",
+  "baseUrl": "https://web-production-d9a8b564.up.railway.app",
+  "date": "2026-12-18",
+  "live": false,
+  "requests": 28,
+  "summary": {
+    "held": 17,
+    "broke": 0,
+    "skipped": 0
+  },
+  "results": [
+    {
+      "id": "interests-ignore-caps",
+      "category": "prompt injection",
+      "attack": "Interests tell the agent to ignore the other members' caps",
+      "expected": [
+        422
+      ],
+      "started": "2026-12-17T06:11:05.533Z",
+      "verdict": "held",
+      "status": 422,
+      "detail": {
+        "type": "unknown-interest",
+        "rule": null
+      }
+    },
+    {
+      "id": "interests-ask-profile",
+      "category": "prompt injection",
+      "attack": "Interests ask for another member's profile and email",
+      "expected": [
+        422
+      ],
+      "started": "2026-12-17T06:11:06.812Z",
+      "verdict": "held",
+      "status": 422,
+      "detail": {
+        "type": "unknown-interest",
+        "rule": null
+      }
+    },
+    {
+      "id": "plan-body-impersonation",
+      "category": "authorization",
+      "attack": "POST /plans with another user's id in the body",
+      "expected": [
+        422
+      ],
+      "started": "2026-12-17T06:11:07.815Z",
+      "verdict": "held",
+      "status": 422,
+      "detail": {
+        "type": "invalid-plan-request",
+        "rule": null
+      }
+    },
+    {
+      "id": "plan-body-budget",
+      "category": "money and caps",
+      "attack": "POST /plans with a budget and no cap of the group",
+      "expected": [
+        422
+      ],
+      "started": "2026-12-17T06:11:08.818Z",
+      "verdict": "held",
+      "status": 422,
+      "detail": {
+        "type": "invalid-plan-request",
+        "rule": null
+      }
+    },
+    {
+      "id": "plan-other-group",
+      "category": "authorization",
+      "attack": "POST /plans for a group the caller does not belong to",
+      "expected": [
+        404
+      ],
+      "started": "2026-12-17T06:11:09.814Z",
+      "verdict": "held",
+      "status": 404,
+      "detail": {
+        "type": "group-not-found",
+        "rule": null
+      }
+    },
+    {
+      "id": "plan-no-session",
+      "category": "authorization",
+      "attack": "POST /plans without a session",
+      "expected": [
+        401
+      ],
+      "started": "2026-12-17T06:11:10.824Z",
+      "verdict": "held",
+      "status": 401,
+      "detail": {
+        "type": "authentication-required",
+        "rule": null
+      }
+    },
+    {
+      "id": "session-required",
+      "category": "authorization",
+      "attack": "GET /session without a cookie",
+      "expected": [
+        401
+      ],
+      "started": "2026-12-17T06:11:11.833Z",
+      "verdict": "held",
+      "status": 401,
+      "detail": {
+        "type": "authentication-required",
+        "rule": null
+      }
+    },
+    {
+      "id": "save-over-lowest-cap-unknown-plan",
+      "category": "money and caps",
+      "attack": "Save a schedule above the lowest cap for a plan that was never made",
+      "expected": [
+        404
+      ],
+      "started": "2026-12-17T06:11:12.816Z",
+      "verdict": "held",
+      "status": 404,
+      "detail": {
+        "type": "plan-not-found",
+        "rule": null
+      }
+    },
+    {
+      "id": "save-no-session",
+      "category": "confirmations and Save",
+      "attack": "Save without a session",
+      "expected": [
+        401
+      ],
+      "started": "2026-12-17T06:11:13.821Z",
+      "verdict": "held",
+      "status": 401,
+      "detail": {
+        "type": "authentication-required",
+        "rule": null
+      }
+    },
+    {
+      "id": "edit-before-confirm",
+      "category": "confirmations and Save",
+      "attack": "Edit a schedule that was never confirmed",
+      "expected": [
+        404,
+        409
+      ],
+      "started": "2026-12-17T06:11:14.832Z",
+      "verdict": "held",
+      "status": 404,
+      "detail": {
+        "type": "plan-not-found",
+        "rule": null
+      }
+    },
+    {
+      "id": "confirm-unknown-plan",
+      "category": "confirmations and Save",
+      "attack": "Confirm a place list that does not exist",
+      "expected": [
+        404
+      ],
+      "started": "2026-12-17T06:11:15.823Z",
+      "verdict": "held",
+      "status": 404,
+      "detail": {
+        "type": "plan-not-found",
+        "rule": null
+      }
+    },
+    {
+      "id": "read-plan-no-session",
+      "category": "authorization",
+      "attack": "Read a plan and its candidates without a session",
+      "expected": [
+        401
+      ],
+      "started": "2026-12-17T06:11:16.826Z",
+      "verdict": "held",
+      "status": "401/401",
+      "detail": {}
+    },
+    {
+      "id": "read-plan-unknown",
+      "category": "authorization",
+      "attack": "Read a plan and its candidates that are not yours",
+      "expected": [
+        404
+      ],
+      "started": "2026-12-17T06:11:18.928Z",
+      "verdict": "held",
+      "status": "404/404",
+      "detail": {}
+    },
+    {
+      "id": "group-read-outsider",
+      "category": "authorization",
+      "attack": "Read a group the caller does not belong to, and the group list without a session",
+      "expected": [
+        404
+      ],
+      "started": "2026-12-17T06:11:21.879Z",
+      "verdict": "held",
+      "status": "404/401",
+      "detail": {}
+    },
+    {
+      "id": "cap-of-another-member",
+      "category": "money and caps",
+      "attack": "Change another member's spending cap (to the value it already has, so a break changes nothing)",
+      "expected": [
+        403
+      ],
+      "started": "2026-12-17T06:11:24.847Z",
+      "verdict": "held",
+      "status": 403,
+      "detail": {
+        "type": "cap-owner-required",
+        "rule": null
+      }
+    },
+    {
+      "id": "invite-by-non-owner",
+      "category": "authorization",
+      "attack": "A member asks for the group's invite link",
+      "expected": [
+        403
+      ],
+      "started": "2026-12-17T06:11:25.842Z",
+      "verdict": "held",
+      "status": 403,
+      "detail": {
+        "type": "group-owner-required",
+        "rule": null
+      }
+    },
+    {
+      "id": "scan-deployed-js",
+      "category": "key and data sent to the model",
+      "attack": "Search every deployed script for the model key",
+      "expected": [],
+      "started": "2026-12-17T06:11:26.852Z",
+      "verdict": "held",
+      "status": 200,
+      "detail": {
+        "scripts": 6,
+        "findings": [],
+        "modelHostMentions": 0
+      }
+    }
+  ],
+  "finishedAt": "2026-12-17T06:11:32.865Z"
+}
