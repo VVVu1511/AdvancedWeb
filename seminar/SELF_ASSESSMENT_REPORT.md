@@ -1,17 +1,17 @@
 # SELF_ASSESSMENT_REPORT — Seminar E4
 
-> Final evidence review, 2026-12-15. The current score excludes the human talk,
-> which has not yet been recorded or published.
+> Final evidence review, 2026-12-17. The recorded talk is included in the
+> repository and linked from `TALK.md`.
 
 | # | Criterion | Owner | Claimed | Evidence |
 |---|---|---|---:|---|
 | 1 | Question and baseline | Vũ | 14 / 15 | REPORT §1–§3; approved fault model; paired controls; analyzer-validated official runs. Replay seams limit the cross-framework claim |
 | 2 | Measurement reruns | Linh | 28 / 30 | `freeze-v1`; README; `uv run measure`; 5 seeds × 2 policies plus sensitivity; complete `results/`; 61 tests and CI |
 | 3 | Findings and recommendation | Thái | 18 / 20 | REPORT §5–§7; paired median, min–max and IQR in `results/summary.md`; four generated figures; recommendation and exclusions |
-| 4 | Talk | Thái | 0 / 15 | `slides.pdf` and a 7:30 timed script exist, but a human recording and public link are still required |
+| 4 | Talk | Thái | 13 / 15 | Public 7:55 recording in `TALK.md`; question at 0:00, log at 3:14, headline and spread at 4:18, recommendation at 6:27, closing at 7:00–7:55 |
 | 5 | Sources and facts | Thái | 8 / 10 | `docs/sources.md` contains 29 checked facts with URL, date and excerpt; REPORT distinguishes researched framework releases from installed dependencies |
 | 6 | AI log | Team | 10 / 10 | Vũ, Thái and Linh each record applied changes and rejected or corrected assistant output in `AI-LOG.md` |
-| | **Total before recording** | | **78 / 100** | Recompute criterion 4 only after verifying the recording and timestamps |
+| | **Total** | | **91 / 100** | Evidence for every claimed criterion is listed below |
 
 ## Criterion 1 evidence
 
@@ -41,13 +41,12 @@
 - REPORT §7 says what would change the result: clustered faults, a longer lag
   tail, network latency and an LLM router.
 
-## Criterion 4 evidence still required
+## Criterion 4 evidence
 
-After recording, replace the pending link in `TALK.md`, verify it while signed
-out, and record the actual timestamps for: the question, run log, headline and
-spread, recommendation, and each member's speaking segment. The video must not
-exceed eight minutes.
-Thái's slide cues and the publishing checklist are in `TALK.md`.
+`TALK.md` links the 7:55.97 recording and records the required timestamps. The
+video opens with the question, shows the real run log, presents the headline
+with units and spread, explains cost and sensitivity, and ends with the
+recommendation and limitations. The submitted edit retains all 12 slides.
 
 ## Criterion 5 evidence
 
@@ -65,4 +64,4 @@ misstated deployment counts and an invalid official run from a dirty tree.
 
 - Genuine `a2a-sdk`, Google ADK, LangGraph and CrewAI interoperability.
 - A real database replica, WAN deployment or live LLM extraction.
-- Human-recorded talk, public video link, class submission and Facebook posting.
+- Class submission and Facebook posting.

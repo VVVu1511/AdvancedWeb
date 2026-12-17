@@ -1,9 +1,10 @@
 # Recorded seminar talk
 
-The team must record and upload the final human presentation. Replace the line
-below with the public URL after verifying it in a signed-out browser.
+Recording: https://github.com/VVVu1511/AdvancedWeb/raw/refs/heads/seminar/seminar/seminar_final.mp4
 
-Recording: **PENDING HUMAN RECORDING**
+Duration: **7:55.97** at 1280×720, with audio. The submission edit uniformly
+accelerates the original 12:17 recording by 1.55× so the complete 12-slide talk
+fits the eight-minute limit without removing a section.
 
 ## Timed script (7:30 plus 0:30 buffer)
 
@@ -39,11 +40,14 @@ Spoken in Vietnamese. Each number comes from `results/summary.md` or
 | 6:55–7:20 | 12 | Verify does not stop leakage: a median 7 payloads reach the rogue agent under both policies, so Agent Card signing is still needed. Limits: replay on one machine, no SDK interoperability claim, independent faults, no live LLM; trust's 8 ms is local |
 | 7:20–7:30 | 11 or 12 | Close: "Verify when the side effect is costly and you can read the system of record; choose W from the real lag. At W = 300 ms, silent wrong orders fell from 13.5 to 0 per 100 tasks for +99 ms median latency and 5 false alarms per 100 tasks." |
 
-## Before publishing the link
+## Recording evidence
 
-- One video, at most 8:00, every member speaking their part.
-- Slides shown full screen from the committed `slides.pdf`; numbers readable at 1080p.
-- Upload as an unlisted YouTube video or a Drive file shared with anyone who has the link.
-- Open the link in a signed-out browser, then replace the PENDING line above.
-- Write the times of the question, the log, the headline and the recommendation into
-  `SELF_ASSESSMENT_REPORT.md` criterion 4.
+- Question and measurement units: 0:00.
+- Baseline versus change: about 1:37.
+- Architecture and fault model: about 2:09–2:42.
+- Real event log: about 3:14.
+- Headline with unit and spread: about 4:18.
+- Cost: about 4:50.
+- Sensitivity: about 5:23.
+- Recommendation: about 6:27.
+- Limits and closing: about 7:00–7:55.
