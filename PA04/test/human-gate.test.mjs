@@ -40,7 +40,7 @@ function candidates() {
   }));
 }
 
-async function withApp(assertion) {
+async function withApp(assertion, extra = {}) {
   const groups = new GroupStore();
   const { id: groupId, inviteToken } = groups.create({ ownerId: 'linh', totalCapVnd: 3_000_000 });
   groups.join(inviteToken, 'thai');
@@ -67,7 +67,8 @@ async function withApp(assertion) {
       build.calls += 1;
       return { schedule: { stops: [free] }, run: { toolCalls: 9, repairRounds: 0, elapsedMs: 1_200, limitHit: null } };
     },
-    secureCookies: false
+    secureCookies: false,
+    ...extra
   });
   const server = createHttpServer(application.app, { authenticate: application.authenticate });
   await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
@@ -219,3 +220,14 @@ test('the agent has no tool that writes, shares or pays: seven read-only tools, 
   assert.ok(TOOL_NAMES.every((name) => !/save|share|write|update|delete|create|send|pay|book|buy|confirm|invite|set_/i.test(name)));
   for (const name of TOOL_NAMES) assert.match(name, /^(get|search|compute|validate)_/, `${name} only reads or computes`);
 });
+
+// Two layers hold the lowest cap at Save: the API adds up the schedule itself,
+// and the backend validator checks the same cap again. A test with the real
+// validator cannot tell which one refused, so here the validator is replaced
+// by one that accepts everything: the API's own check must still refuse.
+test('Save checks the lowest cap in the API itself, even when the backend validator accepts everything', async () => withApp(async ({ call, sharedPlans }) => {
+  const save = await call('POST', '/plans/plan-schedule/save', 'linh', { stops: [overLowestCap] });
+  assert.equal(save.status, 422);
+  assert.equal(await rule(save), 'spending');
+  assert.equal(sharedPlans.size, 0);
+}, { validateForSave: async () => [] }));

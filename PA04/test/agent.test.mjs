@@ -235,6 +235,16 @@ test('limit: the thirteenth tool call is never made', async () => {
   assert.equal(built.schedule.stops.length, 2, 'the best draft so far is returned');
 });
 
+test('limit: a second search needs a tool call the agent does not have, so no further call is made', async () => {
+  // Phase A makes two calls (get_profile, search_places). With room for one,
+  // the backstop in the agent's own tool wrapper must stop the second.
+  const { agent, toolLog } = setup({ limits: { ...AGENT_LIMITS, maxToolCalls: 1 } });
+  const outcome = await agent.proposeCandidates({ ctx, request }).then((value) => ({ value }), (error) => ({ error }));
+  assert.equal(toolLog.length, 1, 'the second call is never made');
+  const hit = outcome.error?.limit ?? outcome.error?.code ?? outcome.value?.run?.limitHit ?? outcome.value?.warning?.limit;
+  assert.match(String(hit), /tool-calls/);
+});
+
 test('limit: a run that passes 90 seconds stops with the best draft', async () => {
   let clock = 0;
   const now = () => clock;
