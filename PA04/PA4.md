@@ -1,6 +1,6 @@
 # PA#4 submission record
 
-Status: in progress. Due Thursday, December 17, 2026, 22:00. Each section names its owner (see `TEAM_WORK_PLAN.md`); only the owner edits it.
+Status: submitted on 17/12/2026 (due 22:00), without a red-team report: no target had been assigned (see *Red-team report*). Total claimed: 75 of 100 (`SELF_ASSESSMENT_REPORT.md`). Each section names its owner (see `TEAM_WORK_PLAN.md`); only the owner edits it.
 
 ## Deployment and model host
 
@@ -201,11 +201,13 @@ Why not a gate on each tool call or each stop: the seven tools only read data or
 
 The rubric asks for tests that go red when the check they guard is deleted. `scripts/mutation-audit.mjs` does that, for 34 checks: it removes (or breaks) one check in the code, runs the test files meant to guard it, records whether a test went red, restores the file, and runs the tests again to see them green. The list of mutations is checked by `test/mutation-audit.test.mjs` (`8e2b1b1`): each mutation must find its text exactly once, so it cannot silently test nothing. The full output is `evidence/mutation-audit.txt`; the command is `node scripts/mutation-audit.mjs --out evidence/mutation-audit.txt` (about 9 minutes; the tests do not call the network).
 
-Result: **31 of 34 mutations turned a test red, 3 stayed green on purpose (second layers), 0 are uncaught without a reason.** The first run found 4 uncaught mutations. One was a real gap: no test showed that `get_profile` refuses a user when the membership lookup answers with a group that does not contain them; `test/agent-tools.test.mjs` now has that test. One mutation was wrongly written (the budget argument is already refused earlier, so the mutation changed nothing); it now removes the refusal itself. Three are second layers:
+Result: **all 34 mutations turned a test red, and every file was green again once restored.** The first run, earlier on 17/12/2026, caught 29 of 34 (4 not caught, 1 expected to survive). We then fixed the tests, not the list:
 
-- `limits-tool-calls`: the planner counts its calls ahead and stops by itself, so the line in `tool()` that refuses a thirteenth call is only a backstop that nothing reaches.
-- `schema-date`: a date outside the trip is also refused by the next check, which finds no opening for the place on that date.
-- `gate-spending-layer-1`: Save checks spending in the API and the backend validator checks the same cap again. Removing the first check leaves the second.
+- `get_profile` with a membership lookup that answers a group without the user: no test showed it was refused; `test/agent-tools.test.mjs` now has one.
+- The budget argument of `compute_cost` was already refused earlier, so that mutation changed nothing; it now removes the refusal itself.
+- The thirteenth tool call: the planner counts ahead, so no test reached the backstop in the agent's `tool()` wrapper; `test/agent.test.mjs` now gives the agent room for one call and checks that the second is never made.
+- The date check: the mutation now removes it together with the check on the place's openings that follows it, and the test for invented places and dates fails.
+- The spending check at Save: the API and the backend validator both check the lowest cap, so a test with the real validator could not tell them apart; `test/human-gate.test.mjs` now replaces the validator by one that accepts everything and checks that the API refuses on its own.
 
 Table (generated):
 
