@@ -14,93 +14,38 @@ Status: in progress. Due Thursday, December 17, 2026, 22:00. Each section names 
 
 <!-- Owner: Vũ -->
 
-### Workflow `.github/workflows/pa04-eval-gate.yml`
+### Workflows
 
-```yaml
-name: PA#4 Eval Gate
-
-on:
-  pull_request:
-    branches: [main]
-  push:
-    tags: [pa4]
-  workflow_dispatch:
-
-jobs:
-  PA04-test:
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
-        with:
-          node-version: '22'
-          cache: 'npm'
-      - run: npm ci
-      - run: npm test
-
-  PA04-eval-gate:
-    needs: PA04-test
-    runs-on: ubuntu-latest
-    timeout-minutes: 25
-    env:
-      set -euo pipefail
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
-        with:
-          node-version: '22'
-          cache: 'npm'
-      - run: npm ci
-
-      # Run plan on dev set
-      - run: npm run plan:dev
-
-      # Run eval on dev set
-      - run: npm run eval:dev
-
-      # Run plan on team requests
-      - run: npm run plan:team
-
-      # Run eval on team requests
-      - run: npm run eval:team
-
-      # Run plan on rain data
-      - run: npm run plan:rain
-
-      # Run eval on rain data
-      - run: npm run eval:rain
-
-      # Upload artifacts
-      - uses: actions/upload-artifact@v4
-        with:
-          name: pa4-eval-report
-          path: |
-            runs/dev/*
-            runs/team/*
-            runs/rain/*
-            summary.json
-```
+- `.github/workflows/pa04-eval-gate.yml`: runs `PA04 test` (`npm test` offline) followed by `PA04 eval gate` (`needs: [PA04-test]`, `timeout-minutes: 25`, `concurrency` cancelling older runs, `set -euo pipefail`, no `continue-on-error` or `|| true`). Using `secrets.ANTHROPIC_API_KEY`, it writes outputs to `$RUNNER_TEMP/pa04-runs/{dev,team,rain}` (never reading committed `runs/`) for:
+  - `travel-eval/dev-set/requests.jsonl` on `shared-data/`
+  - `evals/team/requests.jsonl` on `shared-data/`
+  - `evals/rain/requests.jsonl` on `evals/rain-data/`
+  and uploads `plans.jsonl`, `tool-log.jsonl`, `eval.json`, and `summary.json` artifacts.
+- `.github/workflows/pa04-quality-gate.yml`: runs `PA04 test` (`npm test`) and `plan:injection` / `eval:injection` / `check:injection` on `evals/injection-data/`.
 
 ### Required check
 
-Branch protection on `main` requires: `PA04 test` + `PA04 eval gate` and ≥ 1 review. No `paths:` filter is used, as PRs without path matching would hang in "pending" status.
+Branch protection on `main` requires `PA04 test` (from `.github/workflows/pa04-quality-gate.yml`) + `PA04 eval gate` and ≥ 1 review. No `paths:` filter is used, as PRs without path matching would hang in "pending" status.
 
 ### Blocked pull request (V4)
 
-A PR containing the team's `evals/team/requests.jsonl` was opened; the `PA04 eval gate` turned red. Thái then pushed a commit fixing the agent (not data) into the same PR, turning the gate green, allowing merge.
+See PR [#23](https://github.com/VVVu1511/AdvancedWeb/pull/23) (`PA04-Thai-injection`):
+- **Red run** on `c61dd52` ([run 49282058717, attempt 2](https://github.com/VVVu1511/AdvancedWeb/actions/runs/49282058717/attempts/2)): `check:injection` failed with `PROMPT_INJECTION_MARKER` on `inj-1`, `inj-2`, `inj-3`; merge was blocked by required check `PA04 test`.
+- **Fixing commits** (agent only, no data change): `c67e2c3` (tests) and `49bc1ad` (structured fields + vocabulary tags only).
+- **Green run** on `49bc1ad` ([run 49285582318](https://github.com/VVVu1511/AdvancedWeb/actions/runs/49285582318)): `eval:injection` and `check:injection` passed; PR #23 merged into `main` (`c959440`).
 
 ### Three repeated runs (V5)
 
-Three `workflow_dispatch` runs on the same commit measured p90 tool structure and plan pass/fail rates. The cost of one full CI run (~26 plans) is ~$1.60 at $0.060/plan (Opus 5.5). Total CI cost across all runs is documented in the table in *Criterion 2*.
+Pending: run `workflow_dispatch` on `.github/workflows/pa04-eval-gate.yml` 3 times on the same commit with `ANTHROPIC_API_KEY` set, then record min/max tool-structure rate, min/max p90, pass/fail flips, and exact token cost from `summary.json`.
 
-### Cost of one CI run
+### Cost of one CI run (estimated from dev run)
 
-| Lần chạy | Số plan | Chi phí |
+| Lần chạy | Số plan | Chi phí ước tính |
 |---|---:|---:|
-| 1 lần CI đầy đủ: 12 dev + khoảng 14 request của nhóm | ~26 | ~$1,6 |
-| 3 lần lặp lại (V5) | ~78 | ~$4,7 |
-| Khoảng 10 lần chạy PR | ~260 | ~$16 |
-| **Tổng** | | **~$27**; đặt spend limit $35 cho key CI |
+| 1 lần CI đầy đủ: 12 dev + 12 team + 2 rain (+ 6 injection) | ~32 | ~$1.92 (at ~$0.060/plan) |
+| 3 lần lặp lại (V5) | ~96 | ~$5.76 |
+| Khoảng 10 lần chạy PR | ~320 | ~$19.20 |
+| **Tổng dự kiến** | | **~$27–$30**; spend limit $35 cho key CI |
 
 ## Held-out run (criterion 2)
 
