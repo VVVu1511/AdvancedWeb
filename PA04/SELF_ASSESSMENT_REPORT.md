@@ -15,7 +15,7 @@ Draft. Owner: Linh (L6). Every claimed mark needs an evidence line: a file, a co
 ## What we did not manage
 
 - The deployment runs the PA04 code from an intermediate commit (`fcb252c`), not from the `pa4` tag. The self-attack is evidence for criteria 3 and 4 only for that commit; the run on the final commit is still to do.
-- The agent moved from Claude to Gemini on 17/12/2026 because the Anthropic account had no credit. The dev-set numbers (117 of 117, p90 15.8 s, $0.060 a plan) were measured with Claude; the only Gemini numbers are six injection requests. A full dev run on Gemini is still to do, and criterion 2 claims what dev runs suggest.
+- The agent moved from Claude to Gemini on 17/12/2026 because the Anthropic account had no credit. The PA#3 dev numbers (117 of 117, p90 15.8 s, $0.060 a plan) were measured with Claude. The one full dev run with Gemini (17/12/2026) passed `eval.mjs`: 114 of 114 tool calls with the correct structure, p90 5.0 s, 0 violations, 12 of 12 plans scored by the model. It is one run, on the free tier, with no price per plan, and criterion 2 claims only what dev runs suggest.
 - The first self-attack run overstated the result (both interest attacks looked held because of the 40-character limit); we corrected the script and did not keep that run's output (`877cf2f`).
 - The red-team target was not assigned when this was written; `docs/red-team/drafts/linh.md` has attacks and no observations.
 - Deleting the spending check in `src/confirmation-api.mjs` does not fail a test, because the backend validator checks the same cap again; we say so in `PA4.md` instead of claiming a test for each layer.
