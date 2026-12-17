@@ -43,7 +43,7 @@ function noProxyFrom(env) {
   return values.join(',');
 }
 
-async function proxiedFetch(env) {
+export async function proxiedFetch(env) {
   const { EnvHttpProxyAgent, fetch } = await import('undici');
   const pick = (upper) => {
     for (const name of [upper, upper.toLowerCase()]) {

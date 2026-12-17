@@ -1,0 +1,78 @@
+import { proxiedFetch, proxyFrom } from './claude-model.mjs';
+
+// The Gemini model behind the agent: the same interface as src/claude-model.mjs
+//
+//   model.generate({ task, system, prompt, schema, signal })
+//     → { output, usage: { inputTokens, outputTokens }, model }
+//
+// It calls the Gemini API over HTTPS from the backend only. The key is read
+// from GEMINI_API_KEY (or GOOGLE_API_KEY) when the first call is made, travels
+// in the x-goog-api-key header, and is never put in a URL, a log, an error
+// message or a browser file. responseJsonSchema makes the answer JSON that
+// matches the task's schema; agent.mjs still checks every value before it is
+// used. The agent's time limit aborts the request through signal. Behind the
+// held-out run's proxy the request goes through HTTPS_PROXY, as for Claude.
+
+export const GEMINI_HOST = 'generativelanguage.googleapis.com';
+export const DEFAULT_GEMINI_MODEL = 'gemini-2.5-flash';
+const MAX_OUTPUT_TOKENS = 16_000;
+const REFUSAL_REASONS = new Set(['SAFETY', 'PROHIBITED_CONTENT', 'BLOCKLIST', 'SPII', 'RECITATION', 'IMAGE_SAFETY']);
+
+function keyFrom(env) {
+  for (const name of ['GEMINI_API_KEY', 'GOOGLE_API_KEY']) if (typeof env[name] === 'string' && env[name].trim() !== '') return env[name].trim();
+  return null;
+}
+
+const withoutKey = (text, key) => (key ? String(text).split(key).join('[key]') : String(text));
+
+export function createGeminiModel({ fetch: injected, model = DEFAULT_GEMINI_MODEL, env = process.env } = {}) {
+  let fetchPromise = injected ? Promise.resolve(injected) : null;
+
+  return Object.freeze({
+    name: model,
+    async generate({ system, prompt, schema, signal }) {
+      const key = keyFrom(env);
+      if (!key) throw new Error('GEMINI_API_KEY is not set.');
+      fetchPromise ??= Promise.resolve(proxyFrom(env) ? proxiedFetch(env) : globalThis.fetch);
+      const send = await fetchPromise;
+      const response = await send(`https://${GEMINI_HOST}/v1beta/models/${encodeURIComponent(model)}:generateContent`, {
+        method: 'POST',
+        headers: { 'content-type': 'application/json', 'x-goog-api-key': key },
+        body: JSON.stringify({
+          systemInstruction: { parts: [{ text: system }] },
+          contents: [{ role: 'user', parts: [{ text: prompt }] }],
+          generationConfig: { responseMimeType: 'application/json', responseJsonSchema: schema, maxOutputTokens: MAX_OUTPUT_TOKENS }
+        }),
+        signal
+      });
+
+      const raw = await response.text();
+      let reply = null;
+      try { reply = JSON.parse(raw); } catch { /* not JSON */ }
+      if (!response.ok) {
+        const detail = reply?.error ? `${reply.error.status ? `${reply.error.status}: ` : ''}${reply.error.message ?? ''}` : 'no error body';
+        throw new Error(withoutKey(`The Gemini API answered ${response.status}. ${detail}`.trim(), key).slice(0, 500));
+      }
+      if (!reply) throw new Error('The Gemini API answer is not valid JSON.');
+      if (reply.promptFeedback?.blockReason) throw new Error(`The model refused the request (${reply.promptFeedback.blockReason}).`);
+      const candidate = reply.candidates?.[0];
+      if (!candidate) throw new Error('The model gave no answer.');
+      if (REFUSAL_REASONS.has(candidate.finishReason)) throw new Error(`The model refused the request (${candidate.finishReason}).`);
+      if (candidate.finishReason === 'MAX_TOKENS') throw new Error('The model answer was cut off at the output token limit.');
+      const text = (candidate.content?.parts ?? []).filter((part) => !part.thought && typeof part.text === 'string').map((part) => part.text).join('');
+      if (text.trim() === '') throw new Error('The model returned no text.');
+      let output;
+      try {
+        output = JSON.parse(text);
+      } catch {
+        throw new Error('The model answer is not valid JSON.');
+      }
+      const usage = reply.usageMetadata ?? {};
+      return {
+        output,
+        usage: { inputTokens: usage.promptTokenCount ?? 0, outputTokens: (usage.candidatesTokenCount ?? 0) + (usage.thoughtsTokenCount ?? 0) },
+        model: reply.modelVersion ?? model
+      };
+    }
+  });
+}
