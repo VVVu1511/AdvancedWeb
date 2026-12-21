@@ -53,7 +53,9 @@ export async function createIntegration({ data, groups, drafts, env = process.en
     profiles,
     model: model ?? createModel({ env }),
     weather,
-    log
+    log,
+    now,
+    today: () => formatVietnamInstant(now()).slice(0, 10)
   });
   return {
     handle: service.handle,
