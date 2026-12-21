@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto';
 
-function validAmount(amount) { return Number.isInteger(amount) && amount >= 0; }
+function validAmount(amount) { return Number.isSafeInteger(amount) && amount >= 0; }
 
 export class GroupStore {
   #groups = new Map();

@@ -37,6 +37,21 @@ test('only the member whose cap changes is authorized to set it', () => {
   assert.equal(groups.view(id, 'vu').members.find((member) => member.userId === 'thai').spendingCapVnd, 300000);
 });
 
+test('an amount beyond a safe integer is refused, not silently accepted as "an integer"', () => {
+  // A live probe sent totalCapVnd: 99_999_999_999_999_999_999 to our own
+  // deployment's POST /groups and got 201: every double past 2^53 has no
+  // fractional part, so Number.isInteger alone waves it through.
+  const unsafe = 99_999_999_999_999_999_999;
+  assert.equal(Number.isInteger(unsafe), true);
+  assert.equal(Number.isSafeInteger(unsafe), false);
+  assert.throws(() => new GroupStore().create({ ownerId: 'vu', totalCapVnd: unsafe }), TypeError);
+
+  const groups = new GroupStore();
+  const { id, inviteToken } = groups.create({ ownerId: 'vu', totalCapVnd: 2000000, inviteToken: 'team-link' });
+  groups.join(inviteToken, 'thai');
+  assert.deepEqual(groups.setPersonalCap(id, 'thai', 'thai', unsafe), { ok: false, code: 'invalid-cap' });
+});
+
 test('a non-member cannot inspect or update a group', () => {
   const groups = new GroupStore();
   const { id } = groups.create({ ownerId: 'vu', totalCapVnd: 2000000 });
