@@ -31,6 +31,18 @@ function parseCookies(header = '') {
   return cookies;
 }
 
+// One IP can still send many requests, but each guess against one email now
+// costs a slot in that email's own window: PA#4's red team found a live
+// deployment with no limit at all (8 wrong passwords in a row, no delay).
+const DEFAULT_LOGIN_LIMIT = { maxAttempts: 10, windowMs: 15 * 60 * 1_000 };
+
+export class LoginRateLimitedError extends Error {
+  constructor(retryAfterSeconds) {
+    super('Too many login attempts for this email.');
+    this.retryAfterSeconds = retryAfterSeconds;
+  }
+}
+
 export class SessionStore {
   #accounts = new Map();
   #sessions = new Map();
@@ -38,14 +50,20 @@ export class SessionStore {
   #secureCookies;
   #now;
   #dummy;
+  #loginLimit;
+  #attempts = new Map();
 
-  constructor({ accounts, ttlMs = 8 * 60 * 60 * 1_000, secureCookies = true, now = Date.now } = {}) {
+  constructor({ accounts, ttlMs = 8 * 60 * 60 * 1_000, secureCookies = true, now = Date.now, loginLimit = DEFAULT_LOGIN_LIMIT } = {}) {
     if (!Array.isArray(accounts) || !accounts.length) throw new TypeError('At least one test account is required.');
     if (!Number.isInteger(ttlMs) || ttlMs < 1) throw new TypeError('ttlMs must be a positive integer.');
     if (typeof now !== 'function') throw new TypeError('now must be a function.');
+    if (!Number.isInteger(loginLimit?.maxAttempts) || loginLimit.maxAttempts < 1 || !Number.isInteger(loginLimit?.windowMs) || loginLimit.windowMs < 1) {
+      throw new TypeError('loginLimit needs a positive integer maxAttempts and windowMs.');
+    }
     this.#ttlMs = ttlMs;
     this.#secureCookies = secureCookies;
     this.#now = now;
+    this.#loginLimit = loginLimit;
     const dummySalt = randomBytes(16);
     this.#dummy = { salt: dummySalt, digest: scryptSync(randomBytes(32), dummySalt, 32) };
     for (const account of accounts) {
@@ -63,15 +81,36 @@ export class SessionStore {
 
   async login(emailInput, password) {
     this.#sweep(this.#now());
-    const account = this.#accounts.get(normalizeEmail(emailInput));
+    const email = normalizeEmail(emailInput);
+    const limited = this.#limited(email);
+    if (limited !== null) throw new LoginRateLimitedError(limited);
+    const account = this.#accounts.get(email);
     const target = account ?? this.#dummy;
     const candidate = await scrypt(typeof password === 'string' ? password : '', target.salt, 32);
-    if (!account || typeof password !== 'string' || !timingSafeEqual(candidate, target.digest)) return null;
+    if (!account || typeof password !== 'string' || !timingSafeEqual(candidate, target.digest)) {
+      this.#recordAttempt(email);
+      return null;
+    }
     const now = this.#now();
     this.#sweep(now);
     const token = randomBytes(32).toString('base64url');
     this.#sessions.set(token, { userId: account.userId, expiresAt: now + this.#ttlMs });
     return { userId: account.userId, cookie: this.#cookie(token, Math.floor(this.#ttlMs / 1_000)) };
+  }
+
+  // The seconds until a slot frees up, or null when the email (known or not:
+  // the limiter never reveals which) is under its limit.
+  #limited(email) {
+    const { maxAttempts, windowMs } = this.#loginLimit;
+    const at = this.#now();
+    const kept = (this.#attempts.get(email) ?? []).filter((time) => time > at - windowMs);
+    this.#attempts.set(email, kept);
+    if (kept.length < maxAttempts) return null;
+    return Math.max(1, Math.ceil((kept[0] + windowMs - at) / 1_000));
+  }
+
+  #recordAttempt(email) {
+    this.#attempts.set(email, [...(this.#attempts.get(email) ?? []), this.#now()]);
   }
 
   authenticate(request) {
@@ -113,7 +152,16 @@ export function createSessionApi({ sessions }) {
   return {
     async handle({ method, path, body, headers = {}, userId }) {
       if (method === 'POST' && path === '/session/login') {
-        const result = await sessions.login(body?.email, body?.password);
+        let result;
+        try {
+          result = await sessions.login(body?.email, body?.password);
+        } catch (error) {
+          if (!(error instanceof LoginRateLimitedError)) throw error;
+          return {
+            ...problem(429, 'login-rate-limited', 'Too many login attempts. Try again later.'),
+            headers: { 'content-type': 'application/problem+json', 'retry-after': String(error.retryAfterSeconds) }
+          };
+        }
         if (!result) return problem(401, 'invalid-credentials', 'The email or password is incorrect.');
         return json(200, { userId: result.userId }, { 'set-cookie': result.cookie });
       }
