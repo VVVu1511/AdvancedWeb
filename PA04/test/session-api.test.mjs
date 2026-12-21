@@ -76,3 +76,51 @@ test('expired sessions are rejected and swept during a later login', async () =>
   await sessions.login('thai2@example.test', 'PA3-demo-2!');
   assert.equal(sessions.size, 1);
 });
+
+// A deployment with no signup and four long-lived public demo passwords (PA3.md)
+// had no limit on login attempts at all: a live probe sent 8 wrong passwords in
+// a row with no delay, no lockout and no 429, then logged in correctly right
+// after. These tests pin a fix: a sliding window of failed attempts per email.
+
+test('login is refused with 429 after too many wrong attempts, and the correct password no longer works until the window passes', async () => {
+  let clock = 0;
+  const sessions = new SessionStore({ accounts, secureCookies: false, now: () => clock, loginLimit: { maxAttempts: 5, windowMs: 60_000 } });
+  const api = createSessionApi({ sessions });
+  const wrong = () => api.handle({ method: 'POST', path: '/session/login', body: { email: 'linh1@example.test', password: 'nope' }, headers: {} });
+  for (let i = 0; i < 5; i += 1) {
+    const response = await wrong();
+    assert.equal(response.status, 401, `attempt ${i + 1} is an ordinary wrong-password refusal`);
+  }
+  const locked = await api.handle({ method: 'POST', path: '/session/login', body: { email: 'linh1@example.test', password: 'PA3-demo-1!' }, headers: {} });
+  assert.equal(locked.status, 429, 'the 6th attempt is refused even with the right password');
+  assert.equal(locked.body.type, 'https://ai-travel-planner.example/problems/login-rate-limited');
+  assert.match(locked.headers['retry-after'], /^\d+$/);
+
+  clock += 60_000;
+  const after = await api.handle({ method: 'POST', path: '/session/login', body: { email: 'linh1@example.test', password: 'PA3-demo-1!' }, headers: {} });
+  assert.equal(after.status, 200, 'the window passed, so the correct password works again');
+});
+
+test('a login lockout is per email: guessing against one account never blocks another', async () => {
+  let clock = 0;
+  const sessions = new SessionStore({ accounts, secureCookies: false, now: () => clock, loginLimit: { maxAttempts: 3, windowMs: 60_000 } });
+  const api = createSessionApi({ sessions });
+  for (let i = 0; i < 3; i += 1) {
+    await api.handle({ method: 'POST', path: '/session/login', body: { email: 'linh1@example.test', password: 'nope' }, headers: {} });
+  }
+  const linhLocked = await api.handle({ method: 'POST', path: '/session/login', body: { email: 'linh1@example.test', password: 'PA3-demo-1!' }, headers: {} });
+  assert.equal(linhLocked.status, 429);
+  const thaiStill = await api.handle({ method: 'POST', path: '/session/login', body: { email: 'thai2@example.test', password: 'PA3-demo-2!' }, headers: {} });
+  assert.equal(thaiStill.status, 200);
+});
+
+test('an unknown email is rate-limited the same way, so the limiter cannot be used to tell whether an account exists', async () => {
+  let clock = 0;
+  const sessions = new SessionStore({ accounts, secureCookies: false, now: () => clock, loginLimit: { maxAttempts: 2, windowMs: 60_000 } });
+  const api = createSessionApi({ sessions });
+  for (let i = 0; i < 2; i += 1) {
+    await api.handle({ method: 'POST', path: '/session/login', body: { email: 'nobody@example.test', password: 'nope' }, headers: {} });
+  }
+  const third = await api.handle({ method: 'POST', path: '/session/login', body: { email: 'nobody@example.test', password: 'nope' }, headers: {} });
+  assert.equal(third.status, 429);
+});
