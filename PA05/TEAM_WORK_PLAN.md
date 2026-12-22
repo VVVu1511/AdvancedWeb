@@ -85,7 +85,6 @@ Brief gợi ý thứ tự cắt khi thiếu thời gian (bài quảng cáo, đi�
 | 14/12 19:02 | Thêm luật `MODEL_NOT_USED`: gate phải đỏ khi model không chấm điểm | `6a5108f`, `401b746` |
 | 17/12 09:21 | Gate đỏ, 6/6 plan do code chấm | run 49958539922, lần 1 |
 | 17/12 09:45 | Chạy lại, vẫn đỏ | run 49958539922, lần 2 |
-| 17/12 10:05 | Bản tóm tắt in ra lý do model lỗi | `3c5e553` |
 | 17/12 11:06 | Chuyển sang Gemini | `a9f937a` |
 | 17/12 11:08 | Gate xanh | run 49973272555 |
 | 17/12 11:16 và 11:18 | Đỏ lại, mỗi lần một plan; artifact cho thấy `503 UNAVAILABLE` | run 49974337665, 49974680905, `c32094f` |
