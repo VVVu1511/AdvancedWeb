@@ -1,0 +1,2 @@
+{"id":"rain-outdoor-afternoon-1","asOf":"2026-12-17","dates":["2026-12-20"],"hours":{"from":"13:00","to":"20:00"},"startingPoint":"p020","budget":{"kind":"group","total":1200000,"members":[{"id":"m1","cap":600000},{"id":"m2","cap":500000}]},"interests":{"m1":["nature","photography","view"],"m2":["nature","family","photography"]}}
+{"id":"rain-outdoor-evening-2","asOf":"2026-12-17","dates":["2026-12-19"],"hours":{"from":"15:00","to":"21:00"},"startingPoint":"p014","budget":{"kind":"individual","amount":400000},"interests":{"me":["view","photography","street_food","cafe"]}}
