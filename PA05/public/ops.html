@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="description" content="Logs, traces, metrics and the alert of the planning agent.">
+    <meta name="atp-nav" content="90:Operations">
+    <title>Operations | AI Travel Planner</title>
+    <link rel="stylesheet" href="/styles.css">
+    <link rel="stylesheet" href="/ops.css">
+    <script type="module" src="/nav.mjs"></script>
+    <script type="module" src="/ops.js"></script>
+  </head>
+  <body>
+    <header class="site-header">
+      <a class="brand" href="/">AI Travel Planner</a>
+      <nav class="site-nav" aria-label="Main">
+        <a href="/">Plan a trip</a>
+        <a href="/search.html">Search places</a>
+        <a href="/groups.html">My groups</a>
+      </nav>
+    </header>
+    <main>
+      <div id="workspace" hidden>
+        <section class="intro" aria-labelledby="page-title">
+          <h1 id="page-title">Operations</h1>
+          <p class="lede">Every plan leaves its log lines under one id. Enter an id to see them with the trace of the run.</p>
+        </section>
+        <p id="status" class="alert" role="status" hidden></p>
+        <form id="find" class="ops-filter">
+          <label>Run or plan id <input name="id" autocomplete="off" spellcheck="false" required></label>
+          <button class="primary-button" type="submit">Open the run</button>
+        </form>
+        <div id="run" hidden></div>
+        <div id="dashboard" hidden></div>
+      </div>
+    </main>
+  </body>
+</html>

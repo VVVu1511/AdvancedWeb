@@ -1,6 +1,6 @@
 # The planning agent, its tools and the agent command (T1–T4)
 
-Owner: Thái. Status: 10/12/2026. Contracts it relies on: [`contracts.md`](contracts.md) v4, C1–C11.
+Owner: Thái. Status: 22/12/2026 (PA#5: the section "What PA#5 added"). Contracts it relies on: [`contracts.md`](contracts.md) v4, C1–C11.
 
 ## Design
 
@@ -32,7 +32,7 @@ Why this design:
 
 **A day's first stop with no call to spare (PA#4).** Three evenings from a start place leave phase B six calls: the two final checks and a ride and a menu for each day's first stop. If a day's first try is a place that closes soon after the trip hours open, the ride is fetched, the stay no longer fits, and the day has no call left. So when the calls left for a day's first stop cover only one try, the places whose stay still fits after a 30-minute ride go first (nine rides in ten in the published matrix take 24 minutes or less); pins and the model's order are kept among them. `test/first-stop.test.mjs`.
 
-**The model fails (PA#4, agent command only).** A model error, an answer refused after one retry, or a call still running at 45 seconds (`CLI_MODEL_CUTOFF_MS`; one call takes 11 to 16 seconds on the dev set, and the held-out run is timed) hands the scoring to plain code (`codeProposal`): per member 4, plus 3 for each of their interests the place has, minus 4 for a place they visited; the best 12, each framed on the open date with the fewest places so far. Its output goes through the same check as the model's, and phase B is unchanged, so the plan still goes through `compute_cost` and `validate_plan`. The run, the plan line and `summary.json` (`scoredByCode`) say so. The web app keeps this off: there a failed model call is still a `502` the user can retry. `--no-fallback` turns it off in the command. `test/model-failure.test.mjs`.
+**The model fails (PA#4, agent command only).** A model error, an answer refused after one retry, or a call still running at 45 seconds (`CLI_MODEL_CUTOFF_MS`; one call takes 11 to 16 seconds on the dev set, and the held-out run is timed) hands the scoring to plain code (`codeProposal`): per member 4, plus 3 for each of their interests the place has, minus 4 for a place they visited; the best 12, each framed on the open date with the fewest places so far. Its output goes through the same check as the model's, and phase B is unchanged, so the plan still goes through `compute_cost` and `validate_plan`. The run, the plan line and `summary.json` (`scoredByCode`) say so. Since PA#5 the web app does the same and tells the user (below). `--no-fallback` turns it off in the command. `test/model-failure.test.mjs`.
 
 ## Modules
 
@@ -90,10 +90,19 @@ Set `PA3_INTEGRATION_MODULE=./src/team-integration.mjs` and `GEMINI_API_KEY` (or
 3. The owner pins and removes places. The confirmation API calls `buildSchedule`, which runs phase B on the same draft, with the counters carried over (C6).
 4. Save runs `validateForSave`: Vũ's validator with the current forecast, then the request's rules: the trip window, the ride from the start place and a stop on every day (C8, C10, C11).
 
-Every tool call and model call is logged on the server's standard output as one JSON line (`{"agent": …}`) with the plan id: tool, arguments, result status, token usage, elapsed time. Prompts are not logged there; the agent command's `model-log.jsonl` keeps them.
+Every step is one JSON line in the event log with the plan id ([`pa5-contracts.md`](pa5-contracts.md), E1). Prompts are not logged there; the agent command's `model-log.jsonl` keeps them.
 
 - `AgentError` (`model-failed`, `model-output-invalid`, `invalid-selection`, `tool-…`) is a server failure (`502`). A limit is **not** an error: it is a draft with a warning.
 - `built.spending` is what the review screen shows (C2). Never compute money in the API or the UI.
+
+## What PA#5 added
+
+- **The trace.** Each phase logs `agent.started` and exactly one `agent.finished`, also when it fails. Between them: every tool call with its arguments, duration and whether its structure was correct; every model call with its model, tokens and cost; every wait for a busy API; every repair round with its rules. The backend validator runs and is logged when the schedule is built, and again at Save. `src/ops-metrics.mjs` builds the trace and the dashboard numbers from these lines alone.
+- **Cost.** `src/model-prices.mjs` holds the list prices, with the day they were read. A model without a known price gives `null`, never 0, and the dashboard says how many calls are missing from its sum.
+- **The model fails on the web.** An error, a refused answer or 45 seconds of silence hands the scoring to plain code, as in the command. The draft's `notices` say so, and the log has `scoredBy: "code"`. 45 seconds leaves room for the rest of the run inside the 60 seconds of the objective.
+- **The objective and its alert** (`src/slo-alert.mjs`). At least 90% of plan requests return a plan within 60 seconds of agent time, over 24 hours, judged from 3 requests on. A failed or lost request is a miss; a request the user must change (`422`) does not count. The time the user spends choosing places is not agent time. A request counts as returned once its candidate places come back; when the user confirms them, the time and the outcome of building the schedule are added.
+- **Public holidays.** On a holiday every ride gets 15 more minutes (`HOLIDAY_BUFFER_MIN`), the model is told the date is a holiday, and the group reads both the reason and the advice to check opening hours: the data has no holiday hours, so the agent does not invent any. The agent command does not do this: its ride times and prompts are the same as in PA#4.
+- **Rain.** The rule is unchanged: outdoor stops keep out of hours above 60%, within the 7-day forecast. The group now reads which hours. `ATP_SAMPLE_RAIN_DATE` adds a sample rainy afternoon, always called a sample.
 
 ## The real model
 

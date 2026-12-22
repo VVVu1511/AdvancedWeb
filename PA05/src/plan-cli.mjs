@@ -4,6 +4,7 @@ import { join } from 'node:path';
 import { AGENT_LIMITS, AgentError, createAgent } from './agent.mjs';
 import { createTools } from './agent-tools.mjs';
 import { readEvalRequest, toEvalStop, weatherFromEval } from './eval-format.mjs';
+import { MODEL_PRICES_USD_PER_MTOK } from './model-prices.mjs';
 import { loadPlaceData } from './place-data.mjs';
 import { createPlanValidator } from './plan-validation.mjs';
 import { createProfileStore } from './profiles.mjs';
@@ -29,11 +30,7 @@ import { createProfileStore } from './profiles.mjs';
 // members are labelled with the request's member ids, and their account ids
 // exist only inside this process.
 
-export const MODEL_PRICES_USD_PER_MTOK = Object.freeze({
-  'claude-opus-5-5': Object.freeze({ input: 4, output: 20 }),
-  'claude-sonnet-5-5': Object.freeze({ input: 2, output: 10 }),
-  'claude-haiku-5-5': Object.freeze({ input: 0.1, output: 0.5 })
-});
+export { MODEL_PRICES_USD_PER_MTOK };
 
 class RequestError extends Error {
   constructor(detail) { super(detail); this.code = 'invalid-request'; }

@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="description" content="Find people with matching interests who also opted in.">
+    <meta name="atp-nav" content="50:Companions">
+    <title>Travel companions | AI Travel Planner</title>
+    <link rel="stylesheet" href="/styles.css">
+    <link rel="stylesheet" href="/ops.css">
+    <script type="module" src="/nav.mjs"></script>
+    <script type="module" src="/companions.js"></script>
+  </head>
+  <body>
+    <header class="site-header">
+      <a class="brand" href="/">AI Travel Planner</a>
+      <nav class="site-nav" aria-label="Main">
+        <a href="/">Plan a trip</a>
+        <a href="/search.html">Search places</a>
+        <a href="/groups.html">My groups</a>
+      </nav>
+    </header>
+    <main>
+      <div id="workspace" hidden>
+        <section class="intro" aria-labelledby="page-title">
+          <h1 id="page-title">Travel companions</h1>
+          <p class="lede">You see only people who chose to be seen, and they see you only after you opt in. The AI match score reads interests, never names.</p>
+        </section>
+        <p id="status" class="alert" role="status" hidden></p>
+        <div id="me"></div>
+        <div id="companions"></div>
+        <div id="moderation"></div>
+      </div>
+    </main>
+  </body>
+</html>
