@@ -28,9 +28,9 @@ The parts are grouped by owner.
 
 | Part | Where to try it |
 |---|---|
-| 5. Weather and holidays | TODO |
-| 8. Report a problem | TODO |
-| 10. Travel companions | TODO |
+| 5. Weather and holidays | Plan a trip on 1 January 2027: the page names the holiday, and rides have 15 more minutes. Plan a trip on the sample rain date (TODO: the date set on Railway): the page names the rainy hours, and outdoor stops stay out of them. The rain on that date is a sample we added, not a real forecast; every other hour is Open-Meteo's. |
+| 8. Report a problem | Open `/report.html?plan=<plan id>`, choose the stop and the problem. The report is in the list with a link to the log of its run. |
+| 10. Travel companions | Open `/companions.html` with two accounts and opt in on both. "Get AI match scores" asks the model; Block and Report are on each person. |
 
 ### Linh
 
@@ -45,9 +45,9 @@ Parts the product owners cut: none that we rely on. Any cut needs a link to the 
 
 ## Observability (Thái)
 
-- Logs, traces and dashboard: TODO
-- Service level objective: TODO
-- The alert that watches it, and when it fired: TODO
+- Logs, traces and dashboard: `/ops.html` with the admin account (its password is in `ACCESS.md`, not here). Enter the id in a plan's address to get every log line and the trace of that run. Production link: TODO
+- Service level objective: at least 90% of plan requests return a plan within 60 seconds of agent time, over the last 24 hours, judged from 3 requests on. A failed request is a miss.
+- The alert that watches it: checked after every request; it fires below 90%, posts to the team's Discord channel and resolves by itself. When it fired: TODO
 
 ## Agent against manual mode (Linh)
 

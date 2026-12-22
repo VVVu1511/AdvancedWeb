@@ -8,7 +8,14 @@ Owner: Thái. TODO: the model the API reports, and the measured tokens and cost 
 
 ## Thái
 
-Parts: logs, metrics, traces and the alert; weather and holidays; report a problem; travel companions.
+Parts: logs, metrics, traces and the alert; weather and holidays; report a problem; travel companions. Tool for every entry: Claude Code.
+
+| Date | Part | What the AI proposed | Decision and why | Commit |
+|---|---|---|---|---|
+| 22/12 | Weather | Ask Open-Meteo for 16 days, so that the forecast reaches 1 January. It was already written in the team plan. | **Rejected.** The brief says a 7-day forecast, and the agent checks rain only 7 days ahead. With a longer table the validator would refuse rain the agent never saw. The plan's advice is corrected. | `128b4d7` (the advice), `be4e6e4` (7 days kept) |
+| 22/12 | Agent | When code scored a plan, the page said "The AI model did not answer in time". | **Changed.** A run against a fake API that answered `400` showed the same sentence, which was then false. It now says the model gave no usable answer. | `f321c78` |
+| 22/12 | Cost | Log two amounts for each model call: the $0 really billed on the free tier, and the list price. | **Changed.** The log keeps the list price only, or `null` for a model whose price we do not know. The dashboard says once that $0 is billed, and counts the calls without a price. | `f321c78`, `baf045e` |
+| 22/12 | Reports | A note field for the reporter, kept out of the log and the prompts. | **Rejected.** A stop and one of four kinds are enough, and without the field no such text can leak. | `40b8163` |
 
 ## Vũ
 

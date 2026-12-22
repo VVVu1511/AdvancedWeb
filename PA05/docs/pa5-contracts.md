@@ -13,21 +13,28 @@ The emitter owns the event. The reader builds against this table with made-up li
 | Event | Emitted by | Fields besides `id` | Status |
 |---|---|---|---|
 | `run.opened` | `POST /runs` | `mode`, `requestRef` | works |
-| `agent.tool` | agent | `seq`, `phase`, `tool`, `args`, `ok`, `error?`, `elapsedMs` (since the run began), `durationMs` | works; `durationMs`: Thái |
-| `agent.model` | agent | `phase`, `task`, `model`, `usage: { inputTokens, outputTokens }`, `error?`, `elapsedMs`, `durationMs`, `costUsd` | works; `durationMs`, `costUsd`: Thái |
-| `agent.repair` | agent | `round`, `rules` | Thái |
-| `agent.finished` | agent service | `phase`, `outcome` (`ok`, `limit`, `error`), `toolCalls`, `repairRounds`, `elapsedMs`, `limitHit` | Thái |
-| `validator.final` | `validateForSave` in the agent service | `ok`, `rules`, `durationMs` | Thái |
+| `agent.started` | agent service | `phase` (`candidates`, `schedule`) | works |
+| `agent.tool` | agent | `seq`, `phase`, `tool`, `args`, `ok`, `error?`, `elapsedMs` (since the run began), `durationMs` | works |
+| `agent.model` | agent | `phase`, `task`, `model`, `usage: { inputTokens, outputTokens }`, `costUsd` (list price; `null` when the price is not known), `error?`, `errorKind?` (`timeout`, `api`), `elapsedMs`, `durationMs` | works |
+| `agent.model-retry` | agent, when the model API is busy | `phase`, `status`, `waitMs`, `elapsedMs` | works |
+| `agent.repair` | agent | `phase`, `round`, `rules`, `droppedStops`, `elapsedMs`, `durationMs` | works |
+| `agent.finished` | agent service, once for each phase | `phase`, `outcome` (`ok`, `limit`, `refused`, `error`), `toolCalls`, `repairRounds`, `elapsedMs`, `durationMs`, `limitHit`, `scoredBy?` (`model`, `code`), `code?` | works |
+| `validator.final` | agent service, when the schedule is built and at Save | `stage` (`schedule`, `save`), `ok`, `rules`, `issues`, `durationMs` | works |
 | `candidates.confirmed` | confirmation API | `pinned`, `removed` (counts) | Linh |
 | `plan.edited` | confirmation API | `version`, `edits` (stops added, removed or changed) | Linh |
 | `plan.save-refused` | confirmation API, on every refused Save | `mode`, `status`, `rule` | Linh |
 | `plan.saved` | confirmation API | `mode`, `version`, `edits` (total before this Save), `sinceOpenedMs` | Linh |
 | `plan.conflict` | confirmation API | `baseVersion`, `currentVersion` | Linh |
-| `problem.reported` | reports | `reportId`, `kind`, `stopIndex`, `placeId` | Thái |
+| `problem.reported`, `problem.updated` | reports | `reportId`, then `kind`, `stopIndex`, `placeId`, or `status` | works |
+| `companion.model` | companions; `id` is its own, not a run id | `model`, `usage`, `costUsd`, `durationMs`, `people` (count), `error?`, `errorKind?` | works |
+| `companion.reported` | companions; `id` is the report's | `reason` | works |
 | `server.error` | the server, when a request crashes with 500 | `method`, `path`, `error`, `at` | works; `id` is `null` |
-| `alert.fired`, `alert.resolved` | alert | `slo`, `value`, `target`, `runs` | Thái |
+| `alert.fired`, `alert.resolved` | alert; `id` is the run that tipped it | `slo`, `value`, `target`, `withinMs`, `runs` | works |
+| `alert.sent` | alert, after the webhook answered | `delivered`, `status?`, `reason?` | works |
 
-`GET /ops/events?id=&event=&since=` answers the raw lines as JSON to an `admin` account (works). It is the way to read and copy the evidence of a run without waiting for Thái's pages.
+`GET /ops/events?id=&event=&since=` answers the raw lines as JSON to an `admin` account (works). `/ops.html` shows the same lines with the trace, and the dashboard. `GET /ops/runs/:id` is also open to whoever may see that plan.
+
+The dashboard counts a refused Save once for each plan and rule, from `validator.final` or `plan.save-refused`, whichever has more lines, so Linh's event adds the refusals made before the validator and never counts one twice.
 
 ## E2. One id from opening to Save (`src/run-registry.mjs`)
 
@@ -51,12 +58,12 @@ Every `src/features/*.mjs` exports `prefix` and `createFeature(context)`, which 
 | Prefix | Owner |
 |---|---|
 | `/profile`, `/my-places`, `/reviews`, `/posts` | Vũ |
-| `/ops` (`/ops/events` works), `/reports`, `/companions` | Thái |
+| `/ops`, `/reports`, `/companions` (work) | Thái |
 | `/runs` (works), `/version`, `/manual-plans` | Linh |
 
 ## E4. A page is one file (`src/web-app.mjs`)
 
-Every html, js, mjs, css, json, svg, png, jpg and webp file in `public/`, subfolders too, is served at its path. To be in the menu, a page has `<meta name="atp-nav" content="30:My places">` (order, label) and loads `/nav.mjs`. Put styles of a new page in its own css file, not in `styles.css`. Images may also come from `tile.openstreetmap.org`; the content security policy blocks every other outside host.
+Every html, js, mjs, css, json, svg, png, jpg and webp file in `public/`, subfolders too, is served at its path. To be in the menu, a page has `<meta name="atp-nav" content="30:My places">` (order, label) and loads `/nav.mjs`. `/page-session.mjs` gives a page the sign-in form, the header and small helpers; its first comment shows how. Put styles of a new page in its own css file, not in `styles.css`. Images may also come from `tile.openstreetmap.org`; the content security policy blocks every other outside host.
 
 ## E5. Accounts, roles and profiles
 
@@ -72,7 +79,7 @@ Every html, js, mjs, css, json, svg, png, jpg and webp file in `public/`, subfol
 
 ## E7. What the agent tells the group: `notices`
 
-`draft.notices` is a list of plain sentences in English, for example "1 January is a public holiday: check the opening hours." or "The model was busy, so code scored these places." Thái fills it in `agent-service.mjs`: on the draft in phase A, and in the result of `buildSchedule` (`{ schedule, run, notices }`), which replaces the first list. The confirmation API already returns `notices` with the candidates, the schedule and the saved plan, and `app.js` already shows them, so neither file needs a change for this. Never put text written by a user in a notice.
+`draft.notices` is a list of plain sentences in English, about a public holiday, likely rain, or a plan that code scored because the model failed. The agent service fills it in `agent-service.mjs`: on the draft in phase A, and in the result of `buildSchedule` (`{ schedule, run, notices }`), which replaces the first list. The confirmation API already returns `notices` with the candidates, the schedule and the saved plan, and `app.js` already shows them, so neither file needs a change for this. Never put text written by a user in a notice.
 
 ## E8. Environment variables
 
@@ -83,10 +90,13 @@ The owner sets the variable on Railway and removes it when it is no longer neede
 | `ATP_ACCOUNTS_JSON` | Linh | The deployment's accounts as JSON text. `ATP_ACCOUNTS_FILE` (a path) also works. |
 | `ATP_COMMIT` | Linh | The commit hash that `/version` shows; the deploy script sets it. |
 | `GEMINI_API_KEY`, `ATP_MODEL` | Linh | As in PA#4. |
-| `PA3_WEATHER_FILE` | Thái | A fixed forecast. While it is set the live forecast is off. |
+| `PA3_WEATHER_FILE` | Thái | A fixed forecast, used instead of the live one until its last hour has passed. |
 | `ATP_PLAN_QUOTA` | Thái | Plans one account may start, `"<per hour>,<per day>"`; default `5,20` (works). |
-| `ATP_ALERT_WEBHOOK` | Thái | Where the alert is sent. |
-| `ATP_MODEL_CAP_USD` | Thái | The spending cap the dashboard compares with. |
+| `ATP_ALERT_WEBHOOK` | Thái | Where the alert is sent: a Discord webhook address. It is a secret and never logged. |
+| `ATP_SLO_SECONDS` | Thái | Lowers the 60 seconds of the objective for a rehearsal of the alert. Remove it afterwards. |
+| `ATP_SAMPLE_RAIN_DATE` | Thái | `YYYY-MM-DD`: a sample rainy afternoon, 12:00 to 19:00, on that date. The page calls it a sample. |
+| `ATP_MODEL_CAP_USD` | Thái | The month's spending cap the dashboard compares with; default 5. It is shown, not enforced: the plan quota bounds the spending. |
+| `ATP_MODEL_FREE_TIER` | Thái | `1` when the key is on the free tier, so the dashboard says that $0 is billed. |
 
 To run the server without a model key, leave `PA3_INTEGRATION_MODULE` unset: every page and feature works except planning with the agent.
 

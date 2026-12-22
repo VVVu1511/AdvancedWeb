@@ -18,7 +18,13 @@ TODO
 
 ## Evidence from Thái (parts 5, 8, 10; criterion 3)
 
-TODO
+- Part 5, weather and holidays: `src/open-meteo.mjs`, `src/weather-notices.mjs`, `rideOn` in `src/agent.mjs`; `test/weather-holidays.test.mjs`; `be4e6e4`.
+- Part 8, report a problem: `src/features/reports.mjs`, `public/report.html`; `test/reports.test.mjs`; `40b8163`.
+- Part 10, travel companions: `src/features/companions.mjs`, `src/companion-match.mjs`, `public/companions.html`; `test/companions.test.mjs`; `dea9f3c`.
+- Criterion 3, logs by one id and the trace: `src/agent-service.mjs`, `src/ops-metrics.mjs`, `public/ops.html`; `test/agent-trace.test.mjs`, `test/ops.test.mjs`; `f321c78`, `baf045e`.
+- Criterion 3, dashboard: `computeMetrics` in `src/ops-metrics.mjs`; screenshot from production: TODO.
+- Criterion 3, objective and alert: `src/slo-alert.mjs`, `test/slo-alert.test.mjs`; `81157d9`. The time it fired in production, with its log lines: TODO.
+- Criterion 3, spend against the cap: `src/model-prices.mjs` and the dashboard; measured amount: TODO.
 
 ## Evidence from Linh (parts 6, 7; criteria 1, 4)
 

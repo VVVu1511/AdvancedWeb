@@ -1,6 +1,6 @@
 # AI Travel Planner PA#5
 
-This directory is the PA#5 build of AI Travel Planner: the rest of the scope, the observability and the final deployment. It started as a copy of `PA04/` at `ee16c9e`. [`../PA5.md`](../PA5.md) is the submission record, [`TEAM_WORK_PLAN.md`](TEAM_WORK_PLAN.md) says who owns what, and [`docs/pa5-contracts.md`](docs/pa5-contracts.md) holds the contracts between the three workstreams. The sections below describe the PA#4 parts, which still work.
+This directory is the PA#5 build of AI Travel Planner: the rest of the scope, the observability and the final deployment. It started as a copy of `PA04/` at `ee16c9e`. [`../PA5.md`](../PA5.md) is the submission record, [`TEAM_WORK_PLAN.md`](TEAM_WORK_PLAN.md) says who owns what, and [`docs/pa5-contracts.md`](docs/pa5-contracts.md) holds the contracts between the three workstreams. The sections below describe the PA#4 parts, which still work. Since PA#5: `/ops.html` (logs, traces, dashboard; admin), `/report.html` and `/companions.html`, described in [`docs/agent.md`](docs/agent.md) and the contracts.
 
 ## Held-out run
 

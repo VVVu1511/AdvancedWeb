@@ -119,8 +119,8 @@ Brief gợi ý thứ tự cắt khi thiếu thời gian (bài quảng cáo, đi�
 - **T1:** web hiện chưa có phương án chấm bằng code khi model lỗi, chỉ lệnh agent có. Gemini bận đúng lúc người chấm bấm thì plan trả `502`. Nên bật phương án này cho web và báo rõ trên màn hình.
 - **T1:** mỗi tài khoản chỉ được 5 plan một giờ. Người chấm thử plan cho nhóm, ngày mưa, ngày lễ, rồi lặp lại một yêu cầu, nên dễ gặp `429`. Trước tuần chấm đặt `ATP_PLAN_QUOTA` cao hơn, sau khi đối chiếu với hạn mức của Gemini key.
 - **T1:** trace phải có lần chạy validator cuối cả khi người chấm chưa bấm Save. Ghi `validator.final` khi dựng xong lịch, và ghi lại lúc Save.
-- **T5:** Open-Meteo đang được gọi với mặc định 7 ngày: 25/12 chỉ thấy tới 31/12, chưa tới 01/01. Đã thử `forecast_days=16`: trả đủ 16 ngày. Nhớ rằng agent chỉ dùng dự báo trong 7 ngày kể từ hôm lập plan (`FORECAST_DAYS`).
-- **T5:** tháng 12 là mùa khô nên ngày mưa thật có thể không rơi vào lúc chấm. Nên đặt mưa chiều **31/12**, ngày nằm trong tầm dự báo của cả tuần chấm. Màn hình và `PA5.md` phải ghi rõ đây là dự báo mẫu.
+- **T5 (đã sửa lời khuyên cũ):** bản trước khuyên gọi `forecast_days=16`. Lời khuyên đó sai: đề bài nói dự báo 7 ngày, và agent chỉ dùng dự báo trong 7 ngày kể từ hôm lập plan. Bảng dài hơn sẽ làm validator từ chối cơn mưa mà agent chưa từng kiểm tra. Vì vậy giữ mặc định 7 ngày; ngày lễ 01/01 không cần dự báo vì lấy từ bảng ngày lễ.
+- **T5:** tháng 12 là mùa khô nên ngày mưa thật có thể không rơi vào lúc chấm. Đặt `ATP_SAMPLE_RAIN_DATE=2026-12-31` để có mưa mẫu chiều **31/12**, ngày nằm trong tầm dự báo của cả tuần chấm. Màn hình và `PA5.md` phải ghi rõ đây là dự báo mẫu.
 
 ### LINH
 
@@ -173,7 +173,7 @@ Mọi file trong `src/`, `public/`, `config/`, `data/`, `scripts/`, `bin/` đề
 | Người | File |
 |---|---|
 | Vũ | `src/features/{profile,my-places,reviews,posts}.mjs`; `src/{profiles,places-api,place-data,catalog,groups,groups-api}.mjs`; `public/{place,search,groups}*`, `public/{place-search,group-view}.mjs`, `public/images/`, các trang mới của mình; `data/`; `docs/postmortem/`; `.github/workflows/` |
-| Thái | `src/features/{ops,reports,companions}.mjs`; `src/{event-log,team-integration,open-meteo,trip-request,spending,eval-format,plan-cli}.mjs`, `src/{agent,model,weather,plan-}*`, `src/{gemini,claude}-model.mjs`; `public/{ops,report,companions}*`; `bin/`, `scripts/`, `evals/`; `docs/agent.md` |
+| Thái | `src/features/{ops,reports,companions}.mjs`; `src/{event-log,slo-alert,ops-metrics,companion-match,team-integration,open-meteo,trip-request,spending,eval-format,plan-cli}.mjs`, `src/{agent,model,weather,plan-}*`, `src/{gemini,claude}-model.mjs`; `public/{ops,report,companions}*`, `public/page-session.mjs`; `bin/`, `scripts/`, `evals/`; `docs/agent.md` |
 | Linh | `src/features/{runs,version,manual-plans}.mjs`; `src/{run-registry,feature-registry,application,server,server-config,web-app,http,session-api,confirmation-api,final-save-api,json-map-store,path-segment,vn-time}.mjs`; `public/{index.html,app.js,styles.css}`, `public/{nav,schedule-form,trip-request-form,session-generation}.mjs`, trang thủ công; `config/`, `Dockerfile`, `.env.example`, `package.json`, `package-lock.json`; `docs/{deployment,manual-vs-agent}.md` |
 | Theo mục | `PA5.md`, `AI-LOG.md`, `SELF_ASSESSMENT_REPORT.md`: chỉ sửa mục của mình |
 
