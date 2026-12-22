@@ -14,7 +14,15 @@ Every claimed mark needs an evidence line: a file, a commit, a pull request, a C
 
 ## Evidence from Vũ (parts 1, 2, 3, 4, 9; criterion 5)
 
-TODO
+- **Part 1 — Places (V1, images & map):** `src/places-api.mjs` (filters unclear licenses, adds `src` and category `placeholder`), `public/images/` (Wikimedia Commons thumbnails + 12 category SVG placeholders), `public/place.html`, `public/place.js`, `public/styles.css`, `test/place-media.test.mjs` (`dadf163`).
+- **Part 2 — Accounts / Profile (V2, API):** `src/features/profile.mjs`, `test/profile-feature.test.mjs` (`47595f7`).
+- **Part 3 — Your places & Reviews (V3, API):** `src/features/my-places.mjs`, `src/features/reviews.mjs` (403 without check-in), `test/my-places-feature.test.mjs`, `test/reviews-feature.test.mjs` (`47595f7`).
+- **Part 4 — Groups (V4):** `/groups` API and UI already in `src/groups-api.mjs`, `public/groups.html`, `public/group-view.mjs` (live second-account rehearsal on deployment pending).
+- **Part 9 — Posts (V5, API):** `src/features/posts.mjs` (moment posts, business-only promotional posts, admin approval, likes, comments), `test/posts-feature.test.mjs` (`47595f7`).
+- **Criterion 5 — Incident post-mortem (V6):** `docs/postmortem/incident-2026-12-17.md` (7 verified timeline markers, root cause, resolution, prevention) and saved artifact `docs/postmortem/evidence/run-49974680905/pa04-injection-run/model-log.jsonl`.
+- **CI (V7):** `.github/workflows/pa05-quality-gate.yml` (`PA05 test` + `PA05 eval` with daily `schedule`).
+
+*(UI pages for `/profile`, `/my-places`, `/posts` and remote branch protection / live Railway deployment verification remain open.)*
 
 ## Evidence from Thái (parts 5, 8, 10; criterion 3)
 
