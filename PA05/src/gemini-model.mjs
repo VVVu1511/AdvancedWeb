@@ -43,7 +43,7 @@ export function createGeminiModel({ fetch: injected, model = DEFAULT_GEMINI_MODE
 
   return Object.freeze({
     name: model,
-    async generate({ system, prompt, schema, signal }) {
+    async generate({ system, prompt, schema, signal, onRetry = () => {} }) {
       const key = keyFrom(env);
       if (!key) throw new Error('GEMINI_API_KEY is not set.');
       fetchPromise ??= Promise.resolve(proxyFrom(env) ? proxiedFetch(env) : globalThis.fetch);
@@ -78,6 +78,8 @@ export function createGeminiModel({ fetch: injected, model = DEFAULT_GEMINI_MODE
         }
         const named = failure ? Number.NaN : Number(response.headers?.get?.('retry-after'));
         const wait = Number.isFinite(named) && named > 0 ? named * 1_000 : retry.delayMs * 2 ** attempt;
+        // A retry that works still shows in the trace: the API was busy.
+        onRetry({ status: failure ? null : response.status, waitMs: Math.min(wait, retry.maxDelayMs) });
         await sleep(Math.min(wait, retry.maxDelayMs), signal);
         if (signal?.aborted) throw signal.reason ?? new Error('aborted');
       }

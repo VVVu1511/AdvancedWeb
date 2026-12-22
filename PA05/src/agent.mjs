@@ -141,7 +141,7 @@ function checkProposal(output, { places, members, dates }) {
   return { ok: errors.length === 0, errors, candidates: candidates.slice(0, PROPOSAL_SIZE.max) };
 }
 
-// The score fallback (agent command only): when the model fails, plain code
+// The score fallback (the agent command and the deployment): when the model fails, plain code
 // scores the searched places so a request still gets a plan. Each member's
 // score is 4, plus 3 for each of their interests the place has, minus 4 if
 // they visited it. The best 12 are framed on the date where they are open
@@ -232,7 +232,10 @@ function slot(openings, earliest, stay, wetHours) {
   return null;
 }
 
-export function createAgent({ tools, model, limits = AGENT_LIMITS, now = () => Date.now(), modelRetry = MODEL_RETRY, scoreFallback = false, modelReserveMs = MODEL_RESERVE_MS, onToolCall = () => {}, onModelCall = () => {} }) {
+export function createAgent({ tools, model, limits = AGENT_LIMITS, now = () => Date.now(), modelRetry = MODEL_RETRY, scoreFallback = false, modelReserveMs = MODEL_RESERVE_MS, onToolCall = () => {}, onModelCall = () => {}, onModelRetry = () => {}, onRepair = () => {} }) {
+  // How long one step took, in ms with two decimals: most tools take less than
+  // one. It is for the trace only; every limit is counted with now().
+  const since = (start) => Math.round((performance.now() - start) * 100) / 100;
   // The last moment a model call may run: the time limit, or with the score
   // fallback on, the reserve before it.
   const modelCutoff = scoreFallback ? Math.max(0, limits.maxMs - modelReserveMs) : limits.maxMs;
@@ -252,8 +255,10 @@ export function createAgent({ tools, model, limits = AGENT_LIMITS, now = () => D
       ensureTime();
       if (run.toolCalls >= limits.maxToolCalls) throw new LimitReached('tool-calls');
       run.toolCalls += 1;
+      const began = performance.now();
       const outcome = tools.call(name, args, ctx);
-      onToolCall({ seq: run.toolCalls, phase, tool: name, args: structuredClone(args), ok: outcome.ok, ...(outcome.ok ? {} : { error: outcome.error }), elapsedMs: elapsed() });
+      const durationMs = since(began);
+      onToolCall({ seq: run.toolCalls, phase, tool: name, args: structuredClone(args), ok: outcome.ok, ...(outcome.ok ? {} : { error: outcome.error }), elapsedMs: elapsed(), durationMs });
       if (!outcome.ok) throw new AgentError(`tool-${outcome.error.code}`, `${name}: ${outcome.error.detail}`);
       return outcome.result;
     }
@@ -284,24 +289,34 @@ export function createAgent({ tools, model, limits = AGENT_LIMITS, now = () => D
         }, Math.max(0, modelCutoff - elapsed()));
       });
       run.modelCalls += 1;
-      const pending = Promise.resolve().then(() => model.generate({ task, system, prompt, schema, input, signal: controller.signal }));
+      const began = performance.now();
+      const failed = (error, kind) => onModelCall({ phase, task, model: null, system, prompt, output: null, usage: null, error, errorKind: kind, elapsedMs: elapsed(), durationMs: since(began) });
+      const pending = Promise.resolve().then(() => model.generate({ task, system, prompt, schema, input, signal: controller.signal, onRetry: (entry) => onModelRetry({ phase, task, ...entry, elapsedMs: elapsed() }) }));
       pending.catch(() => {});
       try {
         const response = await Promise.race([pending, timeout]);
         run.inputTokens += response?.usage?.inputTokens ?? 0;
         run.outputTokens += response?.usage?.outputTokens ?? 0;
-        onModelCall({ phase, task, model: response?.model ?? null, system, prompt, output: response?.output ?? null, usage: response?.usage ?? null, elapsedMs: elapsed() });
+        onModelCall({ phase, task, model: response?.model ?? null, system, prompt, output: response?.output ?? null, usage: response?.usage ?? null, elapsedMs: elapsed(), durationMs: since(began) });
         ensureTime();
         return response?.output;
       } catch (error) {
-        if (error instanceof LimitReached) throw error;
+        // The time limit can end the call itself (it never answered) or be
+        // seen just after an answer, which is already logged.
+        if (error instanceof LimitReached) {
+          if (controller.signal.aborted) failed('The time limit ended this model call.', 'timeout');
+          throw error;
+        }
         const deadline = error instanceof ModelDeadline || controller.signal.reason instanceof ModelDeadline;
-        if (controller.signal.aborted && !deadline) throw new LimitReached('time');
+        if (controller.signal.aborted && !deadline) {
+          failed('The time limit ended this model call.', 'timeout');
+          throw new LimitReached('time');
+        }
         if (deadline) {
-          onModelCall({ phase, task, model: null, system, prompt, output: null, usage: null, error: 'The model did not answer before its cut-off.', elapsedMs: elapsed() });
+          failed('The model did not answer before its cut-off.', 'timeout');
           throw new AgentError('model-failed', 'The model did not answer before its cut-off.');
         }
-        onModelCall({ phase, task, model: null, system, prompt, output: null, usage: null, error: error?.message ?? String(error), elapsedMs: elapsed() });
+        failed(error?.message ?? String(error), 'api');
         throw Object.assign(new AgentError('model-failed', `The model call failed: ${error?.message ?? String(error)}`), { cause: error });
       } finally {
         clearTimeout(timer);
@@ -314,7 +329,7 @@ export function createAgent({ tools, model, limits = AGENT_LIMITS, now = () => D
       return { ...run };
     }
 
-    return { run, tool, ask, finish, ensureTime };
+    return { run, tool, ask, finish, ensureTime, elapsed };
   }
 
   // The tools read the trip hours and interests from the session, never from
@@ -614,7 +629,9 @@ export function createAgent({ tools, model, limits = AGENT_LIMITS, now = () => D
         const hops = [...touched].reduce((total, date) => total + newHops(date), 0);
         if (s.run.toolCalls + hops + FINAL_CALLS > limits.maxToolCalls) throw new LimitReached('tool-calls');
         s.run.repairRounds += 1;
+        const began = performance.now();
         for (const date of touched) await retime(date);
+        onRepair({ phase: 'schedule', round: s.run.repairRounds, rules: [...new Set(draft.issues.map((issue) => issue.rule))], droppedStops: drop.size, elapsedMs: s.elapsed(), durationMs: since(began) });
       }
       return result(bestDraft(drafts), s.finish(), null);
     } catch (error) {

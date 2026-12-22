@@ -1,7 +1,8 @@
 import { randomUUID } from 'node:crypto';
-import { AgentError, createAgent, PROPOSAL_SIZE } from './agent.mjs';
+import { AGENT_LIMITS, AgentError, createAgent, PROPOSAL_SIZE } from './agent.mjs';
 import { createTools } from './agent-tools.mjs';
 import { RULES } from './plan-schema.mjs';
+import { costUsd } from './model-prices.mjs';
 import { INTERESTS } from './profiles.mjs';
 import { createPlanValidator } from './plan-validation.mjs';
 import { validatePlanForSave } from './plan-validator.mjs';
@@ -68,6 +69,12 @@ function createPlanQuota(windows, clock) {
   };
 }
 
+// When the model fails or is still silent at this moment, code scores the
+// places (scoreFallback), so a request still returns inside the 60 seconds of
+// the service level objective (PA5.md).
+export const WEB_MODEL_CUTOFF_MS = 45_000;
+export const CODE_SCORED_NOTICE = 'The AI model gave no usable answer, so these places were scored by plain code from your interests. Start a new plan to try the model again.';
+
 const isPlainObject = (value) => value !== null && typeof value === 'object' && !Array.isArray(value);
 
 // Phase A's candidates, as the draft stores them: the agent's fields plus the
@@ -92,6 +99,7 @@ export function createAgentService({
   newId = randomUUID,
   now,
   limits,
+  scoreFallback = false,
   planQuota = PLAN_QUOTA,
   today = () => formatVietnamInstant(Date.now()).slice(0, 10),
   log = () => {}
@@ -103,6 +111,43 @@ export function createAgentService({
 
   const groupMembers = (groupId, userId) => groups.view(groupId, userId)?.members.map((member) => member.userId) ?? null;
 
+  // A run's lines in the trace (docs/pa5-contracts.md, E1). Every phase ends
+  // with exactly one agent.finished, whatever happened in it.
+  async function traced({ planId, phase, runBefore = null }, work) {
+    const clock = now ?? Date.now;
+    const began = clock();
+    log({ planId, kind: 'started', phase });
+    const finished = (outcome, run, extra = {}) => log({
+      planId, kind: 'finished', phase, outcome,
+      toolCalls: run?.toolCalls ?? null,
+      repairRounds: run?.repairRounds ?? null,
+      limitHit: run?.limitHit ?? null,
+      elapsedMs: run?.elapsedMs ?? (runBefore?.elapsedMs ?? 0) + clock() - began,
+      durationMs: clock() - began,
+      ...(run?.scoredBy ? { scoredBy: run.scoredBy } : {}),
+      ...extra
+    });
+    try {
+      const result = await work();
+      finished(result.run?.limitHit ? 'limit' : 'ok', result.run);
+      return result;
+    } catch (error) {
+      // status 422 marks something the user can change, not a failure.
+      finished(error instanceof AgentError && error.status === 422 ? 'refused' : 'error', null, { code: error instanceof AgentError ? error.code : 'internal' });
+      throw error;
+    }
+  }
+
+  function finalValidation({ plan, data: savedData = data, budget, group, draft, stage }) {
+    const began = performance.now();
+    const issues = validatePlanForSave({ plan, data: savedData, weather: currentWeather(), budget, group, start: draft?.start ?? undefined });
+    const all = !draft?.request || issues.some((issue) => issue.rule === RULES.SCHEMA) ? issues : [...requestIssues(plan, draft.request, savedData), ...issues];
+    log({ planId: draft?.id ?? null, kind: 'validator', stage, ok: all.length === 0, rules: [...new Set(all.map((issue) => issue.rule))], issues: all.length, durationMs: Math.round((performance.now() - began) * 100) / 100 });
+    return all;
+  }
+
+  const noticesFor = (run) => [...(run?.scoredBy === 'code' ? [CODE_SCORED_NOTICE] : [])];
+
   function agentFor({ planId, request }) {
     const forecast = currentWeather();
     const tools = createTools({ data, profiles, groupMembers, weather: forecast, validatePlan: createValidator({ data, weather: forecast, start: request.start ?? null, request }) });
@@ -111,8 +156,12 @@ export function createAgentService({
       model,
       limits,
       now,
+      scoreFallback,
+      modelReserveMs: Math.max(0, (limits?.maxMs ?? AGENT_LIMITS.maxMs) - WEB_MODEL_CUTOFF_MS),
       onToolCall: (entry) => log({ planId, kind: 'tool', ...entry }),
-      onModelCall: ({ phase, task, model: modelName, usage, error, elapsedMs }) => log({ planId, kind: 'model', phase, task, model: modelName, usage, ...(error ? { error } : {}), elapsedMs })
+      onModelCall: ({ phase, task, model: modelName, usage, error, errorKind, elapsedMs, durationMs }) => log({ planId, kind: 'model', phase, task, model: modelName ?? model.name ?? null, usage, ...(error ? { error, errorKind } : {}), costUsd: costUsd(modelName, usage), elapsedMs, durationMs }),
+      onModelRetry: (entry) => log({ planId, kind: 'model-retry', ...entry }),
+      onRepair: (entry) => log({ planId, kind: 'repair', ...entry })
     });
   }
 
@@ -181,7 +230,7 @@ export function createAgentService({
       const ctx = { userId, groupId: found.groupId, budget: found.budget, ...partyFor(userId, found.groupId) };
       let proposal;
       try {
-        proposal = await agentFor({ planId, request }).proposeCandidates({ ctx, request });
+        proposal = await traced({ planId, phase: 'candidates' }, () => agentFor({ planId, request }).proposeCandidates({ ctx, request }));
       } catch (error) {
         if (error instanceof AgentError) return problem(502, 'agent-failed', 'The agent could not propose places for this trip. Try again.', { code: error.code });
         throw error;
@@ -200,6 +249,7 @@ export function createAgentService({
         start: request.start ?? null,
         run: proposal.run,
         warning: null,
+        notices: noticesFor(proposal.run),
         candidates: proposal.candidates.map(draftCandidate),
         agentMemo: proposal.memo
       };
@@ -229,7 +279,7 @@ export function createAgentService({
       const proposed = draft.candidates.map(agentCandidate);
       const removedPlaceIds = proposed.filter((candidate) => !kept.has(candidate.placeId)).map((candidate) => candidate.placeId);
       const ctx = { userId: draft.ownerId, groupId: draft.groupId, budget: draft.budget, ...partyFor(draft.ownerId, draft.groupId) };
-      const built = await agentFor({ planId, request: draft.request }).buildSchedule({
+      const built = await traced({ planId, phase: 'schedule', runBefore: draft.run }, () => agentFor({ planId, request: draft.request }).buildSchedule({
         ctx,
         request: draft.request,
         candidates: proposed,
@@ -237,18 +287,19 @@ export function createAgentService({
         pinnedPlaceIds,
         removedPlaceIds,
         run: draft.run
-      });
+      }));
       if (!built.schedule) throw new AgentError('model-output-invalid', 'The agent produced no schedule.');
-      return { schedule: built.schedule, run: built.run };
+      // The backend validator on the schedule as the user will see it. Save
+      // runs it again on what the user made of it.
+      finalValidation({ plan: built.schedule, budget: draft.budget, group: null, draft, stage: 'schedule' });
+      return { schedule: built.schedule, run: built.run, notices: noticesFor(built.run) };
     },
 
     // Save's backend validation (contract C10) with the current forecast.
     // The request's rules (trip window, the ride from the start place, a stop
     // every day) are checked once the schedule has the right shape.
     validateForSave({ plan, data: savedData = data, budget, group, draft }) {
-      const issues = validatePlanForSave({ plan, data: savedData, weather: currentWeather(), budget, group, start: draft?.start ?? undefined });
-      if (!draft?.request || issues.some((issue) => issue.rule === RULES.SCHEMA)) return issues;
-      return [...requestIssues(plan, draft.request, savedData), ...issues];
+      return finalValidation({ plan, data: savedData, budget, group, draft, stage: 'save' });
     }
   });
 }

@@ -31,9 +31,16 @@ function defaultLog(entry) {
   process.stdout.write(`${JSON.stringify({ agent: entry })}\n`);
 }
 
-// The agent's lines in the event log: agent.tool and agent.model, by plan id.
-function eventLogger(events) {
-  return ({ planId, kind, ...entry }) => events.emit(`agent.${kind}`, { ...entry, id: planId, level: entry.error ? 'error' : 'info' });
+// The agent's lines in the event log, by plan id (docs/pa5-contracts.md, E1).
+const eventNames = { validator: 'validator.final' };
+function levelOf({ kind, error, outcome, ok }) {
+  if (error || outcome === 'error') return 'error';
+  return outcome === 'limit' || kind === 'model-retry' || ok === false ? 'warn' : 'info';
+}
+export function eventLogger(events) {
+  return ({ planId, kind, ...entry }) => {
+    events.emit(eventNames[kind] ?? `agent.${kind}`, { ...entry, id: planId, level: levelOf({ kind, ...entry }) });
+  };
 }
 
 // The longest start-up waits for the first live forecast. After that the
@@ -69,6 +76,7 @@ export async function createIntegration({ data, groups, drafts, profiles: givenP
     model: model ?? createModel({ env }),
     weather,
     planQuota: readPlanQuota(env.ATP_PLAN_QUOTA),
+    scoreFallback: true,
     log,
     now,
     today: () => formatVietnamInstant(now()).slice(0, 10)
