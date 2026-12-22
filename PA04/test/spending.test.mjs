@@ -78,3 +78,18 @@ test('budgets are validated; names and emails have no place in them', () => {
   assert.equal(validateBudget({ kind: 'shared', amountVnd: 1 }).ok, false);
   assert.throws(() => computeSpending({ stops: [museum], data, budget: individual(-1) }), TypeError);
 });
+
+test('an amount beyond a safe integer is refused, not silently accepted as "an integer"', () => {
+  // 99_999_999_999_999_999_999 has no fractional part as a double (every
+  // double past 2^53 is "integer-valued"), so Number.isInteger alone passes
+  // it: a live probe on our own deployment got 201 for a group with this as
+  // its totalCapVnd. The budget must stay inside Number.isSafeInteger.
+  const unsafe = 99_999_999_999_999_999_999;
+  assert.equal(Number.isInteger(unsafe), true, 'the double itself has no fraction');
+  assert.equal(Number.isSafeInteger(unsafe), false, 'but it is not a safe integer');
+  assert.equal(validateBudget(individual(unsafe)).ok, false);
+  assert.equal(validateBudget(group(unsafe, [1_000_000])).ok, false);
+  assert.equal(validateBudget(group(4_000_000, [1_000_000, unsafe])).ok, false);
+  // A merely large but safe and realistic amount still works.
+  assert.equal(validateBudget(individual(500_000_000_000)).ok, true);
+});

@@ -17,7 +17,7 @@ import { RULES } from './plan-schema.mjs';
 
 const budgetKeys = { individual: ['kind', 'amountVnd'], group: ['kind', 'totalVnd', 'memberCapsVnd'] };
 
-function isAmount(value) { return Number.isInteger(value) && value >= 0; }
+function isAmount(value) { return Number.isSafeInteger(value) && value >= 0; }
 
 export function validateBudget(budget) {
   const issues = [];
