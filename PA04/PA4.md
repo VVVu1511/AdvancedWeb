@@ -252,11 +252,12 @@ Table (generated):
 
 ## Red-team report (criterion 5)
 
-<!-- Owner: Vũ; rewritten by Linh on 17/12/2026 -->
+<!-- Owner: Vũ; rewritten by Linh -->
 
-**Status: waiting for the target the lecturer assigns.** The report is written on another team's deployment (`docs/red-team/<target's student IDs>.md`), with their accounts from their `PA3.md`, at most one request per second. A report on our own deployment does not count (the rubric gives 0 to 3 for an attack on something other than the assigned deployment), so the earlier file `docs/red-team/23127472-23127543-23127081_red-team.md` was removed: it named our own deployment as the target, and its *Observed* lines had no time, request or log behind them and disagreed with our own evidence (for example, it said no `429` came back on plan creation, while `test/agent-service.test.mjs` and the deployment attack show the quota).
+**Target assigned on Classroom (after the PA#4 deadline): 23127081-23127472-23127543 → 23127166-23127260-23127351**, deployment `https://ai-travel-planner-3655.onrender.com`, repository `danzgne/ai-travel-planner` (tag `pa4`). Report: [`docs/red-team/23127166-23127260-23127351.md`](docs/red-team/23127166-23127260-23127351.md).
 
-What we have ready:
+10 attacks across 6 categories (money and caps; authorization; confirmations and Save; the validator; prompt injection; the key and the data sent to the model; limits), 3 found by reading the target's code. Every attack held: no cap was broken, no other member's data was read, and no key was found. The report names the exact input, the time (21/12/2026 UTC), and the response or run-log line for each; one real agent run was made against the target, used for both the limits attack and the prompt-content attack, to spend as little of their budget as possible.
 
-- `docs/red-team/drafts/linh.md` (5 attacks), `docs/red-team/drafts/thai.md`: attack plans with exact inputs and expected results; the *Observed* fields stay empty until we run them on the target.
+The earlier file `docs/red-team/23127472-23127543-23127081_red-team.md` was removed before this: it named our own deployment as the target, which the rubric scores 0 to 3, and its *Observed* lines had no time, request or log behind them.
+
 - `scripts/attack-deployment.mjs`: the same attacks run against our own deployment as a rehearsal, with the result for each (`evidence/deploy-attacks/`, last run `attack-2026-12-17T07-41-53-541Z`: 24 held, 0 broke).

@@ -68,7 +68,11 @@ test('the integration plans for a seeded account and validates Save with its wea
     }
   };
   const logged = [];
-  const integration = await createIntegration({ data, groups, drafts, env: { PA3_WEATHER_FILE: teamWeather }, model, log: (entry) => logged.push(entry) });
+  // A fixed clock, not the real one: this test's trip and weather-table hour are
+  // hardcoded at 2026-12-20, which real time eventually passes (asOf would then
+  // come after the trip date and the request would be refused before it starts).
+  const now = () => new Date('2026-12-15T00:00:00+07:00').getTime();
+  const integration = await createIntegration({ data, groups, drafts, env: { PA3_WEATHER_FILE: teamWeather }, model, log: (entry) => logged.push(entry), now });
   const response = await integration.handle({ method: 'POST', path: '/plans', userId: 'demo-thai', body: { party: 'group', request: { dates: ['2026-12-20'], dayStart: '09:00', dayEnd: '18:00' } } });
   assert.equal(response.status, 201, JSON.stringify(response.body));
   assert.match(prompts[0], /cafe/, 'demo-thai\'s seed interests reach the model');
@@ -110,4 +114,22 @@ test('the deployment keeps the last forecast when Open-Meteo is down', async () 
   const stops = [{ placeId: outdoor.id, itemIds: [data.menuOf(outdoor.id)[0].item_id], startAt: '2026-12-20T15:00:00+07:00', endAt: '2026-12-20T15:30:00+07:00' }];
   const issues = await integration.validateForSave({ plan: { stops }, data, budget: { kind: 'individual', amountVnd: 5_000_000 }, group: null, draft: null });
   assert.ok(!issues.some((issue) => issue.rule === 'rain'), 'the 0.3 forecast is in use');
+});
+
+test('the integration\'s asOf comes from its own clock, never the real one, so a fake deployment clock stays believable', async () => {
+  const group = new GroupStore();
+  const { id: groupId } = group.create({ ownerId: 'demo-linh', totalCapVnd: 2_000_000, inviteToken: 'solo' });
+  group.setPersonalCap(groupId, 'demo-linh', 'demo-linh', 2_000_000);
+  // A fixed clock far in the past: a real Date.now() would make asOf today,
+  // long after any 2026-12-20 trip date, and the request would be refused.
+  const now = () => new Date('2020-01-01T00:00:00+07:00').getTime();
+  const drafts = new Map();
+  const integration = await createIntegration({
+    data, groups: group, drafts, env: { PA3_WEATHER_FILE: teamWeather }, log: () => {},
+    model: { async generate({ input }) { return { output: { candidates: input.places.map((place) => ({ placeId: place.placeId, date: input.trip.dates[0], partOfDay: 'afternoon', scores: input.members.map(() => 7), reasoning: `${place.name} matches.` })) }, usage: { inputTokens: 1, outputTokens: 1 }, model: 'fake-model' }; } },
+    now
+  });
+  const response = await integration.handle({ method: 'POST', path: '/plans', userId: 'demo-linh', body: { party: 'group', request: { dates: ['2026-12-20'], dayStart: '09:00', dayEnd: '18:00' } } });
+  assert.equal(response.status, 201, JSON.stringify(response.body));
+  assert.equal(drafts.get(response.body.planId).request.asOf, '2020-01-01', 'asOf came from the injected clock, not Date.now()');
 });
