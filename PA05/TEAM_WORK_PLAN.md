@@ -120,7 +120,7 @@ Brief gợi ý thứ tự cắt khi thiếu thời gian (bài quảng cáo, đi�
 - **T1:** mỗi tài khoản chỉ được 5 plan một giờ. Người chấm thử plan cho nhóm, ngày mưa, ngày lễ, rồi lặp lại một yêu cầu, nên dễ gặp `429`. Trước tuần chấm đặt `ATP_PLAN_QUOTA` cao hơn, sau khi đối chiếu với hạn mức của Gemini key.
 - **T1:** trace phải có lần chạy validator cuối cả khi người chấm chưa bấm Save. Ghi `validator.final` khi dựng xong lịch, và ghi lại lúc Save.
 - **T5 (đã sửa lời khuyên cũ):** bản trước khuyên gọi `forecast_days=16`. Lời khuyên đó sai: đề bài nói dự báo 7 ngày, và agent chỉ dùng dự báo trong 7 ngày kể từ hôm lập plan. Bảng dài hơn sẽ làm validator từ chối cơn mưa mà agent chưa từng kiểm tra. Vì vậy giữ mặc định 7 ngày; ngày lễ 01/01 không cần dự báo vì lấy từ bảng ngày lễ.
-- **T5:** tháng 12 là mùa khô nên ngày mưa thật có thể không rơi vào lúc chấm. Đặt `ATP_SAMPLE_RAIN_DATE=2026-12-31` để có mưa mẫu chiều **31/12**, ngày nằm trong tầm dự báo của cả tuần chấm. Màn hình và `PA5.md` phải ghi rõ đây là dự báo mẫu.
+- **T5:** tháng 12 là mùa khô nên ngày mưa thật có thể không rơi vào lúc chấm. Đặt `ATP_SAMPLE_RAIN_DATE=2026-12-31` để có mưa mẫu chiều **31/12**, ngày nằm trong tầm dự báo của cả tuần chấm. Màn hình và `PA5.md` phải ghi rõ đây là dự báo mẫu. Vào ngày quay video 24/12 dự báo chỉ tới 30/12, nên chưa thấy mưa của 31/12: trong video hãy lập plan cho ngày lễ **01/01/2027**, không phụ thuộc dự báo.
 
 ### LINH
 
