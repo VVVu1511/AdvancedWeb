@@ -34,6 +34,7 @@ export function createPa3Application({
   buildSchedule,
   validateForSave,
   planRequests = null,
+  features = null,
   secureCookies = true,
   sessionTtlMs,
   now
@@ -55,7 +56,8 @@ export function createPa3Application({
         return (await planRequests.handle(request)) ?? notFound();
       }
       if (request.path.startsWith('/plans/')) return confirmationApi.handle(request);
-      return notFound();
+      const feature = features?.match(request.path);
+      return (await feature?.handle(request)) ?? notFound();
     }
   };
   return {

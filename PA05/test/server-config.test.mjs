@@ -9,11 +9,11 @@ import { loadIntegration, loadTestAccounts, seedTestGroup } from '../src/server-
 
 const configuredAccounts = new URL('../config/test-accounts.json', import.meta.url);
 
-test('the repository contains four public accounts with no real-user domain', async () => {
+test('the repository contains four members, a business account and an admin, with no real-user domain', async () => {
   const accounts = await loadTestAccounts(configuredAccounts);
-  assert.equal(accounts.length, 4);
-  assert.equal(new Set(accounts.map((account) => account.userId)).size, 4);
-  assert.equal(new Set(accounts.map((account) => account.email)).size, 4);
+  assert.deepEqual(accounts.map((account) => account.role), ['member', 'member', 'member', 'member', 'business', 'admin']);
+  assert.equal(new Set(accounts.map((account) => account.userId)).size, 6);
+  assert.equal(new Set(accounts.map((account) => account.email)).size, 6);
   assert.equal(accounts.every((account) => account.email.endsWith('@example.test')), true);
 });
 
@@ -22,7 +22,7 @@ test('invalid account configuration fails before the server starts', async () =>
   try {
     const file = join(directory, 'accounts.json');
     await writeFile(file, JSON.stringify([{ userId: 'x', email: 'real@gmail.com', password: 'short' }]));
-    await assert.rejects(loadTestAccounts(file), /four test accounts/);
+    await assert.rejects(loadTestAccounts(file), /at least four test accounts/);
   } finally {
     await rm(directory, { recursive: true, force: true });
   }
@@ -49,7 +49,7 @@ test('seeded group identity and memberships survive a store restart', async () =
     const restartedGroups = new GroupStore({ storage: new JsonMapStore(file) });
     const restored = seedTestGroup(restartedGroups, accounts, { totalCapVnd: 4_000_000, personalCapVnd: 1_000_000 });
     assert.equal(restored.id, first.id);
-    assert.deepEqual(restored.members.map((member) => member.userId).sort(), accounts.map((account) => account.userId).sort());
+    assert.deepEqual(restored.members.map((member) => member.userId).sort(), accounts.filter((account) => account.role === 'member').map((account) => account.userId).sort());
     assert.equal(restartedGroups.view(first.id, accounts[1].userId).id, first.id);
   } finally {
     await rm(directory, { recursive: true, force: true });

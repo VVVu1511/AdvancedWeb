@@ -73,7 +73,7 @@ export class SessionStore {
       }
       if (this.#accounts.has(email)) throw new TypeError(`Duplicate account email ${email}.`);
       const salt = randomBytes(16);
-      this.#accounts.set(email, { userId: account.userId, salt, digest: scryptSync(account.password, salt, 32) });
+      this.#accounts.set(email, { userId: account.userId, role: account.role ?? 'member', salt, digest: scryptSync(account.password, salt, 32) });
     }
   }
 
@@ -94,7 +94,7 @@ export class SessionStore {
     const now = this.#now();
     this.#sweep(now);
     const token = randomBytes(32).toString('base64url');
-    this.#sessions.set(token, { userId: account.userId, expiresAt: now + this.#ttlMs });
+    this.#sessions.set(token, { userId: account.userId, role: account.role, expiresAt: now + this.#ttlMs });
     return { userId: account.userId, cookie: this.#cookie(token, Math.floor(this.#ttlMs / 1_000)) };
   }
 
@@ -122,7 +122,7 @@ export class SessionStore {
       this.#sessions.delete(token);
       return null;
     }
-    return { userId: session.userId };
+    return { userId: session.userId, role: session.role };
   }
 
   logout(request) {
@@ -150,7 +150,7 @@ export class SessionStore {
 export function createSessionApi({ sessions }) {
   if (!sessions || typeof sessions.login !== 'function') throw new TypeError('A session store is required.');
   return {
-    async handle({ method, path, body, headers = {}, userId }) {
+    async handle({ method, path, body, headers = {}, userId, role }) {
       if (method === 'POST' && path === '/session/login') {
         let result;
         try {
@@ -170,7 +170,8 @@ export function createSessionApi({ sessions }) {
       }
       if (method === 'GET' && path === '/session') {
         if (!userId) return problem(401, 'authentication-required', 'Sign in to continue.');
-        return json(200, { userId });
+        // The role is named only when it is not the usual one.
+        return json(200, { userId, ...(role && role !== 'member' ? { role } : {}) });
       }
       return problem(404, 'not-found', 'No matching session endpoint exists.');
     }

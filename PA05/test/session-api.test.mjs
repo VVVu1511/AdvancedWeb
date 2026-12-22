@@ -12,7 +12,7 @@ function fixture() {
   return { sessions, api: createSessionApi({ sessions }) };
 }
 
-test('login creates an HttpOnly same-site session and authentication returns only userId', async () => {
+test('login creates an HttpOnly same-site session and authentication returns only userId and role', async () => {
   const { sessions, api } = fixture();
   const response = await api.handle({
     method: 'POST',
@@ -28,7 +28,7 @@ test('login creates an HttpOnly same-site session and authentication returns onl
   assert.match(response.headers['set-cookie'], /Secure/);
 
   const cookie = response.headers['set-cookie'].split(';')[0];
-  assert.deepEqual(sessions.authenticate({ headers: { cookie } }), { userId: 'demo-linh' });
+  assert.deepEqual(sessions.authenticate({ headers: { cookie } }), { userId: 'demo-linh', role: 'member' });
 });
 
 test('login rejects unknown accounts and wrong passwords with the same response', async () => {
@@ -52,7 +52,7 @@ test('session identity ignores request bodies and logout invalidates the cookie'
     headers: {}
   });
   const cookie = login.headers['set-cookie'].split(';')[0];
-  assert.deepEqual(sessions.authenticate({ headers: { cookie }, body: { userId: 'attacker' } }), { userId: 'demo-linh' });
+  assert.deepEqual(sessions.authenticate({ headers: { cookie }, body: { userId: 'attacker', role: 'admin' } }), { userId: 'demo-linh', role: 'member' });
 
   const logout = await api.handle({ method: 'POST', path: '/session/logout', headers: { cookie } });
   assert.equal(logout.status, 204);

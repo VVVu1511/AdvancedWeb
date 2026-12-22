@@ -28,7 +28,7 @@ import { formatVietnamInstant } from './vn-time.mjs';
 // data only.
 
 const problemBase = 'https://ai-travel-planner.example/problems/';
-const bodyKeys = new Set(['request', 'party', 'groupId', 'budgetVnd']);
+const bodyKeys = new Set(['request', 'party', 'groupId', 'budgetVnd', 'runId']);
 
 function problem(status, type, detail, extra = {}, headers = {}) {
   return {
@@ -85,6 +85,7 @@ export function createAgentService({
   groups,
   drafts,
   profiles,
+  runs = null,
   model,
   weather = () => null,
   createValidator = createPlanValidator,
@@ -157,6 +158,8 @@ export function createAgentService({
     const unknownInterests = Array.isArray(body.request.interests) ? body.request.interests.filter((interest) => !INTERESTS.includes(interest)) : [];
     if (unknownInterests.length) return problem(422, 'unknown-interest', `Unknown interest ${JSON.stringify(unknownInterests[0])}. Interests are tags: ${INTERESTS.join(', ')}.`);
 
+    if (body.runId !== undefined && !runs?.usable(body.runId, userId, 'agent')) return problem(422, 'invalid-run', 'runId must be an open agent run of yours with no plan yet (POST /runs).');
+
     const found = budgetFor(userId, body);
     if (found.error) return found.error;
     const request = { ...structuredClone(body.request), budget: found.budget, asOf: today() };
@@ -172,7 +175,9 @@ export function createAgentService({
     quota.record(userId);
     running.add(userId);
     try {
-      const planId = newId();
+      // The run opened with the request gives the plan its id, so one id finds
+      // every line from the opening to Save.
+      const planId = body.runId ?? newId();
       const ctx = { userId, groupId: found.groupId, budget: found.budget, ...partyFor(userId, found.groupId) };
       let proposal;
       try {

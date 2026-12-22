@@ -12,9 +12,9 @@ test('the interests are the seventeen of the product owners README', () => {
   assert.deepEqual([...INTERESTS].sort(), ['architecture', 'art', 'cafe', 'culture', 'entertainment', 'family', 'food', 'history', 'local_life', 'music', 'nature', 'nightlife', 'photography', 'religion', 'shopping', 'street_food', 'view']);
 });
 
-test('every configured test account has a seed profile on the published places', async () => {
+test('every configured member account has a seed profile on the published places', async () => {
   const store = await loadProfiles(fileURLToPath(new URL('../data/profiles.json', import.meta.url)), { data: published });
-  const accounts = JSON.parse(await readFile(new URL('../config/test-accounts.json', import.meta.url), 'utf8'));
+  const accounts = JSON.parse(await readFile(new URL('../config/test-accounts.json', import.meta.url), 'utf8')).filter((account) => account.role === undefined);
   assert.equal(accounts.length, 4);
   for (const { userId } of accounts) {
     const { interests, visitedPlaceIds } = store.get(userId);

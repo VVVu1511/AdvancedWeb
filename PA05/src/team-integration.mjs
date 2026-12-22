@@ -22,14 +22,19 @@ function defaultLog(entry) {
   process.stdout.write(`${JSON.stringify({ agent: entry })}\n`);
 }
 
+// The agent's lines in the event log: agent.tool and agent.model, by plan id.
+function eventLogger(events) {
+  return ({ planId, kind, ...entry }) => events.emit(`agent.${kind}`, { ...entry, id: planId, level: entry.error ? 'error' : 'info' });
+}
+
 // The longest start-up waits for the first live forecast. After that the
 // server starts with no forecast (every hour unknown to the rain rule), and
 // the feed keeps loading in the background.
 export const WEATHER_WAIT_MS = 10_000;
 
-export async function createIntegration({ data, groups, drafts, env = process.env, model, fetchWeather = loadHoChiMinhWeather, log = defaultLog, now = () => Date.now(), weatherWaitMs = WEATHER_WAIT_MS }) {
+export async function createIntegration({ data, groups, drafts, profiles: givenProfiles, runs, events, env = process.env, model, fetchWeather = loadHoChiMinhWeather, log = events ? eventLogger(events) : defaultLog, now = () => Date.now(), weatherWaitMs = WEATHER_WAIT_MS }) {
   if (!model && !env[keyVariable(env)] && !(keyVariable(env) === 'GEMINI_API_KEY' && env.GOOGLE_API_KEY)) throw new Error(`${keyVariable(env)} is required for the planning agent.`);
-  const profiles = await loadProfiles(profilesFile, { data });
+  const profiles = givenProfiles ?? await loadProfiles(profilesFile, { data });
 
   let weather;
   if (env.PA3_WEATHER_FILE) {
@@ -51,6 +56,7 @@ export async function createIntegration({ data, groups, drafts, env = process.en
     groups,
     drafts,
     profiles,
+    runs,
     model: model ?? createModel({ env }),
     weather,
     log,

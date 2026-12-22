@@ -35,13 +35,14 @@ export function createHttpServer(app, { authenticate = () => null, maxBodyBytes 
       try { body = chunks.length ? JSON.parse(Buffer.concat(chunks).toString('utf8')) : undefined; } catch { body = undefined; }
       const identity = await authenticate(request);
       const userId = typeof identity === 'string' ? identity : identity?.userId ?? null;
+      const role = userId ? identity?.role ?? 'member' : null;
       if (request.aborted) {
         send(reply, 400, 'The request was aborted.');
         return;
       }
       if (reply.destroyed) return;
       const url = new URL(request.url, `http://${request.headers.host}`);
-      const result = await app.handle({ method: request.method, path: url.pathname, query: Object.fromEntries(url.searchParams), headers: request.headers, userId, body });
+      const result = await app.handle({ method: request.method, path: url.pathname, query: Object.fromEntries(url.searchParams), headers: request.headers, userId, role, body });
       if (request.aborted) {
         send(reply, 400, 'The request was aborted.');
         return;

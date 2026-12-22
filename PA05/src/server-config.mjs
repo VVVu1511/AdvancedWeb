@@ -2,6 +2,10 @@ import { readFile } from 'node:fs/promises';
 import { resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 
+export const ROLES = Object.freeze(['member', 'business', 'admin']);
+// The demo group is seeded from the first four members of the file.
+const GROUP_SIZE = 4;
+
 function validAccount(account) {
   return Boolean(
     account
@@ -11,6 +15,7 @@ function validAccount(account) {
     && account.email.endsWith('@example.test')
     && typeof account.password === 'string'
     && account.password.length >= 12
+    && ROLES.includes(account.role ?? 'member')
   );
 }
 
@@ -18,24 +23,24 @@ export async function loadTestAccounts(file) {
   const accounts = JSON.parse(await readFile(file, 'utf8'));
   if (
     !Array.isArray(accounts)
-    || accounts.length !== 4
     || !accounts.every(validAccount)
-    || new Set(accounts.map((account) => account.userId)).size !== 4
-    || new Set(accounts.map((account) => account.email.toLowerCase())).size !== 4
+    || accounts.filter((account) => (account.role ?? 'member') === 'member').length < GROUP_SIZE
+    || new Set(accounts.map((account) => account.userId)).size !== accounts.length
+    || new Set(accounts.map((account) => account.email.toLowerCase())).size !== accounts.length
   ) {
-    throw new Error('The configuration must contain four test accounts with unique ids, unique @example.test emails and passwords of at least 12 characters.');
+    throw new Error('The configuration must contain at least four test accounts with the role member, unique ids, unique @example.test emails, passwords of at least 12 characters and the role member, business or admin.');
   }
-  return accounts.map((account) => ({ ...account, email: account.email.toLowerCase() }));
+  return accounts.map((account) => ({ ...account, role: account.role ?? 'member', email: account.email.toLowerCase() }));
 }
 
 export function seedTestGroup(groups, accounts, { totalCapVnd, personalCapVnd }) {
-  const [owner, ...members] = accounts;
+  const [owner, ...members] = accounts.filter((account) => (account.role ?? 'member') === 'member').slice(0, GROUP_SIZE);
   const existing = groups.findOwned(owner.userId);
   if (existing) {
-    const expectedMembers = new Set(accounts.map((account) => account.userId));
-    if (existing.members.length !== expectedMembers.size || existing.members.some((member) => !expectedMembers.has(member.userId))) {
-      throw new Error('The stored demo group does not match the configured test accounts.');
-    }
+    // Someone who opened the invite link is a member too, so a group with more
+    // members than the seed is normal and must not stop the server.
+    const joined = new Set(existing.members.map((member) => member.userId));
+    if (members.some((member) => !joined.has(member.userId))) throw new Error('The stored demo group does not match the configured test accounts.');
     return existing;
   }
   const created = groups.create({ ownerId: owner.userId, totalCapVnd });
