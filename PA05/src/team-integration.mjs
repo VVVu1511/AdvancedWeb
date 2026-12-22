@@ -2,6 +2,7 @@ import { fileURLToPath } from 'node:url';
 import { createAgentService, PLAN_QUOTA } from './agent-service.mjs';
 import { createModel, keyVariable } from './model-factory.mjs';
 import { loadHoChiMinhWeather } from './open-meteo.mjs';
+import { createAlert, readSlo } from './slo-alert.mjs';
 import { loadProfiles } from './profiles.mjs';
 import { formatVietnamInstant } from './vn-time.mjs';
 import { createWeatherFeed, readWeatherFile } from './weather-feed.mjs';
@@ -17,6 +18,7 @@ import { createWeatherFeed, readWeatherFile } from './weather-feed.mjs';
 //                      forecast, for a repeatable demonstration. Once its
 //                      last hour has passed the live forecast takes over
 //   ATP_SAMPLE_RAIN_DATE  a date (YYYY-MM-DD) with a sample rainy afternoon
+//   ATP_SLO_SECONDS, ATP_ALERT_WEBHOOK  see src/slo-alert.mjs
 //   ATP_PLAN_QUOTA     plans one account may start, as "<per hour>,<per day>";
 //                      default 5,20
 
@@ -39,9 +41,11 @@ function levelOf({ kind, error, outcome, ok }) {
   if (error || outcome === 'error') return 'error';
   return outcome === 'limit' || kind === 'model-retry' || ok === false ? 'warn' : 'info';
 }
-export function eventLogger(events) {
+export function eventLogger(events, alert = null) {
   return ({ planId, kind, ...entry }) => {
     events.emit(eventNames[kind] ?? `agent.${kind}`, { ...entry, id: planId, level: levelOf({ kind, ...entry }) });
+    // Not awaited: a slow webhook must not hold up the plan.
+    if (kind === 'finished') alert?.check(planId).catch((error) => events.emit('server.error', { id: planId, level: 'error', path: 'alert', error: error.message }));
   };
 }
 
@@ -52,11 +56,11 @@ const datePattern = /^\d{4}-\d{2}-\d{2}$/;
 // the feed keeps loading in the background.
 export const WEATHER_WAIT_MS = 10_000;
 
-export async function createIntegration({ data, groups, drafts, profiles: givenProfiles, runs, events, env = process.env, model, fetchWeather = loadHoChiMinhWeather, log, now = () => Date.now(), weatherWaitMs = WEATHER_WAIT_MS }) {
+export async function createIntegration({ data, groups, drafts, profiles: givenProfiles, runs, events, env = process.env, model, fetchWeather = loadHoChiMinhWeather, log, fetchAlert = fetch, now = () => Date.now(), weatherWaitMs = WEATHER_WAIT_MS }) {
   if (!model && !env[keyVariable(env)] && !(keyVariable(env) === 'GEMINI_API_KEY' && env.GOOGLE_API_KEY)) throw new Error(`${keyVariable(env)} is required for the planning agent.`);
   const sampleRainDate = env.ATP_SAMPLE_RAIN_DATE || null;
   if (sampleRainDate && (!datePattern.test(sampleRainDate) || Number.isNaN(Date.parse(sampleRainDate)))) throw new Error('ATP_SAMPLE_RAIN_DATE must be a YYYY-MM-DD date.');
-  const write = log ?? (events ? eventLogger(events) : defaultLog);
+  const write = log ?? (events ? eventLogger(events, createAlert({ events, slo: readSlo(env), webhook: env.ATP_ALERT_WEBHOOK || null, fetchImpl: fetchAlert, now })) : defaultLog);
   const profiles = givenProfiles ?? await loadProfiles(profilesFile, { data });
 
   // Open-Meteo's forecast starts today, so a usable one covers this hour.
