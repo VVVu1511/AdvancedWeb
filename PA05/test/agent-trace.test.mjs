@@ -18,17 +18,17 @@ import { createWeatherTable } from '../src/weather.mjs';
 const data = await loadPlaceData(fileURLToPath(new URL('../shared-data/', import.meta.url)));
 const answer = ({ input }) => ({ output: { candidates: input.places.map((place) => ({ placeId: place.placeId, date: input.trip.dates[0], partOfDay: 'afternoon', scores: input.members.map(() => 7), reasoning: 'It fits.' })) }, usage: { inputTokens: 4_000, outputTokens: 1_000 }, model: 'gemini-3.5-flash-lite' });
 
-async function deployment({ generate = async (call) => answer(call), env = {} } = {}) {
+async function deployment({ generate = async (call) => answer(call), env = {}, places = data } = {}) {
   const events = createEventLog({ write: () => {} });
   const groups = new GroupStore();
   const drafts = new Map();
   const sharedPlans = new Map();
-  const integration = await createIntegration({ data, groups, drafts, events, profiles: createProfileStore([]), model: { name: 'gemini-2.5-flash', generate }, env, fetchWeather: async () => createWeatherTable([]) });
+  const integration = await createIntegration({ data: places, groups, drafts, events, profiles: createProfileStore([]), model: { name: 'gemini-2.5-flash', generate }, env, fetchWeather: async () => createWeatherTable([]) });
   const confirmation = createConfirmationApi({ groups, drafts, sharedPlans, data, buildSchedule: integration.buildSchedule, validateForSave: integration.validateForSave });
   const plan = () => integration.handle({ method: 'POST', path: '/plans', userId: 'demo-linh', body: { party: 'solo', budgetVnd: 3_000_000, request: { dates: ['2030-01-07'], dayStart: '09:00', dayEnd: '20:00' } } });
   const confirm = (id) => confirmation.handle({ method: 'POST', path: `/plans/${id}/candidates/confirm`, userId: 'demo-linh', body: { pinnedPlaceIds: [], removedPlaceIds: [] } });
   const save = (id, schedule) => confirmation.handle({ method: 'POST', path: `/plans/${id}/save`, userId: 'demo-linh', body: schedule });
-  return { events, drafts, sharedPlans, groups, plan, confirm, save };
+  return { events, drafts, sharedPlans, groups, integration, plan, confirm, save };
 }
 
 test('one id finds the whole run: tools, model with cost, validator, phases, and no person', async () => {
@@ -78,4 +78,13 @@ test('a busy Gemini API shows as a retry, also when the retry works', async () =
 test('a cost is measured or unknown, never a made-up zero', () => {
   assert.equal(costUsd('some-new-model', { inputTokens: 5, outputTokens: 5 }), null);
   assert.equal(costUsd('gemini-3.5-flash-lite', null), null);
+});
+
+test('a trip with too few open places is a refusal the user can fix, not a returned plan', async () => {
+  // Only five places are open to choose from.
+  const { events, integration } = await deployment({ places: { ...data, eligiblePlaces: () => data.eligiblePlaces().slice(0, 5) } });
+  const response = await integration.handle({ method: 'POST', path: '/plans', userId: 'demo-linh', body: { party: 'solo', budgetVnd: 3_000_000, request: { dates: ['2030-01-07'], dayStart: '09:00', dayEnd: '20:00' } } });
+  assert.equal(response.status, 422);
+  const finished = events.query({ event: 'agent.finished' });
+  assert.deepEqual(finished.map(({ outcome }) => outcome), ['refused']);
 });

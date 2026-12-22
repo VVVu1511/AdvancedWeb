@@ -75,3 +75,12 @@ test('a webhook that is down is logged and does not break the plan', async () =>
   assert.equal(readSlo({}), SLO);
   assert.throws(() => readSlo({ ATP_SLO_SECONDS: '0' }), /ATP_SLO_SECONDS/);
 });
+
+test('a check reads only the lines it judges, so a long log does not slow a plan down', async () => {
+  const events = made([...run('a', 0, 1), ...run('b', 10, 1), ...run('c', 20, 1, 'error')]);
+  const asked = [];
+  const watched = { emit: events.emit, query: (filter) => { asked.push(filter?.event); return events.query(filter); } };
+  await createAlert({ events: watched, now: () => T0 + 60_000 }).check('c');
+  assert.ok(asked.length && asked.every(Boolean), 'never the whole log');
+  assert.equal(events.query({ event: 'alert.fired' }).length, 1);
+});

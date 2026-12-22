@@ -94,10 +94,13 @@ export function createAlert({ events, slo = SLO, webhook = null, fetchImpl = fet
     // Called with the id of the request that just ended. Resolves when a
     // notification, if any, was sent.
     async check(id = null) {
-      const entries = events.query();
+      // Only the lines it judges: the whole log grows with every tool call.
+      // The sort is stable, so a start stays before the end of the same ms.
+      const read = (names) => names.flatMap((event) => events.query({ event })).sort((first, second) => first.time.localeCompare(second.time));
+      const entries = read(['agent.started', 'agent.finished']);
       const state = evaluateSlo(entries, { slo, now: now() });
       if (!state.enough) return state;
-      const firing = isFiring(entries);
+      const firing = isFiring(read(['alert.fired', 'alert.resolved']));
       if (state.met === !firing) return state;
       const fields = { id, slo: state.name, value: Number(state.share.toFixed(4)), target: state.target, withinMs: state.withinMs, runs: state.runs };
       const measured = `${percent(state.share)} of the last ${state.runs} plan requests returned within ${state.withinMs / 1_000} s (target ${percent(state.target)}).`;

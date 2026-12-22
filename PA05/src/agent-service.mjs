@@ -130,7 +130,9 @@ export function createAgentService({
     });
     try {
       const result = await work();
-      finished(result.run?.limitHit ? 'limit' : 'ok', result.run);
+      // Too few open places is answered 422: the user changes the trip.
+      const tooFew = !result.run?.limitHit && result.candidates && result.candidates.length < PROPOSAL_SIZE.min;
+      finished(result.run?.limitHit ? 'limit' : tooFew ? 'refused' : 'ok', result.run, tooFew ? { code: 'too-few-open-places' } : {});
       return result;
     } catch (error) {
       // status 422 marks something the user can change, not a failure.
