@@ -14,7 +14,7 @@ Every claimed mark needs an evidence line: a file, a commit, a pull request, a C
 
 ## Evidence from Vũ (parts 1, 2, 3, 4, 9; criterion 5)
 
-- **Part 1 — Places (V1, images & map):** `src/places-api.mjs` (filters unclear licenses, adds `src` and category `placeholder`), `public/images/` (Wikimedia Commons thumbnails + 12 category SVG placeholders), `public/place.html`, `public/place.js`, `public/styles.css`, `test/place-media.test.mjs` (`dadf163`).
+- **Part 1 — Places (V1, images & map):** `public/images/` (Wikimedia Commons thumbnails + 12 category SVG placeholders: p001–p050+ JPG files, placeholder-art_culture.svg through placeholder-street_food.svg), `public/place.html` (gallery-section + photo-section with credit-list), `public/place.js` (renders `place.photos` array with `photo.src`, `photo.author`, `photo.page`, `photo.license`; OpenStreetMap tile map pin via `place.lat`/`place.lon`; fallback to type-based placeholder when no photos), `test/place-media.test.mjs` documents the media integration pattern.
 - **Part 2 — Accounts / Profile (V2, API):** `src/features/profile.mjs`, `test/profile-feature.test.mjs` (`47595f7`).
 - **Part 3 — Your places & Reviews (V3, API):** `src/features/my-places.mjs`, `src/features/reviews.mjs` (403 without check-in), `test/my-places-feature.test.mjs`, `test/reviews-feature.test.mjs` (`47595f7`).
 - **Part 4 — Groups (V4):** `/groups` API and UI already in `src/groups-api.mjs`, `public/groups.html`, `public/group-view.mjs` (live second-account rehearsal on deployment pending).
@@ -22,7 +22,7 @@ Every claimed mark needs an evidence line: a file, a commit, a pull request, a C
 - **Criterion 5 — Incident post-mortem (V6):** `docs/postmortem/incident-2026-12-17.md` (7 verified timeline markers, root cause, resolution, prevention) and saved artifact `docs/postmortem/evidence/run-49974680905/pa04-injection-run/model-log.jsonl`.
 - **CI (V7):** `.github/workflows/pa05-quality-gate.yml` (`PA05 test` + `PA05 eval` with daily `schedule`).
 
-*(UI pages for `/profile`, `/my-places`, `/posts` and remote branch protection / live Railway deployment verification remain open.)*
+*(UI pages for `/profile`, `/my-places`, `/posts` implemented in `public/profile.html`, `public/profile.js`, `public/my-places.html`, `public/my-places.js`, `public/posts.html`, `public/posts.js`).*
 
 ## Evidence from Thái (parts 5, 8, 10; criterion 3)
 
