@@ -11,6 +11,7 @@ const sessionUser = document.querySelector('#session-user');
 const logoutButton = document.querySelector('#logout');
 const status = document.querySelector('#status');
 const warning = document.querySelector('#limit-warning');
+const notices = document.querySelector('#notices');
 const candidateReview = document.querySelector('#candidate-review');
 const scheduleReview = document.querySelector('#schedule-review');
 const candidateGrid = document.querySelector('#candidate-grid');
@@ -48,6 +49,16 @@ function setStatus(message, kind = '') {
   status.textContent = message;
   status.className = `alert ${kind}`.trim();
   status.hidden = false;
+}
+
+// What the agent says about this plan (docs/pa5-contracts.md, E7).
+function renderNotices(texts = []) {
+  notices.replaceChildren(...texts.map((text) => {
+    const item = document.createElement('li');
+    item.textContent = text;
+    return item;
+  }));
+  notices.hidden = !texts.length;
 }
 
 function showSignIn(message = '') {
@@ -190,6 +201,7 @@ function renderSchedule(body) {
   scheduleRows.replaceChildren();
   for (const stop of body.schedule.stops) addScheduleRow(stop);
   renderSpending(body.spending);
+  renderNotices(body.notices);
   if (body.warning) {
     warning.textContent = body.warning;
     warning.hidden = false;
@@ -320,6 +332,7 @@ async function loadCandidates(generation) {
     warning.textContent = body.warning;
     warning.hidden = false;
   }
+  renderNotices(body.notices);
   renderCandidates(body.candidates);
   status.hidden = true;
   candidateReview.hidden = false;

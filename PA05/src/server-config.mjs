@@ -20,7 +20,24 @@ function validAccount(account) {
 }
 
 export async function loadTestAccounts(file) {
-  const accounts = JSON.parse(await readFile(file, 'utf8'));
+  return readAccounts(await readFile(file, 'utf8'));
+}
+
+// The accounts of this server (docs/pa5-contracts.md, E8): ATP_ACCOUNTS_JSON
+// (the JSON itself) or ATP_ACCOUNTS_FILE, else the file in the repository. The
+// repository is public, so its business and admin passwords are too: in
+// production those two roles come only from the environment.
+export async function loadServerAccounts({ env = process.env, localFile, production = false }) {
+  if (env.ATP_ACCOUNTS_JSON) return readAccounts(env.ATP_ACCOUNTS_JSON);
+  if (env.ATP_ACCOUNTS_FILE) return loadTestAccounts(env.ATP_ACCOUNTS_FILE);
+  const accounts = await loadTestAccounts(localFile);
+  return production ? accounts.filter((account) => account.role === 'member') : accounts;
+}
+
+function readAccounts(text) {
+  let accounts;
+  // A JSON error quotes its input, which holds passwords: never repeat it.
+  try { accounts = JSON.parse(text); } catch { throw new Error('The test accounts are not valid JSON.'); }
   if (
     !Array.isArray(accounts)
     || !accounts.every(validAccount)

@@ -9,7 +9,7 @@ import { JsonMapStore } from './json-map-store.mjs';
 import { loadPlaceData } from './place-data.mjs';
 import { loadProfiles } from './profiles.mjs';
 import { createRunRegistry } from './run-registry.mjs';
-import { loadIntegration, loadTestAccounts, seedTestGroup } from './server-config.mjs';
+import { loadIntegration, loadServerAccounts, seedTestGroup } from './server-config.mjs';
 
 const port = Number(process.env.PORT ?? 3000);
 if (!Number.isInteger(port) || port < 1 || port > 65_535) throw new Error('PORT must be an integer from 1 to 65535.');
@@ -18,8 +18,7 @@ const production = process.env.NODE_ENV === 'production';
 const stateDirectory = process.env.PA3_STATE_DIR ?? fileURLToPath(new URL('../var/', import.meta.url));
 await mkdir(stateDirectory, { recursive: true });
 
-// The marking accounts live outside the repository: set ATP_ACCOUNTS_FILE.
-const accounts = await loadTestAccounts(process.env.ATP_ACCOUNTS_FILE || new URL('../config/test-accounts.json', import.meta.url));
+const accounts = await loadServerAccounts({ localFile: new URL('../config/test-accounts.json', import.meta.url), production });
 const data = await loadPlaceData(fileURLToPath(new URL('../shared-data/', import.meta.url)));
 const groups = new GroupStore({ storage: new JsonMapStore(`${stateDirectory}/groups.json`) });
 const demoGroup = seedTestGroup(groups, accounts, { totalCapVnd: 4_000_000, personalCapVnd: 1_000_000 });
@@ -55,7 +54,10 @@ const application = createPa3Application({
   features,
   secureCookies: production
 });
-const server = createHttpServer(application.app, { authenticate: application.authenticate });
+const server = createHttpServer(application.app, {
+  authenticate: application.authenticate,
+  onError: (error, { method, path }) => events.emit('server.error', { level: 'error', method, path, error: error.message, at: error.stack?.split('\n')[1]?.trim() })
+});
 
 server.listen(port, '0.0.0.0', () => {
   process.stdout.write(`PA05 server listening on port ${port}; test group ${demoGroup.id}\n`);

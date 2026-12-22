@@ -11,7 +11,7 @@ function send(reply, status, detail) {
   reply.end(JSON.stringify({ status, type: `${problemBase}${type}`, title: status === 413 ? 'Payload too large' : status === 400 ? 'Bad request' : 'Request failed', detail }));
 }
 
-export function createHttpServer(app, { authenticate = () => null, maxBodyBytes = defaultMaxBodyBytes } = {}) {
+export function createHttpServer(app, { authenticate = () => null, maxBodyBytes = defaultMaxBodyBytes, onError = () => {} } = {}) {
   if (!Number.isInteger(maxBodyBytes) || maxBodyBytes < 0) throw new RangeError('maxBodyBytes must be a non-negative integer.');
   return createServer(async (request, reply) => {
     try {
@@ -59,6 +59,8 @@ export function createHttpServer(app, { authenticate = () => null, maxBodyBytes 
         send(reply, 400, 'The request was aborted.');
         return;
       }
+      // The caller gets no detail; the log does, or nobody could find the bug.
+      onError(error, { method: request.method, path: request.url.split('?')[0] });
       send(reply, 500, 'The request could not be processed.');
     }
   });

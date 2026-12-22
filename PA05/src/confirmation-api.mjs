@@ -104,6 +104,12 @@ function runWarning(run, legacyWarning = null) {
   return legacyWarning;
 }
 
+// What the agent wants the group to know about this plan: a holiday, moved
+// outdoor stops, a fallback (docs/pa5-contracts.md, E7). Text only.
+function noticesOf(plan) {
+  return (Array.isArray(plan.notices) ? plan.notices : []).filter((notice) => typeof notice === 'string' && notice);
+}
+
 function budgetFor(draft, groups, userId) {
   if (draft.budget) return draft.budget;
   if (!draft.groupId) return null;
@@ -150,6 +156,7 @@ function scheduleReview(draft, dependencies) {
     phase: draft.phase,
     run: draft.run ? structuredClone(draft.run) : null,
     warning: runWarning(draft.run, draft.warning ?? null),
+    notices: noticesOf(draft),
     schedule: structuredClone(draft.schedule),
     placeOptions: structuredClone(placeOptionsFor(draft, dependencies.data)),
     spending: spending ? structuredClone(spending) : null,
@@ -188,6 +195,7 @@ export function createConfirmationApi({ groups, drafts = new Map(), sharedPlans 
           return response(200, {
             planId: shared.id,
             phase: 'shared',
+            notices: noticesOf(shared),
             schedule: structuredClone(shared.schedule),
             placeOptions: structuredClone(placeOptionsFor(shared, data)),
             spending: shared.spending ? structuredClone(shared.spending) : null,
@@ -209,6 +217,7 @@ export function createConfirmationApi({ groups, drafts = new Map(), sharedPlans 
           phase: draft.phase ?? 'candidate-review',
           run: draft.run ? structuredClone(draft.run) : null,
           warning: runWarning(draft.run, draft.warning ?? null),
+          notices: noticesOf(draft),
           candidates: structuredClone(draft.candidates)
         });
       }
@@ -255,6 +264,7 @@ export function createConfirmationApi({ groups, drafts = new Map(), sharedPlans 
         };
         draft.schedule = structuredClone(build.schedule);
         draft.run = structuredClone(build.run);
+        if (build.notices) draft.notices = noticesOf(build);
         draft.phase = 'schedule-review';
         drafts.set(draft.id, draft);
         return response(200, scheduleReview(draft, { data, groups, userId }));
@@ -283,6 +293,7 @@ export function createConfirmationApi({ groups, drafts = new Map(), sharedPlans 
           return response(200, {
             planId: existing.id,
             phase: 'shared',
+            notices: noticesOf(existing),
             schedule: structuredClone(existing.schedule),
             placeOptions: structuredClone(placeOptionsFor(existing, data)),
             spending: existing.spending ? structuredClone(existing.spending) : null,
@@ -318,6 +329,7 @@ export function createConfirmationApi({ groups, drafts = new Map(), sharedPlans 
           ownerId: draft.ownerId,
           groupId: draft.groupId,
           budget: structuredClone(budget),
+          notices: noticesOf(draft),
           schedule: structuredClone(draft.schedule),
           spending: structuredClone(spending)
         };
@@ -326,6 +338,7 @@ export function createConfirmationApi({ groups, drafts = new Map(), sharedPlans 
         return response(201, {
           planId: shared.id,
           phase: 'shared',
+          notices: noticesOf(shared),
           schedule: structuredClone(shared.schedule),
           placeOptions: structuredClone(placeOptionsFor(shared, data)),
           spending: structuredClone(shared.spending),

@@ -1,5 +1,5 @@
 import { fileURLToPath } from 'node:url';
-import { createAgentService } from './agent-service.mjs';
+import { createAgentService, PLAN_QUOTA } from './agent-service.mjs';
 import { createModel, keyVariable } from './model-factory.mjs';
 import { loadHoChiMinhWeather } from './open-meteo.mjs';
 import { loadProfiles } from './profiles.mjs';
@@ -15,8 +15,17 @@ import { createWeatherFeed, readWeatherFile } from './weather-feed.mjs';
 //   ATP_MODEL          the model id; default gemini-2.5-flash (claude-opus-5-5 for anthropic)
 //   PA3_WEATHER_FILE   a fixed forecast file instead of the live Open-Meteo
 //                      forecast, for a repeatable demonstration
+//   ATP_PLAN_QUOTA     plans one account may start, as "<per hour>,<per day>";
+//                      default 5,20
 
 const profilesFile = fileURLToPath(new URL('../data/profiles.json', import.meta.url));
+
+export function readPlanQuota(value) {
+  if (!value) return PLAN_QUOTA;
+  const match = /^([1-9]\d{0,3}),([1-9]\d{0,3})$/.exec(value);
+  if (!match) throw new Error('ATP_PLAN_QUOTA must be "<per hour>,<per day>", for example 5,20.');
+  return PLAN_QUOTA.map((window, index) => ({ ...window, max: Number(match[index + 1]) }));
+}
 
 function defaultLog(entry) {
   process.stdout.write(`${JSON.stringify({ agent: entry })}\n`);
@@ -59,6 +68,7 @@ export async function createIntegration({ data, groups, drafts, profiles: givenP
     runs,
     model: model ?? createModel({ env }),
     weather,
+    planQuota: readPlanQuota(env.ATP_PLAN_QUOTA),
     log,
     now,
     today: () => formatVietnamInstant(now()).slice(0, 10)
