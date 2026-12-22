@@ -1,6 +1,6 @@
 # AI Travel Planner PA#5 contributor rules
 
-Rules for anyone, person or assistant, who changes `PA05/`, which started as a copy of `PA04/` at `ee16c9e`. The PA#4 rules below still apply. Who owns which files is in [`TEAM_WORK_PLAN.md`](TEAM_WORK_PLAN.md), section 5; the seams between the workstreams are in [`docs/pa5-contracts.md`](docs/pa5-contracts.md).
+Rules for anyone, person or assistant, who changes `PA05/`, which started as a copy of `PA04/` at `ee16c9e`. The PA#4 rules below still apply. Who owns which files is in [`TEAM_WORK_PLAN.md`](TEAM_WORK_PLAN.md), section 7; the seams between the workstreams are in [`docs/pa5-contracts.md`](docs/pa5-contracts.md).
 
 - Add a route as a file in `src/features/` and a page as a file in `public/`. Do not edit another owner's file.
 - Never put a member's name, email or user id in an event or a prompt.

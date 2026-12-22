@@ -12,18 +12,34 @@ AI Travel Planner, team 23127081 · 23127472 · 23127543. The build is in [`PA05
 
 ## Scope: the ten parts
 
-| Part | Owner | Where to try it |
-|---|---|---|
-| 1. Places | Vũ | TODO |
-| 2. Accounts | Vũ | TODO |
-| 3. Your places | Vũ | TODO |
-| 4. Groups | Vũ | TODO |
-| 5. Weather and holidays | Thái | TODO |
-| 6. Both modes | Linh | TODO |
-| 7. Editing together | Linh | TODO |
-| 8. Report a problem | Thái | TODO |
-| 9. Posts | Vũ | TODO |
-| 10. Travel companions | Thái | TODO |
+The parts are grouped by owner.
+
+### Vũ
+
+| Part | Where to try it |
+|---|---|
+| 1. Places | TODO |
+| 2. Accounts | TODO |
+| 3. Your places | TODO |
+| 4. Groups | TODO |
+| 9. Posts | TODO |
+
+### Thái
+
+| Part | Where to try it |
+|---|---|
+| 5. Weather and holidays | TODO |
+| 8. Report a problem | TODO |
+| 10. Travel companions | TODO |
+
+### Linh
+
+| Part | Where to try it |
+|---|---|
+| 6. Both modes | TODO |
+| 7. Editing together | TODO |
+
+### Cuts
 
 Parts the product owners cut: none that we rely on. Any cut needs a link to the decision.
 

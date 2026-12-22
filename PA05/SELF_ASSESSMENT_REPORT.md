@@ -1,6 +1,6 @@
 # PA#5 self-assessment report
 
-Every claimed mark needs an evidence line: a file, a commit, a pull request, a CI run, a dashboard or a line range of a log. The criterion's owner fills the row; Linh checks the total against the zip's file name.
+Every claimed mark needs an evidence line: a file, a commit, a pull request, a CI run, a dashboard or a line range of a log. Each owner writes the evidence under their own heading below; on 24/12 Linh copies it into the table and checks the total against the zip's file name, so the table has one editor.
 
 | # | Criterion | Owner | Claimed | Evidence |
 |---|---|---|---:|---|
@@ -12,4 +12,18 @@ Every claimed mark needs an evidence line: a file, a commit, a pull request, a C
 | 6 | `AI-LOG.md` | all three | TODO / 10 | |
 |  | Total | | TODO / 100 | |
 
+## Evidence from Vũ (parts 1, 2, 3, 4, 9; criterion 5)
+
+TODO
+
+## Evidence from Thái (parts 5, 8, 10; criterion 3)
+
+TODO
+
+## Evidence from Linh (parts 6, 7; criteria 1, 4)
+
+TODO
+
 ## What we did not manage
+
+TODO

@@ -24,7 +24,10 @@ The emitter owns the event. The reader builds against this table with made-up li
 | `plan.saved` | confirmation API | `mode`, `version`, `edits` (total before this Save), `sinceOpenedMs` | Linh |
 | `plan.conflict` | confirmation API | `baseVersion`, `currentVersion` | Linh |
 | `problem.reported` | reports | `reportId`, `kind`, `stopIndex`, `placeId` | Thái |
+| `server.error` | the server, when a request crashes with 500 | `method`, `path`, `error`, `at` | works; `id` is `null` |
 | `alert.fired`, `alert.resolved` | alert | `slo`, `value`, `target`, `runs` | Thái |
+
+`GET /ops/events?id=&event=&since=` answers the raw lines as JSON to an `admin` account (works). It is the way to read and copy the evidence of a run without waiting for Thái's pages.
 
 ## E2. One id from opening to Save (`src/run-registry.mjs`)
 
@@ -48,7 +51,7 @@ Every `src/features/*.mjs` exports `prefix` and `createFeature(context)`, which 
 | Prefix | Owner |
 |---|---|
 | `/profile`, `/my-places`, `/reviews`, `/posts` | Vũ |
-| `/ops`, `/reports`, `/companions` | Thái |
+| `/ops` (`/ops/events` works), `/reports`, `/companions` | Thái |
 | `/runs` (works), `/version`, `/manual-plans` | Linh |
 
 ## E4. A page is one file (`src/web-app.mjs`)
@@ -58,7 +61,7 @@ Every html, js, mjs, css, json, svg, png, jpg and webp file in `public/`, subfol
 ## E5. Accounts, roles and profiles
 
 - Roles: `member`, `business`, `admin`. `GET /session` answers `{ userId }`, plus `role` when it is not `member`.
-- `config/test-accounts.json` holds local accounts only: its passwords are public. The deployment reads `ATP_ACCOUNTS_FILE` (same format) from outside the repository.
+- `config/test-accounts.json` holds local accounts only: its passwords are public. In production the business and admin accounts of this file are left out; the deployment's own accounts come from the environment (E8).
 - `profiles.get(userId)` and `profiles.set(userId, { interests?, visitedPlaceIds? })`. The agent reads the same store, so a profile change or a check-in reaches the next plan. Interests are tags from the vocabulary only.
 
 ## E6. Links between pages
@@ -66,3 +69,27 @@ Every html, js, mjs, css, json, svg, png, jpg and webp file in `public/`, subfol
 - A schedule row links to `/report.html?plan=<plan id>&stop=<index from 0>&place=<place id>`. Linh renders the link; Thái's page works from the address alone.
 - A place id links to `/place.html?id=<place id>`.
 - A run links to `/ops.html?id=<plan id>`.
+
+## E7. What the agent tells the group: `notices`
+
+`draft.notices` is a list of plain sentences in English, for example "1 January is a public holiday: check the opening hours." or "The model was busy, so code scored these places." Thái fills it in `agent-service.mjs`: on the draft in phase A, and in the result of `buildSchedule` (`{ schedule, run, notices }`), which replaces the first list. The confirmation API already returns `notices` with the candidates, the schedule and the saved plan, and `app.js` already shows them, so neither file needs a change for this. Never put text written by a user in a notice.
+
+## E8. Environment variables
+
+The owner sets the variable on Railway and removes it when it is no longer needed. Tell the others first: a change restarts the server and signs everyone out.
+
+| Variable | Owner | Meaning |
+|---|---|---|
+| `ATP_ACCOUNTS_JSON` | Linh | The deployment's accounts as JSON text. `ATP_ACCOUNTS_FILE` (a path) also works. |
+| `ATP_COMMIT` | Linh | The commit hash that `/version` shows; the deploy script sets it. |
+| `GEMINI_API_KEY`, `ATP_MODEL` | Linh | As in PA#4. |
+| `PA3_WEATHER_FILE` | Thái | A fixed forecast. While it is set the live forecast is off. |
+| `ATP_PLAN_QUOTA` | Thái | Plans one account may start, `"<per hour>,<per day>"`; default `5,20` (works). |
+| `ATP_ALERT_WEBHOOK` | Thái | Where the alert is sent. |
+| `ATP_MODEL_CAP_USD` | Thái | The spending cap the dashboard compares with. |
+
+To run the server without a model key, leave `PA3_INTEGRATION_MODULE` unset: every page and feature works except planning with the agent.
+
+## E9. State on `/data`
+
+A release reads what the one before it wrote, and the other way round, because going back to the previous release keeps `/data`. Add fields and treat a missing one as absent; never rename or remove one. Do not go back to PA04 once a fifth member has joined the demo group: that code then refuses to start.
