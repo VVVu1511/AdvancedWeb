@@ -14,7 +14,9 @@ import { createWeatherFeed, readWeatherFile } from './weather-feed.mjs';
 //   ATP_PROVIDER       gemini | anthropic; see src/model-factory.mjs
 //   ATP_MODEL          the model id; default gemini-2.5-flash (claude-opus-5-5 for anthropic)
 //   PA3_WEATHER_FILE   a fixed forecast file instead of the live Open-Meteo
-//                      forecast, for a repeatable demonstration
+//                      forecast, for a repeatable demonstration. Once its
+//                      last hour has passed the live forecast takes over
+//   ATP_SAMPLE_RAIN_DATE  a date (YYYY-MM-DD) with a sample rainy afternoon
 //   ATP_PLAN_QUOTA     plans one account may start, as "<per hour>,<per day>";
 //                      default 5,20
 
@@ -43,29 +45,33 @@ export function eventLogger(events) {
   };
 }
 
+const datePattern = /^\d{4}-\d{2}-\d{2}$/;
+
 // The longest start-up waits for the first live forecast. After that the
 // server starts with no forecast (every hour unknown to the rain rule), and
 // the feed keeps loading in the background.
 export const WEATHER_WAIT_MS = 10_000;
 
-export async function createIntegration({ data, groups, drafts, profiles: givenProfiles, runs, events, env = process.env, model, fetchWeather = loadHoChiMinhWeather, log = events ? eventLogger(events) : defaultLog, now = () => Date.now(), weatherWaitMs = WEATHER_WAIT_MS }) {
+export async function createIntegration({ data, groups, drafts, profiles: givenProfiles, runs, events, env = process.env, model, fetchWeather = loadHoChiMinhWeather, log, now = () => Date.now(), weatherWaitMs = WEATHER_WAIT_MS }) {
   if (!model && !env[keyVariable(env)] && !(keyVariable(env) === 'GEMINI_API_KEY' && env.GOOGLE_API_KEY)) throw new Error(`${keyVariable(env)} is required for the planning agent.`);
+  const sampleRainDate = env.ATP_SAMPLE_RAIN_DATE || null;
+  if (sampleRainDate && (!datePattern.test(sampleRainDate) || Number.isNaN(Date.parse(sampleRainDate)))) throw new Error('ATP_SAMPLE_RAIN_DATE must be a YYYY-MM-DD date.');
+  const write = log ?? (events ? eventLogger(events) : defaultLog);
   const profiles = givenProfiles ?? await loadProfiles(profilesFile, { data });
 
-  let weather;
-  if (env.PA3_WEATHER_FILE) {
-    const fixed = await readWeatherFile(env.PA3_WEATHER_FILE);
-    weather = () => fixed;
-  } else {
-    // Open-Meteo's forecast starts today, so a usable one covers this hour.
-    const currentHour = () => formatVietnamInstant(Math.floor(now() / 3_600_000) * 3_600_000);
-    const feed = createWeatherFeed({ load: () => fetchWeather(), isUsable: (table) => table.rainProbabilityAt(currentHour()) !== null, now });
+  // Open-Meteo's forecast starts today, so a usable one covers this hour.
+  const currentHour = () => formatVietnamInstant(Math.floor(now() / 3_600_000) * 3_600_000);
+  const feed = createWeatherFeed({ load: () => fetchWeather({ sampleRainDate }), isUsable: (table) => table.rainProbabilityAt(currentHour()) !== null, now });
+  const fixed = env.PA3_WEATHER_FILE ? await readWeatherFile(env.PA3_WEATHER_FILE) : null;
+  // A fixed file that is over says nothing about any trip still to come.
+  const useFixed = () => fixed !== null && fixed.coversUntil > now();
+  if (!useFixed()) {
     let timer;
     const waited = new Promise((resolve) => { timer = setTimeout(resolve, weatherWaitMs); });
     await Promise.race([feed.start(), waited]);
     clearTimeout(timer);
-    weather = feed.current;
   }
+  const weather = () => (useFixed() ? fixed : feed.current());
 
   const service = createAgentService({
     data,
@@ -77,7 +83,7 @@ export async function createIntegration({ data, groups, drafts, profiles: givenP
     weather,
     planQuota: readPlanQuota(env.ATP_PLAN_QUOTA),
     scoreFallback: true,
-    log,
+    log: write,
     now,
     today: () => formatVietnamInstant(now()).slice(0, 10)
   });

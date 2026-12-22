@@ -26,7 +26,7 @@ export function isRainy(probability) {
 
 function hourStart(ms) { return Math.floor(ms / hourMs) * hourMs; }
 
-export function createWeatherTable(entries, { holidays = [] } = {}) {
+export function createWeatherTable(entries, { holidays = [], sampleRainDate = null } = {}) {
   if (!Array.isArray(entries)) throw new TypeError('Weather entries must be an array.');
   const byHour = new Map();
   for (const [index, entry] of entries.entries()) {
@@ -70,6 +70,10 @@ export function createWeatherTable(entries, { holidays = [] } = {}) {
   }
 
   return Object.freeze({
+    // The date whose rain is a sample (open-meteo.mjs), or null.
+    sampleRainDate,
+    // The end of the last hour with a forecast, in ms; null when there is none.
+    coversUntil: byHour.size ? [...byHour.keys()].reduce((last, ms) => Math.max(last, ms)) + hourMs : null,
     rainProbabilityAt,
     maxRainProbabilityDuring,
     isHoliday: (date) => holidayNames.has(date),

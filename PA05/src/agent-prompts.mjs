@@ -61,9 +61,11 @@ function render(intro, input, errors) {
   return `${intro}${retry}\n\nTrip data (JSON):\n${JSON.stringify(input)}`;
 }
 
-export function scoreInput({ request, members, places }) {
+// holidays: [{ date, name }] of the trip, from the server's own table. A trip
+// without one sends exactly what it sent before.
+export function scoreInput({ request, members, places, holidays = [] }) {
   return {
-    trip: { dates: [...request.dates], dayStart: request.dayStart, dayEnd: request.dayEnd, interests: tags(request.interests) },
+    trip: { dates: [...request.dates], dayStart: request.dayStart, dayEnd: request.dayEnd, interests: tags(request.interests), ...(holidays.length ? { publicHolidays: holidays } : {}) },
     members: members.map(({ member, interests, visitedPlaceIds }) => ({ member, interests: tags(interests), visitedPlaceIds: [...visitedPlaceIds] })),
     places: places.map((place) => ({
       placeId: place.placeId,
@@ -79,5 +81,6 @@ export function scoreInput({ request, members, places }) {
 }
 
 export function scorePrompt(input, errors) {
-  return { system: SCORE_SYSTEM, prompt: render('Score the places and propose the frame of the trip.', input, errors), schema: SCORE_SCHEMA, input };
+  const holiday = input.trip.publicHolidays ? ' The trip has a public holiday: on that date, prefer places that suit a festive day out and expect crowds.' : '';
+  return { system: SCORE_SYSTEM, prompt: render(`Score the places and propose the frame of the trip.${holiday}`, input, errors), schema: SCORE_SCHEMA, input };
 }

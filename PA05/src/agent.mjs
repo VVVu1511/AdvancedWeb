@@ -2,6 +2,7 @@ import { scoreInput, scorePrompt } from './agent-prompts.mjs';
 import { inForecast, instantOf, toEvalStop } from './eval-format.mjs';
 import { RULES } from './plan-schema.mjs';
 import { INTERESTS } from './profiles.mjs';
+import { HOLIDAY_BUFFER_MIN } from './weather-notices.mjs';
 import { RAIN_THRESHOLD } from './weather.mjs';
 
 // The planning agent (brief, sections 3 and 5; docs/agent.md).
@@ -232,7 +233,9 @@ function slot(openings, earliest, stay, wetHours) {
   return null;
 }
 
-export function createAgent({ tools, model, limits = AGENT_LIMITS, now = () => Date.now(), modelRetry = MODEL_RETRY, scoreFallback = false, modelReserveMs = MODEL_RESERVE_MS, onToolCall = () => {}, onModelCall = () => {}, onModelRetry = () => {}, onRepair = () => {} }) {
+// holidayName(date) names the public holiday of a trip date, or null. On such
+// a day every ride gets HOLIDAY_BUFFER_MIN more minutes, and the model is told.
+export function createAgent({ tools, model, holidayName = () => null, limits = AGENT_LIMITS, now = () => Date.now(), modelRetry = MODEL_RETRY, scoreFallback = false, modelReserveMs = MODEL_RESERVE_MS, onToolCall = () => {}, onModelCall = () => {}, onModelRetry = () => {}, onRepair = () => {} }) {
   // How long one step took, in ms with two decimals: most tools take less than
   // one. It is for the trace only; every limit is counted with now().
   const since = (start) => Math.round((performance.now() - start) * 100) / 100;
@@ -367,7 +370,8 @@ export function createAgent({ tools, model, limits = AGENT_LIMITS, now = () => D
       const places = [...byId.values()];
       if (places.length === 0) return { candidates: [], memo: { members, places: [] }, run: s.finish(), warning: null };
 
-      const input = scoreInput({ request, members, places });
+      const holidays = dates.filter((date) => holidayName(date)).map((date) => ({ date, name: holidayName(date) }));
+      const input = scoreInput({ request, members, places, holidays });
       const context = { places, members, dates };
       let checked;
       try {
@@ -423,6 +427,11 @@ export function createAgent({ tools, model, limits = AGENT_LIMITS, now = () => D
       const key = `${from}>${to}`;
       if (!travel.has(key)) travel.set(key, (await s.tool('get_travel_time', { from, to })).minutes);
       return travel.get(key);
+    }
+
+    // A ride on a date: the matrix's minutes, and the buffer of a holiday.
+    async function rideOn(date, from, to) {
+      return await minutesBetween(from, to) + (holidayName(date) ? HOLIDAY_BUFFER_MIN : 0);
     }
 
     // Calls a stop at the end of a day would still need.
@@ -483,7 +492,7 @@ export function createAgent({ tools, model, limits = AGENT_LIMITS, now = () => D
       const fit = (earliest, wet) => (partOfDay ? slot(openings, Math.max(earliest, lowerBound[partOfDay]), stay, wet) : null) ?? slot(openings, earliest, stay, wet);
       const leave = previous?.end ?? dayStart;
       if (!fit(leave, new Set())) return false;
-      const arrival = leave + (from ? await minutesBetween(from, placeId) : 0);
+      const arrival = leave + (from ? await rideOn(date, from, placeId) : 0);
       if (!fit(arrival, new Set())) return false;
       let wet = new Set();
       if (outdoorInForecast(place, date)) {
@@ -518,7 +527,7 @@ export function createAgent({ tools, model, limits = AGENT_LIMITS, now = () => D
         const place = placeOf.get(entry.placeId);
         const previous = kept.at(-1) ?? null;
         const from = previous?.placeId ?? startId;
-        const arrival = (previous?.end ?? dayStart) + (from ? await minutesBetween(from, entry.placeId) : 0);
+        const arrival = (previous?.end ?? dayStart) + (from ? await rideOn(date, from, entry.placeId) : 0);
         const wet = outdoorInForecast(place, date) ? wetHours.get(date) ?? new Set() : new Set();
         const openings = place.openings[date];
         const times = (entry.partOfDay ? slot(openings, Math.max(arrival, lowerBound[entry.partOfDay]), stayOf(place), wet) : null) ?? slot(openings, arrival, stayOf(place), wet);
