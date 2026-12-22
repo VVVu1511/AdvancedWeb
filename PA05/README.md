@@ -1,6 +1,6 @@
-# AI Travel Planner PA#4
+# AI Travel Planner PA#5
 
-This directory is the PA#4 build of AI Travel Planner. It started as a byte-for-byte copy of `PA03/` at `f0a973f` and adds the CI eval gate, the guardrails of the fixed rules, the human-gate evidence and the red-team report. `PA4.md` is the submission record; `TEAM_WORK_PLAN.md` says who owns what. The public deployment is <https://web-production-d9a8b564.up.railway.app>.
+This directory is the PA#5 build of AI Travel Planner: the rest of the scope, the observability and the final deployment. It started as a copy of `PA04/` at `ee16c9e`. [`../PA5.md`](../PA5.md) is the submission record, [`TEAM_WORK_PLAN.md`](TEAM_WORK_PLAN.md) says who owns what, and [`docs/pa5-contracts.md`](docs/pa5-contracts.md) holds the contracts between the three workstreams. The sections below describe the PA#4 parts, which still work.
 
 ## Held-out run
 

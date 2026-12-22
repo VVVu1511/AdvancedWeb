@@ -1,6 +1,12 @@
-# AI Travel Planner PA#4 contributor rules
+# AI Travel Planner PA#5 contributor rules
 
-Rules for anyone, person or assistant, who changes `PA04/`. `PA04/` started as a byte-for-byte copy of `PA03/` at `f0a973f`; the PA#2 rules in `PA02/AGENTS.md` and the PA#3 rules they extend still apply. This file adds what PA#4 (eval gate, guardrails, human gate, red-team) needs. Who owns which files is in [`TEAM_WORK_PLAN.md`](TEAM_WORK_PLAN.md), section 5.
+Rules for anyone, person or assistant, who changes `PA05/`, which started as a copy of `PA04/` at `ee16c9e`. The PA#4 rules below still apply. Who owns which files is in [`TEAM_WORK_PLAN.md`](TEAM_WORK_PLAN.md), section 5; the seams between the workstreams are in [`docs/pa5-contracts.md`](docs/pa5-contracts.md).
+
+- Add a route as a file in `src/features/` and a page as a file in `public/`. Do not edit another owner's file.
+- Never put a member's name, email or user id in an event or a prompt.
+- Never let a post, a review or a report reach the agent's prompt.
+- Never write evidence that was not observed: every time, id and number in the documents comes from a log, a commit or a CI run.
+- Never commit `ACCESS.md`, and never move the `pa5` tag once it is pushed.
 
 ## Stack
 
