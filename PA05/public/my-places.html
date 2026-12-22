@@ -1,0 +1,44 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="description" content "Your visited places and travel history">
+    <title>My Places | AI Travel Planner</title>
+    <link rel="stylesheet" href="/styles.css">
+    <script type="module" src="/nav.mjs"></script>
+    <script type="module" src="/my-places.js"></script>
+  </head>
+  <body>
+    <header class="site-header">
+      <a class="brand" href="/">AI Travel Planner</a>
+      <nav class="site-nav" aria-label="Main">
+        <a href="/">Plan a trip</a>
+        <a href="/search.html">Search places</a>
+        <a href="/groups.html">My groups</a>
+      </nav>
+    </header>
+
+    <main>
+      <a id="back" class="back-link" href="/">← Back to home</a>
+
+      <div id="my-places-status" class="alert" role="status"></div>
+
+      <article id="my-places" class="my-places-detail">
+        <header class="intro">
+          <p id="my-places-meta" class="eyebrow"></p>
+          <h1 id="my-places-name"></h1>
+        </header>
+
+        <dl class="detail-facts">
+          <div><dt>Interests</dt><dd id="my-places-interests"></dd></div>
+          <div><dt>Visited places</dt><dd id="my-places-list"></dd></div>
+        </dl>
+      </article>
+    </main>
+
+    <footer class="site-footer">
+      <p>My places data credits</p>
+    </footer>
+  </body>
+</html>
