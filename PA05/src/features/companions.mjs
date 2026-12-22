@@ -152,6 +152,7 @@ export function createFeature({ store, profiles, events, users = [], env = {}, m
       }
       if (method !== 'POST') return null;
       if (!REASONS.includes(body?.reason)) return problem(422, 'invalid-report', `reason must be one of ${REASONS.join(', ')}.`);
+      if ([...reports.values()].some((entry) => entry.by === userId && entry.target === target && entry.status === 'open')) return problem(409, 'already-reported', 'You have already reported this person, and an admin has not answered yet.');
       const report = { id: newId(), target, by: userId, reason: body.reason, status: 'open', reportedAt: new Date(now()).toISOString() };
       reports.set(report.id, report);
       blocks.set(blockKey(userId, target), { at: report.reportedAt });

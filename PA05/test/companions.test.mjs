@@ -105,3 +105,13 @@ test('an alias cannot carry an email or a phone number, and dates must make sens
   assert.equal((await site.join('demo-a', 'An', { from: '2026-12-31' })).status, 422);
   assert.equal((await site.join('demo-a', 'Phạm Thái 2')).status, 200);
 });
+
+test('the same person is not reported twice while the first report is open', async () => {
+  const site = setup();
+  await site.join('demo-a', 'An');
+  await site.join('demo-b', 'Binh');
+  const [b] = (await site.call('GET', '/companions', 'demo-a')).body.companions;
+  assert.equal((await site.call('POST', `/companions/${b.id}/report`, 'demo-a', { reason: 'unsafe' })).status, 201);
+  assert.equal((await site.call('POST', `/companions/${b.id}/report`, 'demo-a', { reason: 'other' })).status, 409);
+  assert.equal((await site.call('GET', '/companions/reports', 'boss', undefined, 'admin')).body.reports.length, 1);
+});
