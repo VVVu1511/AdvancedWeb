@@ -90,3 +90,20 @@ test('a fixed forecast file that is over gives way to the live forecast', async 
   assert.equal(loads, 1);
   await assert.rejects(createIntegration({ data, groups: new GroupStore(), drafts: new Map(), model, env: { ATP_SAMPLE_RAIN_DATE: '31/12' } }), /ATP_SAMPLE_RAIN_DATE/);
 });
+
+test('three days from a start place with no call to spare: the holiday minutes leave no day empty', async () => {
+  // Found by random trips: the stay still fitted after the allowance for a
+  // long ride, but not after the ride and the holiday minutes.
+  const framed = ['p010', 'p004', 'p008', 'p001', 'p012', 'p013', 'p006', 'p007', 'p003', 'p002', 'p005', 'p011'];
+  const parts = { p006: 'evening', p005: 'evening', p003: 'afternoon' };
+  const scores = [8, 7, 7, 6, 5, 5, 4, 3, 2, 0, 0, 0];
+  const frame = { async generate({ input }) { return { output: { candidates: framed.map((placeId, index) => ({ placeId, date: '2027-01-01', partOfDay: parts[placeId] ?? 'morning', scores: input.members.map(() => scores[index]), reasoning: 'It fits.' })) }, usage: { inputTokens: 1, outputTokens: 1 }, model: 'fake' }; } };
+  const dates = ['2027-01-01', '2027-01-02', '2027-01-03'];
+  const weather = createWeatherTable([], { holidays: dates.map((date) => ({ date, name: 'A holiday' })) });
+  const drafts = new Map();
+  const service = createAgentService({ data, groups: new GroupStore(), drafts, model: frame, profiles: createProfileStore([]), weather: () => weather, newId: () => 'plan-1', today: () => '2026-12-30' });
+  const response = await service.handle({ method: 'POST', path: '/plans', userId: 'u1', body: { party: 'solo', budgetVnd: 300_000, request: { dates, dayStart: '16:00', dayEnd: '23:00', start: { placeId: 'p009' } } } });
+  assert.equal(response.status, 201, JSON.stringify(response.body));
+  const built = await service.buildSchedule({ planId: 'plan-1', ownerId: 'u1', candidates: drafts.get('plan-1').candidates });
+  assert.deepEqual([...new Set(built.schedule.stops.map((stop) => stop.startAt.slice(0, 10)))], dates);
+});

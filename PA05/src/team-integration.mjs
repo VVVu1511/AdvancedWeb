@@ -59,7 +59,7 @@ export const WEATHER_WAIT_MS = 10_000;
 export async function createIntegration({ data, groups, drafts, profiles: givenProfiles, runs, events, env = process.env, model, fetchWeather = loadHoChiMinhWeather, log, fetchAlert = fetch, now = () => Date.now(), weatherWaitMs = WEATHER_WAIT_MS }) {
   if (!model && !env[keyVariable(env)] && !(keyVariable(env) === 'GEMINI_API_KEY' && env.GOOGLE_API_KEY)) throw new Error(`${keyVariable(env)} is required for the planning agent.`);
   const sampleRainDate = env.ATP_SAMPLE_RAIN_DATE || null;
-  if (sampleRainDate && (!datePattern.test(sampleRainDate) || Number.isNaN(Date.parse(sampleRainDate)))) throw new Error('ATP_SAMPLE_RAIN_DATE must be a YYYY-MM-DD date.');
+  if (sampleRainDate && (!datePattern.test(sampleRainDate) || new Date(`${sampleRainDate}T00:00:00Z`).toJSON()?.slice(0, 10) !== sampleRainDate)) throw new Error('ATP_SAMPLE_RAIN_DATE must be a YYYY-MM-DD date.');
   const write = log ?? (events ? eventLogger(events, createAlert({ events, slo: readSlo(env), webhook: env.ATP_ALERT_WEBHOOK || null, fetchImpl: fetchAlert, now })) : defaultLog);
   const profiles = givenProfiles ?? await loadProfiles(profilesFile, { data });
 

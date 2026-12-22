@@ -602,8 +602,9 @@ export function createAgent({ tools, model, holidayName = () => null, limits = A
         // twice). Two tries, a ride and a menu each, keep the model's order.
         const left = limits.maxToolCalls - s.run.toolCalls - FINAL_CALLS - pendingCalls(date, '');
         if (left >= 4) return list;
+        const allowance = RIDE_ALLOWANCE_MIN + (holidayName(date) ? HOLIDAY_BUFFER_MIN : 0);
         const sure = (candidate) => pinnedSet.has(candidate.placeId)
-          || slot(placeOf.get(candidate.placeId).openings[date], dayStart + RIDE_ALLOWANCE_MIN, stayOf(placeOf.get(candidate.placeId)), new Set()) !== null;
+          || slot(placeOf.get(candidate.placeId).openings[date], dayStart + allowance, stayOf(placeOf.get(candidate.placeId)), new Set()) !== null;
         return [...list.filter(sure), ...list.filter((candidate) => !sure(candidate))];
       };
       for (const date of dates) {
