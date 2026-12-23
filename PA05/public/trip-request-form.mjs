@@ -29,7 +29,7 @@ const minutes = (clock) => {
   return match ? Number(match[1]) * 60 + Number(match[2]) : null;
 };
 
-// fields: { startDate, days, dayStart, dayEnd, interests: [string], party, groupId, budgetVnd }
+// fields: { startDate, days, dayStart, dayEnd, startPlaceId, interests: [string], party, groupId, budgetVnd }
 // as strings from the form. Returns { ok: true, body } or { ok: false, error }.
 export function buildPlanRequest(fields) {
   const fail = (error) => ({ ok: false, error });
@@ -44,6 +44,8 @@ export function buildPlanRequest(fields) {
   if (fields.party !== 'group' && fields.party !== 'solo') return fail('Choose a group trip or a solo trip.');
 
   const request = { dates: tripDates(fields.startDate, days), dayStart: fields.dayStart, dayEnd: fields.dayEnd };
+  const startPlaceId = String(fields.startPlaceId ?? '').trim();
+  if (startPlaceId) request.start = { placeId: startPlaceId };
   if (interests.length) request.interests = interests;
   if (fields.party === 'group') {
     // A member of more than one group names the trip's group (C11's 409).

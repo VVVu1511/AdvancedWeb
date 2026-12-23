@@ -69,6 +69,11 @@
             </label>
             <label>Day starts <input name="dayStart" type="time" value="08:00" required></label>
             <label>Day ends <input name="dayEnd" type="time" value="21:00" required></label>
+            <label>Starting place
+              <select name="startPlaceId" id="trip-start-place">
+                <option value="">No starting place</option>
+              </select>
+            </label>
           </div>
           <fieldset>
             <legend>Who is going</legend>
@@ -127,7 +132,7 @@
           <table class="schedule-table">
             <thead>
               <tr>
-                <th scope="col">Place</th>
+                <th scope="col">Place and actions</th>
                 <th scope="col">Items</th>
                 <th scope="col">Starts</th>
                 <th scope="col">Ends</th>
@@ -176,7 +181,14 @@
 
     <template id="schedule-row-template">
       <tr>
-        <td><select class="place-id" aria-label="Place" required></select></td>
+        <td>
+          <select class="place-id" aria-label="Place" required></select>
+          <div class="row-actions">
+            <button class="move-up" type="button" aria-label="Move stop earlier">↑</button>
+            <button class="move-down" type="button" aria-label="Move stop later">↓</button>
+            <a class="report-stop" href="#">Report a problem</a>
+          </div>
+        </td>
         <td>
           <fieldset class="item-options">
             <legend class="visually-hidden">Choose items</legend>

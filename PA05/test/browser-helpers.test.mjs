@@ -61,6 +61,12 @@ test('a group trip names its group when the member chose one', () => {
   assert.ok(!('groupId' in buildPlanRequest({ ...fields, party: 'solo', budgetVnd: '1000' }).body), 'a solo trip has no group');
 });
 
+test('a trip carries an optional checked starting place', () => {
+  const fields = { startDate: '2027-01-02', days: '1', dayStart: '08:00', dayEnd: '21:00', startPlaceId: 'p014', interests: [], party: 'solo', budgetVnd: '500000' };
+  assert.deepEqual(buildPlanRequest(fields).body.request.start, { placeId: 'p014' });
+  assert.ok(!('start' in buildPlanRequest({ ...fields, startPlaceId: '  ' }).body.request));
+});
+
 test('the open period reads as the day it started, so a late period from the day before is not shown as today', () => {
   assert.equal(openPeriodLabel({ day: 'mon', opens: '13:30', closes: '17:00' }, 'mon'), 'Open Monday 13:30–17:00');
   assert.equal(openPeriodLabel({ day: 'mon', opens: '14:00', closes: '26:00' }, 'tue'), 'Open since Monday 14:00, until 02:00');

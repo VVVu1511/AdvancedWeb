@@ -135,7 +135,9 @@ function spendingFor(draft, { data, groups, userId }) {
 function placeOptionsFor(draft, data) {
   if (!data) return [];
   const removed = new Set(draft.selection?.removedPlaceIds ?? []);
-  const candidateIds = Array.isArray(draft.candidates) && draft.candidates.length
+  const candidateIds = draft.mode === 'manual'
+    ? data.eligiblePlaces().map((place) => place.id)
+    : Array.isArray(draft.candidates) && draft.candidates.length
     ? draft.candidates.map((candidate) => candidate.placeId)
     : draft.schedule.stops.map((stop) => stop.placeId);
   return [...new Set(candidateIds)]
@@ -154,6 +156,8 @@ function scheduleReview(draft, dependencies) {
   return {
     planId: draft.id,
     phase: draft.phase,
+    mode: draft.mode ?? 'agent',
+    version: draft.version ?? 0,
     run: draft.run ? structuredClone(draft.run) : null,
     warning: runWarning(draft.run, draft.warning ?? null),
     notices: noticesOf(draft),
@@ -162,6 +166,32 @@ function scheduleReview(draft, dependencies) {
     spending: spending ? structuredClone(spending) : null,
     perPersonSpendingVnd: spending?.perPersonVnd ?? null
   };
+}
+
+function sharedReview(shared, data) {
+  return {
+    planId: shared.id,
+    phase: 'shared',
+    mode: shared.mode ?? 'agent',
+    version: shared.version ?? 0,
+    notices: noticesOf(shared),
+    schedule: structuredClone(shared.schedule),
+    placeOptions: structuredClone(placeOptionsFor(shared, data)),
+    spending: shared.spending ? structuredClone(shared.spending) : null,
+    perPersonSpendingVnd: shared.spending?.perPersonVnd ?? null
+  };
+}
+
+function editSummary(before, after) {
+  const oldStops = before?.stops ?? [];
+  const newStops = after?.stops ?? [];
+  const changed = Math.min(oldStops.length, newStops.length) - oldStops.slice(0, Math.min(oldStops.length, newStops.length))
+    .filter((stop, index) => JSON.stringify(stop) === JSON.stringify(newStops[index])).length;
+  return { added: Math.max(0, newStops.length - oldStops.length), removed: Math.max(0, oldStops.length - newStops.length), changed };
+}
+
+function editTotal(edits) {
+  return edits.added + edits.removed + edits.changed;
 }
 
 function validationProblem(issue) {
@@ -174,7 +204,7 @@ function validationProblem(issue) {
   }, 'application/problem+json');
 }
 
-export function createConfirmationApi({ groups, drafts = new Map(), sharedPlans = new Map(), catalog, data, buildSchedule, validateForSave = validatePlanForSave }) {
+export function createConfirmationApi({ groups, drafts = new Map(), sharedPlans = new Map(), catalog, data, buildSchedule, validateForSave = validatePlanForSave, events = null, runs = null, now = () => Date.now() }) {
   if (!groups || typeof groups.view !== 'function') throw new TypeError('A group store is required.');
   if (typeof buildSchedule !== 'function') throw new TypeError('A schedule builder is required.');
 
@@ -192,15 +222,7 @@ export function createConfirmationApi({ groups, drafts = new Map(), sharedPlans 
             ? shared.ownerId === userId
             : groups.view(shared.groupId, userId);
           if (!canView) return problem(404, 'plan-not-found', 'No visible plan exists.');
-          return response(200, {
-            planId: shared.id,
-            phase: 'shared',
-            notices: noticesOf(shared),
-            schedule: structuredClone(shared.schedule),
-            placeOptions: structuredClone(placeOptionsFor(shared, data)),
-            spending: shared.spending ? structuredClone(shared.spending) : null,
-            perPersonSpendingVnd: shared.spending?.perPersonVnd ?? null
-          });
+          return response(200, sharedReview(shared, data));
         }
         const draft = ownedDraft(drafts, planRoute[1], userId);
         if (!draft || draft.phase !== 'schedule-review') return problem(404, 'plan-not-found', 'No visible plan exists.');
@@ -266,12 +288,55 @@ export function createConfirmationApi({ groups, drafts = new Map(), sharedPlans 
         draft.run = structuredClone(build.run);
         if (build.notices) draft.notices = noticesOf(build);
         draft.phase = 'schedule-review';
+        draft.version ??= 0;
+        draft.editCount ??= 0;
         drafts.set(draft.id, draft);
+        events?.emit('candidates.confirmed', { id: draft.id, pinned: confirmed.pinnedPlaceIds.length, removed: confirmed.removedPlaceIds.length });
         return response(200, scheduleReview(draft, { data, groups, userId }));
       }
 
       const scheduleRoute = /^\/plans\/([^/]+)\/schedule$/.exec(path);
       if (method === 'PUT' && scheduleRoute) {
+        const shared = sharedPlans.get(scheduleRoute[1]);
+        if (shared) {
+          const canEdit = shared.budget?.kind === 'individual'
+            ? shared.ownerId === userId
+            : groups.view(shared.groupId, userId);
+          if (!canEdit) return problem(404, 'plan-not-found', 'No visible plan exists.');
+          if (!body || !Number.isInteger(body.baseVersion) || !body.schedule) return problem(422, 'invalid-shared-edit', 'Send baseVersion and schedule.');
+          const currentVersion = shared.version ?? 0;
+          if (body.baseVersion !== currentVersion) {
+            events?.emit('plan.conflict', { id: shared.id, baseVersion: body.baseVersion, currentVersion });
+            return problem(409, 'plan-version-conflict', 'Another member changed this plan. Review their version before editing again.', { current: sharedReview(shared, data), baseVersion: body.baseVersion, currentVersion });
+          }
+          const issue = reviewIssue(body.schedule, null);
+          if (issue?.rule === RULES.SCHEMA) return problem(422, 'invalid-schedule-draft', issue.detail, { rule: issue.rule, path: issue.path });
+          if (issue) return validationProblem(issue);
+          let nextSpending;
+          try {
+            nextSpending = computeSpending({ stops: body.schedule.stops, data, budget: shared.budget });
+          } catch (error) {
+            return validationProblem({ rule: RULES.SCHEMA, detail: error.message });
+          }
+          if (nextSpending.issues.length) return validationProblem(nextSpending.issues[0]);
+          const group = shared.groupId ? groups.view(shared.groupId, userId) : null;
+          const issues = await validateForSave({ plan: body.schedule, catalog, data, budget: shared.budget, group, draft: shared });
+          if (issues.length) return validationProblem(issues[0]);
+          const latest = sharedPlans.get(shared.id);
+          if ((latest?.version ?? 0) !== currentVersion) {
+            const latestVersion = latest?.version ?? 0;
+            events?.emit('plan.conflict', { id: shared.id, baseVersion: body.baseVersion, currentVersion: latestVersion });
+            return problem(409, 'plan-version-conflict', 'Another member changed this plan. Review their version before editing again.', { current: sharedReview(latest, data), baseVersion: body.baseVersion, currentVersion: latestVersion });
+          }
+          const edits = editSummary(shared.schedule, body.schedule);
+          shared.schedule = structuredClone(body.schedule);
+          shared.spending = structuredClone(nextSpending);
+          shared.version = currentVersion + 1;
+          shared.editCount = (shared.editCount ?? 0) + editTotal(edits);
+          sharedPlans.set(shared.id, shared);
+          events?.emit('plan.edited', { id: shared.id, version: shared.version, edits });
+          return response(200, sharedReview(shared, data));
+        }
         const draft = ownedDraft(drafts, scheduleRoute[1], userId);
         if (!draft) return problem(404, 'plan-not-found', 'No owned draft exists.');
         if (draft.phase !== 'schedule-review') return problem(409, 'schedule-review-unavailable', 'Confirm candidate places before editing the schedule.');
@@ -280,46 +345,57 @@ export function createConfirmationApi({ groups, drafts = new Map(), sharedPlans 
           return problem(422, 'invalid-schedule-draft', editIssue.detail, { rule: editIssue.rule, path: editIssue.path });
         }
         if (editIssue) return validationProblem(editIssue);
+        const edits = editSummary(draft.schedule, body);
         draft.schedule = structuredClone(body);
+        draft.version = (draft.version ?? 0) + 1;
+        draft.editCount = (draft.editCount ?? 0) + editTotal(edits);
         drafts.set(draft.id, draft);
+        events?.emit('plan.edited', { id: draft.id, version: draft.version, edits });
         return response(200, scheduleReview(draft, { data, groups, userId }));
       }
 
       const saveRoute = /^\/plans\/([^/]+)\/save$/.exec(path);
       if (method === 'POST' && saveRoute) {
+        const planId = saveRoute[1];
+        const known = drafts.get(planId) ?? sharedPlans.get(planId);
+        const mode = runs?.get(planId)?.mode ?? known?.mode ?? 'agent';
+        const logRefusal = (status, rule) => events?.emit('plan.save-refused', { id: planId, mode, status, rule });
+        const refuse = (answer, rule = answer.body?.rule ?? answer.body?.type?.split('/').at(-1) ?? 'unknown') => {
+          logRefusal(answer.status, rule);
+          return answer;
+        };
         const existing = sharedPlans.get(saveRoute[1]);
         if (existing) {
+          if (existing.ownerId !== userId) logRefusal(404, 'authorization');
           if (existing.ownerId !== userId) return problem(404, 'plan-not-found', 'No owned draft exists.');
-          return response(200, {
-            planId: existing.id,
-            phase: 'shared',
-            notices: noticesOf(existing),
-            schedule: structuredClone(existing.schedule),
-            placeOptions: structuredClone(placeOptionsFor(existing, data)),
-            spending: existing.spending ? structuredClone(existing.spending) : null,
-            perPersonSpendingVnd: existing.spending?.perPersonVnd ?? null
-          });
+          return response(200, sharedReview(existing, data));
         }
 
         const draft = ownedDraft(drafts, saveRoute[1], userId);
-        if (!draft) return problem(404, 'plan-not-found', 'No owned draft exists.');
+        if (!draft) return refuse(problem(404, 'plan-not-found', 'No owned draft exists.'), 'authorization');
+        if (draft.phase !== 'schedule-review') logRefusal(409, 'phase');
         if (draft.phase !== 'schedule-review') return problem(409, 'schedule-review-unavailable', 'Confirm candidate places before saving the schedule.');
         const warning = runWarning(draft.run, draft.warning ?? null);
+        if (warning) logRefusal(409, RULES.LIMIT_WARNING);
         if (warning) return problem(409, 'limit-warning-draft', warning, { rule: RULES.LIMIT_WARNING });
+        const checkedSaveIssue = reviewIssue(body, draft.selection);
+        if (checkedSaveIssue) logRefusal(422, checkedSaveIssue.rule);
         const saveIssue = reviewIssue(body, draft.selection);
         if (saveIssue) return validationProblem(saveIssue);
-        if (!data) return problem(503, 'place-data-unavailable', 'The published place data is unavailable.');
+        if (!data) return refuse(problem(503, 'place-data-unavailable', 'The published place data is unavailable.'), 'place-data-unavailable');
         const budget = budgetFor(draft, groups, userId);
-        if (!budget) return validationProblem({ rule: RULES.SPENDING, detail: 'A valid individual or group budget is required.' });
+        if (!budget) return refuse(validationProblem({ rule: RULES.SPENDING, detail: 'A valid individual or group budget is required.' }), RULES.SPENDING);
         let spending;
         try {
           spending = computeSpending({ stops: body.stops, data, budget });
         } catch (error) {
-          return validationProblem({ rule: RULES.SCHEMA, detail: error.message });
+          return refuse(validationProblem({ rule: RULES.SCHEMA, detail: error.message }), RULES.SCHEMA);
         }
+        if (spending.issues.length) logRefusal(422, spending.issues[0].rule);
         if (spending.issues.length) return validationProblem(spending.issues[0]);
         const group = draft.groupId ? groups.view(draft.groupId, userId) : null;
         const issues = await validateForSave({ plan: body, catalog, data, budget, group, draft });
+        if (issues.length) logRefusal(422, issues[0].rule);
         if (issues.length) return validationProblem(issues[0]);
 
         draft.schedule = structuredClone(body);
@@ -328,22 +404,24 @@ export function createConfirmationApi({ groups, drafts = new Map(), sharedPlans 
           id: draft.id,
           ownerId: draft.ownerId,
           groupId: draft.groupId,
+          mode,
           budget: structuredClone(budget),
+          request: draft.request ? structuredClone(draft.request) : null,
+          start: draft.start ? structuredClone(draft.start) : null,
+          candidates: draft.candidates ? structuredClone(draft.candidates) : null,
+          selection: draft.selection ? structuredClone(draft.selection) : null,
           notices: noticesOf(draft),
           schedule: structuredClone(draft.schedule),
-          spending: structuredClone(spending)
+          spending: structuredClone(spending),
+          version: draft.version ?? 0,
+          editCount: draft.editCount ?? 0
         };
         sharedPlans.set(shared.id, shared);
         drafts.set(draft.id, draft);
-        return response(201, {
-          planId: shared.id,
-          phase: 'shared',
-          notices: noticesOf(shared),
-          schedule: structuredClone(shared.schedule),
-          placeOptions: structuredClone(placeOptionsFor(shared, data)),
-          spending: structuredClone(shared.spending),
-          perPersonSpendingVnd: shared.spending.perPersonVnd
-        });
+        const openedAt = runs?.get(shared.id)?.openedAt;
+        const sinceOpenedMs = openedAt ? Math.max(0, now() - Date.parse(openedAt)) : null;
+        events?.emit('plan.saved', { id: shared.id, mode, version: shared.version, edits: shared.editCount, sinceOpenedMs });
+        return response(201, sharedReview(shared, data));
       }
 
       return problem(404, 'not-found', 'No matching endpoint exists.');

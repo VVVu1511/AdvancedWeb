@@ -33,12 +33,14 @@ const tripError = document.querySelector('#trip-error');
 const tripInterests = document.querySelector('#trip-interests');
 const tripBudget = document.querySelector('#trip-budget-label');
 const tripSubmit = document.querySelector('#trip-submit');
+const tripStartPlace = document.querySelector('#trip-start-place');
 const tripGroupLabel = document.querySelector('#trip-group-label');
 const tripGroupNote = document.querySelector('#trip-group-note');
 let tripGroups = [];
 const decisions = new Map();
 let placeOptions = [];
 let rowSequence = 0;
+let currentVersion = 0;
 const sessionRequests = new SessionRequestScope();
 
 function requestFailed(error, generation) {
@@ -153,14 +155,36 @@ function addScheduleRow(stop = {}) {
     placeSelect.append(unavailable);
   }
   placeSelect.value = stop.placeId ?? placeOptions[0]?.placeId ?? '';
-  placeSelect.addEventListener('change', () => renderMenuOptions(row));
+  const updateReportLink = () => {
+    const index = [...scheduleRows.children].indexOf(row);
+    row.querySelector('.report-stop').href = `/report.html?plan=${encodeURIComponent(planId)}&stop=${Math.max(0, index)}&place=${encodeURIComponent(placeSelect.value)}`;
+  };
+  placeSelect.addEventListener('change', () => { renderMenuOptions(row); updateReportLink(); });
   renderMenuOptions(row, stop.itemIds ?? []);
   row.querySelector('.start-at').value = toVietnamInputValue(stop.startAt);
   row.querySelector('.end-at').value = toVietnamInputValue(stop.endAt);
   row.querySelector('.remove-stop').addEventListener('click', () => {
-    if (scheduleRows.children.length > 1) row.remove();
+    if (scheduleRows.children.length > 1) { row.remove(); refreshRowLinks(); }
+  });
+  row.querySelector('.move-up').addEventListener('click', () => { if (row.previousElementSibling) scheduleRows.insertBefore(row, row.previousElementSibling); refreshRowLinks(); });
+  row.querySelector('.move-down').addEventListener('click', () => { if (row.nextElementSibling) scheduleRows.insertBefore(row.nextElementSibling, row); refreshRowLinks(); });
+  row.draggable = true;
+  row.addEventListener('dragstart', () => row.classList.add('dragging'));
+  row.addEventListener('dragend', () => { row.classList.remove('dragging'); refreshRowLinks(); });
+  row.addEventListener('dragover', (event) => {
+    event.preventDefault();
+    const dragging = scheduleRows.querySelector('.dragging');
+    if (dragging && dragging !== row) scheduleRows.insertBefore(dragging, event.clientY < row.getBoundingClientRect().top + row.offsetHeight / 2 ? row : row.nextElementSibling);
   });
   scheduleRows.append(row);
+  updateReportLink();
+}
+
+function refreshRowLinks() {
+  [...scheduleRows.children].forEach((row, index) => {
+    const place = row.querySelector('.place-id').value;
+    row.querySelector('.report-stop').href = `/report.html?plan=${encodeURIComponent(planId)}&stop=${index}&place=${encodeURIComponent(place)}`;
+  });
 }
 
 function readSchedule() {
@@ -198,6 +222,7 @@ function renderSchedule(body) {
     : 'Adjust the stops and times, check the per-person estimate, then Save when the plan is ready for the group.';
   document.querySelector('#step-label').textContent = body.phase === 'shared' ? 'Shared plan' : 'Step 2 of 2';
   placeOptions = body.placeOptions ?? [];
+  currentVersion = body.version ?? 0;
   scheduleRows.replaceChildren();
   for (const stop of body.schedule.stops) addScheduleRow(stop);
   renderSpending(body.spending);
@@ -210,11 +235,17 @@ function renderSchedule(body) {
   }
   if (body.phase === 'shared') {
     scheduleReview.dataset.shared = 'true';
-    scheduleRows.querySelectorAll('input, select, button').forEach((control) => { control.disabled = true; });
-    addStopButton.hidden = true;
-    updateEstimateButton.hidden = true;
+    addStopButton.hidden = false;
+    updateEstimateButton.hidden = false;
+    updateEstimateButton.textContent = 'Save shared changes';
     saveButton.hidden = true;
-    document.querySelector('#sharing-note').textContent = 'Saved once and shared with the group.';
+    document.querySelector('#sharing-note').textContent = `Shared version ${currentVersion}. If another member saves first, you will review their version before retrying.`;
+  } else {
+    delete scheduleReview.dataset.shared;
+    addStopButton.hidden = false;
+    updateEstimateButton.hidden = false;
+    updateEstimateButton.textContent = 'Update estimate';
+    saveButton.hidden = false;
   }
 }
 
@@ -263,6 +294,15 @@ async function loadTripGroups(generation) {
   updateTripParty();
 }
 
+async function loadStartingPlaces(generation) {
+  try {
+    const response = await sessionRequests.fetch('/places', {}, generation);
+    if (!response.ok || !sessionRequests.isCurrent(generation)) return;
+    const body = await response.json();
+    tripStartPlace.replaceChildren(new Option('No starting place', ''), ...body.places.map((place) => new Option(place.name, place.id)));
+  } catch { /* the field remains optional */ }
+}
+
 function updateTripParty() {
   const group = tripForm.elements.party.value === 'group';
   tripBudget.hidden = group;
@@ -280,6 +320,7 @@ tripForm.addEventListener('submit', async (event) => {
     days: form.get('days'),
     dayStart: form.get('dayStart'),
     dayEnd: form.get('dayEnd'),
+    startPlaceId: form.get('startPlaceId'),
     interests: form.getAll('interests'),
     party: form.get('party'),
     groupId: tripGroups.length > 1 ? form.get('groupId') : '',
@@ -295,10 +336,15 @@ tripForm.addEventListener('submit', async (event) => {
   const generation = sessionRequests.generation;
   setStatus('The agent is choosing places. This can take up to 90 seconds.');
   try {
+    const opened = await sessionRequests.fetch('/runs', {
+      method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ mode: 'agent' })
+    }, generation);
+    const run = await opened.json();
+    if (!opened.ok) throw new Error(run.detail ?? 'The run could not be opened.');
     const response = await sessionRequests.fetch('/plans', {
       method: 'POST',
       headers: { 'content-type': 'application/json' },
-      body: JSON.stringify(built.body)
+      body: JSON.stringify({ ...built.body, runId: run.runId })
     }, generation);
     const body = await response.json();
     if (!sessionRequests.isCurrent(generation)) return;
@@ -376,19 +422,25 @@ updateEstimateButton.addEventListener('click', async () => {
   const generation = sessionRequests.generation;
   updateEstimateButton.disabled = true;
   try {
+    const schedule = readSchedule();
     const response = await sessionRequests.fetch(`/plans/${encodeURIComponent(planId)}/schedule`, {
       method: 'PUT',
       headers: { 'content-type': 'application/json' },
-      body: JSON.stringify(readSchedule())
+      body: JSON.stringify(scheduleReview.dataset.shared ? { baseVersion: currentVersion, schedule } : schedule)
     }, generation);
     const body = await response.json();
     if (!sessionRequests.isCurrent(generation)) return;
     if (!response.ok) {
+      if (response.status === 409 && body.current) {
+        renderSchedule(body.current);
+        setStatus('Another member saved first. Their latest version is now shown; review it before retrying.', 'alert-danger');
+        return;
+      }
       setStatus(body.detail ?? 'The estimate could not be updated.', 'alert-danger');
       return;
     }
-    renderSpending(body.spending);
-    setStatus('Draft and spending estimate updated.', 'alert-success');
+    renderSchedule(body);
+    setStatus(body.phase === 'shared' ? `Shared version ${body.version} saved.` : 'Draft and spending estimate updated.', 'alert-success');
   } catch (error) {
     if (requestFailed(error, generation)) setStatus('The server could not be reached. Try again.', 'alert-danger');
   } finally {
@@ -424,6 +476,7 @@ saveButton.addEventListener('click', async () => {
 async function initialize(generation) {
   if (!planId) {
     showTripRequest();
+    await loadStartingPlaces(generation);
     return;
   }
   const response = await sessionRequests.fetch(`/plans/${encodeURIComponent(planId)}`, {}, generation);
