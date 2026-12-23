@@ -1,0 +1,52 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="atp-nav" content="15:Plan manually">
+    <meta name="description" content="Build a trip schedule manually from the same checked places and validation rules as the agent.">
+    <title>Plan manually | AI Travel Planner</title>
+    <link rel="stylesheet" href="/styles.css">
+    <link rel="stylesheet" href="/manual.css">
+    <script type="module" src="/nav.mjs"></script>
+    <script type="module" src="/manual.js"></script>
+  </head>
+  <body>
+    <header class="site-header">
+      <a class="brand" href="/">AI Travel Planner</a>
+      <nav class="site-nav" aria-label="Main">
+        <a href="/">Plan with agent</a><a href="/manual.html" aria-current="page">Plan manually</a><a href="/search.html">Search places</a><a href="/groups.html">My groups</a>
+      </nav>
+    </header>
+    <main>
+      <div id="workspace" hidden>
+        <section class="intro">
+          <p class="eyebrow">Manual mode</p>
+          <h1>Build the schedule yourself</h1>
+          <p class="lede">Choose the trip window here, then select places and menu items, drag stops into order, and save through the same backend validator as agent mode.</p>
+        </section>
+        <p id="status" class="alert" role="status" hidden></p>
+        <form id="manual-form" class="trip-form" novalidate>
+          <div class="trip-fields">
+            <label>First day <input name="startDate" type="date" required></label>
+            <label>Days <select name="days"><option value="1">1</option><option value="2">2</option><option value="3">3</option></select></label>
+            <label>Day starts <input name="dayStart" type="time" value="08:00" required></label>
+            <label>Day ends <input name="dayEnd" type="time" value="21:00" required></label>
+            <label>Starting place <select name="startPlaceId"><option value="">No starting place</option></select></label>
+          </div>
+          <fieldset>
+            <legend>Who is going</legend>
+            <label><input type="radio" name="party" value="group" checked> My group</label>
+            <label><input type="radio" name="party" value="solo"> Just me</label>
+          </fieldset>
+          <label id="group-field" hidden>Which group <select name="groupId"></select></label>
+          <p id="group-note" class="field-note"></p>
+          <label id="budget-field" hidden>My budget in VND <input name="budgetVnd" type="number" min="0" step="1000" inputmode="numeric"></label>
+          <label>Comparison request id (optional) <input name="requestRef" pattern="[A-Za-z0-9_-]{1,40}" placeholder="r01"></label>
+          <p id="form-error" class="form-error" role="alert" hidden></p>
+          <button class="primary-button" type="submit">Start manual schedule</button>
+        </form>
+      </div>
+    </main>
+  </body>
+</html>

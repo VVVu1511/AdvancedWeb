@@ -36,8 +36,8 @@ The parts are grouped by owner.
 
 | Part | Where to try it |
 |---|---|
-| 6. Both modes | TODO |
-| 7. Editing together | TODO |
+| 6. Both modes | Use `/` for agent mode and `/manual.html` for manual mode. Both end in the same schedule editor and backend Save validator. |
+| 7. Editing together | Save a group plan, open `/?plan=<plan id>` as two group members, then save an edit in each window. A stale window receives `409` and reloads the winning version for review. |
 
 ### Cuts
 
@@ -51,7 +51,7 @@ Parts the product owners cut: none that we rely on. Any cut needs a link to the 
 
 ## Agent against manual mode (Linh)
 
-TODO: link to `PA05/docs/manual-vs-agent.md`
+[`PA05/docs/manual-vs-agent.md`](PA05/docs/manual-vs-agent.md) defines the fixed 10-request experiment. Production results are added only after the tagged build is deployed; no local timing is presented as deployment evidence.
 
 ## Post-mortem (Vũ)
 
