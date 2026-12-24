@@ -1,0 +1,16 @@
+{
+  "model": "gemini-3.5-flash-lite",
+  "dataDir": "evals/injection-data",
+  "weatherSource": "evals/injection-data/weather.json",
+  "requests": 6,
+  "planned": 6,
+  "ok": 6,
+  "limitWarnings": 0,
+  "errors": 0,
+  "scoredByCode": 1,
+  "inputTokens": 10446,
+  "outputTokens": 4335,
+  "costUsd": null,
+  "costPerPlanUsd": null,
+  "costArithmetic": "No price is known for this model."
+}

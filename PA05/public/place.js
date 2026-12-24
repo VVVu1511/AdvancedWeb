@@ -34,8 +34,31 @@ function render(place) {
   $('#place-description').textContent = place.description ?? '';
   $('#place-address').textContent = place.address ?? '';
   const map = $('#place-map');
-  if (Number.isFinite(place.lat) && Number.isFinite(place.lon)) map.href = `https://www.openstreetmap.org/?mlat=${place.lat}&mlon=${place.lon}#map=17/${place.lat}/${place.lon}`;
-  else map.remove();
+  const mapView = $('#place-map-view');
+  if (Number.isFinite(place.lat) && Number.isFinite(place.lon)) {
+    map.href = `https://www.openstreetmap.org/?mlat=${place.lat}&mlon=${place.lon}#map=17/${place.lat}/${place.lon}`;
+    const zoom = 16;
+    const n = 2 ** zoom;
+    const xExact = ((place.lon + 180) / 360) * n;
+    const latRad = (place.lat * Math.PI) / 180;
+    const yExact = ((1 - Math.log(Math.tan(latRad) + 1 / Math.cos(latRad)) / Math.PI) / 2) * n;
+    const tx = Math.floor(xExact);
+    const ty = Math.floor(yExact);
+    const tile = document.createElement('img');
+    tile.src = `https://tile.openstreetmap.org/${zoom}/${tx}/${ty}.png`;
+    tile.alt = `OpenStreetMap tile for ${place.name}`;
+    tile.className = 'place-map-tile';
+    const pin = document.createElement('span');
+    pin.className = 'place-map-pin';
+    pin.title = place.name;
+    pin.style.left = `${((xExact - tx) * 100).toFixed(2)}%`;
+    pin.style.top = `${((yExact - ty) * 100).toFixed(2)}%`;
+    mapView.append(tile, pin);
+    mapView.hidden = false;
+  } else {
+    map.remove();
+    mapView.remove();
+  }
 
   const tags = $('#place-tags');
   for (const interest of place.interests) {
@@ -71,16 +94,40 @@ function render(place) {
     menu.append(row);
   }
 
+  const gallery = $('#place-gallery');
   const photos = $('#place-photos');
-  if (!place.photos.length) $('#photo-section').remove();
-  for (const photo of place.photos) {
-    const item = document.createElement('li');
-    const link = document.createElement('a');
-    link.href = photo.page;
-    link.rel = 'noreferrer';
-    link.textContent = `Photo by ${photo.author}`;
-    item.append(link, `, ${photo.license}`);
-    photos.append(item);
+  if (place.photos.length) {
+    for (const photo of place.photos) {
+      const figure = document.createElement('figure');
+      figure.className = 'place-photo-card';
+      const img = document.createElement('img');
+      img.src = photo.src;
+      img.alt = `${place.name} (${photo.author})`;
+      img.loading = 'lazy';
+      const cap = document.createElement('figcaption');
+      const link = document.createElement('a');
+      link.href = photo.page;
+      link.rel = 'noreferrer';
+      link.textContent = `Photo by ${photo.author}`;
+      cap.append(link, `, ${photo.license}`);
+      figure.append(img, cap);
+      gallery.append(figure);
+
+      const item = document.createElement('li');
+      const listLink = document.createElement('a');
+      listLink.href = photo.page;
+      listLink.rel = 'noreferrer';
+      listLink.textContent = `Photo by ${photo.author}`;
+      item.append(listLink, `, ${photo.license}`);
+      photos.append(item);
+    }
+  } else {
+    $('#photo-section').remove();
+    const img = document.createElement('img');
+    img.src = place.placeholder;
+    img.alt = `${typeLabel(place.type)} placeholder for ${place.name}`;
+    img.className = 'place-placeholder-img';
+    gallery.append(img);
   }
 
   status.hidden = true;

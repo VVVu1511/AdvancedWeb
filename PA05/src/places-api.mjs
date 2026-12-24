@@ -13,7 +13,11 @@
 // runs past midnight into the next day. Only places the agent may use
 // (hours, ticket price and menu) are ever listed.
 
+import { existsSync } from 'node:fs';
+import { basename } from 'node:path';
 import { decodeSegment } from './path-segment.mjs';
+
+const publicImagesDir = new URL('../public/images/', import.meta.url);
 
 const problemBase = 'https://ai-travel-planner.example/problems/';
 export const PLACE_TYPES = Object.freeze([
@@ -87,8 +91,23 @@ function detail(place, menu) {
     openingHours: Object.fromEntries(WEEKDAYS.map((day) => [day, structuredClone(place.opening_hours?.[day] ?? [])])),
     openingHoursNote: place.opening_hours_note ?? null,
     menu: menu.map((item) => ({ id: item.item_id, name: item.name, kind: item.kind ?? null, priceVnd: item.price_vnd })),
-    photos: (place.images ?? []).filter((image) => image.author && image.license && /^https:\/\/commons\.wikimedia\.org\//.test(image.page ?? ''))
-      .map((image) => ({ author: image.author, license: image.license, licenseUrl: image.license_url ?? null, page: image.page }))
+    placeholder: `/images/placeholder-${place.category}.svg`,
+    photos: (place.images ?? [])
+      .filter((image) =>
+        image.author &&
+        image.license &&
+        !/chưa rõ|unknown/i.test(image.license) &&
+        /^https:\/\/commons\.wikimedia\.org\//.test(image.page ?? '') &&
+        image.file &&
+        existsSync(new URL(basename(image.file), publicImagesDir))
+      )
+      .map((image) => ({
+        src: `/images/${basename(image.file)}`,
+        author: image.author,
+        license: image.license,
+        licenseUrl: image.license_url ?? null,
+        page: image.page
+      }))
   };
 }
 

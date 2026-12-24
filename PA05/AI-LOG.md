@@ -21,7 +21,14 @@ Parts: logs, metrics, traces and the alert; weather and holidays; report a probl
 
 ## Vũ
 
-Parts: places, accounts, your places, groups, posts; the post-mortem; CI.
+Parts: places, accounts, your places, groups, posts; the post-mortem; CI. Tool: Antigravity (and OpenCode handoff).
+
+| Date | Part | What was proposed / done | Decision and why | Commit |
+|---|---|---|---|---|
+| 22/12 | Features (V2, V3, V5) | Initial handoff left `src/features/groups.mjs` (conflicting `/groups` prefix), hardcoded `users[0]` instead of `request.userId`, and lacked check-in/admin/store enforcement. | **Changed.** Removed conflicting `groups.mjs` (`/groups` is owned by `groups-api.mjs`), switched all features to `request.userId`/`request.role` and `context.store(...)`, enforced 403 check-in on reviews and admin approval on promotional posts. | `47595f7` |
+| 22/12 | Places (V1) | `places-api.mjs` emitted `photos` without `src` and did not filter `"chưa rõ"` licenses; `place.html` had no gallery or tile map. | **Changed.** Filtered out unclear licenses, added `src` + 12 category SVG placeholders in `public/images/`, downloaded Wikimedia Commons thumbnails, and added `#place-gallery` + OpenStreetMap tile map pin (`#place-map-view`). | `dadf163` |
+| 22/12 | Post-mortem (V6) | Document the 17/12/2026 CI model-loss incident with all 7 timeline markers. | **Verified.** Saved `run 49974680905` artifact (`503 UNAVAILABLE` in `model-log.jsonl`) to `docs/postmortem/evidence/`, verified all 5 commit timestamps, and explicitly noted missing Anthropic billing screenshot and unknown pre-Gemini deploy impact. | `docs/postmortem/incident-2026-12-17.md` |
+| 22/12 | CI (V7) | Add daily scheduled live-model check to `.github/workflows/pa05-quality-gate.yml` while keeping `PA05 test` check name. | **Changed.** Added `schedule` (`0 2 * * *` UTC) and `PA05 eval` job (`plan:injection`, `eval:injection`, `check:injection`, `if: always()` artifact upload). | `.github/workflows/pa05-quality-gate.yml` |
 
 ## Hùng Linh
 
