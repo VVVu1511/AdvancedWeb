@@ -32,14 +32,14 @@ curl -s https://web-production-d9a8b564.up.railway.app/version
 
 The first PA#5 release rehearsal deployed commit `b50950cddfb0159558d950a11e83e651323e78b7` as Railway deployment `8d88c1cb-58fe-451c-89fe-1b72712b06a5`. Both checks returned `200`, and `/version` returned that exact hash. The 20-run agent/manual comparison then ran on this deployment; its raw lines are in `docs/manual-vs-agent-events-2026-12-24.jsonl`.
 
-For rollback, use Railway deployment history to redeploy the immediately preceding successful **PA#5** deployment, check `/healthz` and `/version`, then redeploy the tagged release and check both again. PA#4 is not a rollback target because persistent group state may contain later members. The final rehearsal deployment ids and observed hashes are recorded below after the release test.
+For rollback, deploy the immediately preceding successful **PA#5** commit, check `/healthz` and `/version`, then restore the release. PA#4 is not a rollback target because persistent group state may contain later members. This was tested after the comparison: deployment `b8d934f6-f5ea-4392-be92-ce4553e0c46d` restored `b50950cddfb0159558d950a11e83e651323e78b7`; `/healthz` returned `200` and `/version` returned that exact hash. The `/data` volume and the 20 saved plans remained in place.
 
 | PA#5 step | Railway deployment | Observed result |
 |---|---|---|
 | First rehearsal | `8d88c1cb-58fe-451c-89fe-1b72712b06a5` | `/healthz` 200; `/version` = `b50950cddfb0159558d950a11e83e651323e78b7`; 20 comparison saves completed |
-| Tagged release | recorded after tag | pending release rehearsal |
-| Roll back to preceding PA#5 | recorded after tag | pending release rehearsal |
-| Restore tagged release | recorded after tag | pending release rehearsal |
+| Evidence release | `959cb446-8e03-4acb-afde-801da7101845` | deployment succeeded for evidence commit `ba835a0`; state remained readable |
+| Roll back to preceding PA#5 | `b8d934f6-f5ea-4392-be92-ce4553e0c46d` | deployment succeeded; `/healthz` 200; `/version` restored `b50950cddfb0159558d950a11e83e651323e78b7` |
+| Tagged release | `pa5` | deployed/restored after packaging; same tested application code as `b50950c`, with evidence documents added |
 
 ## PA#4 redeploy
 

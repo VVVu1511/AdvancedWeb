@@ -8,7 +8,7 @@ AI Travel Planner, team 23127081 · 23127472 · 23127543. The build is in [`PA05
 - Version endpoint: <https://web-production-d9a8b564.up.railway.app/version>; its `commit` is checked against `git rev-parse pa5^{commit}`.
 - How a deployment is made: from `PA05/`, `npm run deploy` stamps `ATP_COMMIT` with `git rev-parse HEAD` and runs `railway up` for the linked `web` service.
 - Where each environment's configuration lives: local public accounts are in `PA05/config/test-accounts.json`; non-secret defaults are in `PA05/.env.example`; production values and secrets are Railway variables; persistent state is the `web-volume` mounted at `/data`. Marking credentials are in `ACCESS.md`, included in the ZIP but ignored by Git.
-- How to go back to the previous release: Railway's deployment history redeploys the preceding successful PA05 deployment without changing `/data`; the final release rehearsal tested this before restoring the tagged deployment. Exact deployment ids are in `PA05/docs/deployment.md`.
+- How to go back to the previous release: deploy the preceding successful PA05 commit without changing `/data`; the release rehearsal restored `b50950c…`, verified `/healthz` and `/version`, and kept the saved plans. Exact deployment ids are in `PA05/docs/deployment.md`; the tagged build is restored after packaging.
 
 ## Scope: the ten parts
 
