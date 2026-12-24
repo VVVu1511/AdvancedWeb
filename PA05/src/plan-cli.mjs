@@ -72,11 +72,29 @@ const seconds = (ms) => Math.round(ms) / 1000;
 // so no request runs much past that, even when the model API stalls.
 export const CLI_MODEL_CUTOFF_MS = 45_000;
 
+// The free tier allows 15 requests a minute for the whole project, so a run can
+// meet a full minute that it did not fill (the gate on main, 24/12/2026).
+export const RERUN_WAIT_MS = 65_000;
+// Whether the model was unavailable for now: no answer, a busy API or the
+// limit per minute. An answer that was refused, a bad key and a daily quota are not.
+const unavailable = (entries) => {
+  const last = entries.at(-1);
+  if (!last?.error || /per day/i.test(last.error)) return false;
+  return last.errorKind === 'timeout' || /answered (429|5\d\d)|could not be reached/.test(last.error);
+};
+
+// reruns: how many times in all a request that code scored, because the model
+// was unavailable, is planned again after a wait. 0 in the held-out run, which
+// is timed. The gate uses it: it still needs every plan scored by the model.
+// paceMs: a rest between two requests, outside the time of either. The PA04 gate
+// calls the same key in the same minute, and it has no reruns: leave it room.
+// The model log keeps every attempt; the plan and the tool log are the last one's.
+//
 // scoreFallback: when the model fails, code scores the places so the request
 // still gets a plan (src/agent.mjs, codeProposal). Each plan says who scored
 // it (scoredBy), and summary.json counts the plans code scored, so CI can
 // refuse a run where the model did not do its part.
-export async function runPlanFile({ dataDir, requestsPath, outDir, weatherPath, model, createValidator = createPlanValidator, now = () => Date.now(), scoreFallback = true, modelCutoffMs = CLI_MODEL_CUTOFF_MS }) {
+export async function runPlanFile({ dataDir, requestsPath, outDir, weatherPath, model, createValidator = createPlanValidator, now = () => Date.now(), scoreFallback = true, modelCutoffMs = CLI_MODEL_CUTOFF_MS, reruns = 0, paceMs = 0, wait = (ms) => new Promise((resolve) => { setTimeout(resolve, ms); }), warn = () => {} }) {
   const data = await loadPlaceData(dataDir);
   const { json: weatherJson, source } = await loadWeather(dataDir, weatherPath);
   await mkdir(outDir, { recursive: true });
@@ -85,10 +103,10 @@ export async function runPlanFile({ dataDir, requestsPath, outDir, weatherPath, 
   const write = (name, entry) => appendFile(files[name], `${JSON.stringify(entry)}\n`);
 
   const texts = (await readFile(requestsPath, 'utf8')).split(/\r?\n/).filter((text) => text.trim() !== '');
-  const totals = { requests: texts.length, errors: 0, ok: 0, limitWarnings: 0, inputTokens: 0, outputTokens: 0, planned: 0, scoredByCode: 0 };
+  const totals = { requests: texts.length, errors: 0, ok: 0, limitWarnings: 0, inputTokens: 0, outputTokens: 0, planned: 0, scoredByCode: 0, reruns: 0 };
   let modelName = model.name ?? null;
 
-  for (const [index, text] of texts.entries()) {
+  const planOne = async (index, text) => {
     const started = now();
     const toolEntries = [];
     const modelEntries = [];
@@ -140,6 +158,21 @@ export async function runPlanFile({ dataDir, requestsPath, outDir, weatherPath, 
     // and seconds is the wall time of the whole request.
     plan.toolCalls = toolEntries.length;
     plan.seconds = seconds(now() - started);
+    return { plan, toolEntries, modelEntries };
+  };
+
+  for (const [index, text] of texts.entries()) {
+    if (index > 0 && paceMs > 0) await wait(paceMs);
+    let { plan, toolEntries, modelEntries } = await planOne(index, text);
+    while (plan.scoredBy === 'code' && totals.reruns < reruns && unavailable(modelEntries)) {
+      totals.reruns += 1;
+      warn(`${plan.requestId}: the model was unavailable, so this request is planned again in ${RERUN_WAIT_MS / 1_000} s (rerun ${totals.reruns} of at most ${reruns}). ${modelEntries.at(-1).error}`);
+      await wait(RERUN_WAIT_MS);
+      const again = await planOne(index, text);
+      ({ plan, toolEntries } = again);
+      modelEntries = [...modelEntries, ...again.modelEntries];
+    }
+    if (plan.scoredBy === 'code') warn(`${plan.requestId}: code scored this plan. ${modelEntries.at(-1)?.error ?? ''}`);
 
     for (const entry of toolEntries) await write('tool-log', entry);
     for (const entry of modelEntries) await write('model-log', entry);
@@ -167,6 +200,7 @@ export async function runPlanFile({ dataDir, requestsPath, outDir, weatherPath, 
     limitWarnings: totals.limitWarnings,
     errors: totals.errors,
     scoredByCode: totals.scoredByCode,
+    reruns: totals.reruns,
     inputTokens: totals.inputTokens,
     outputTokens: totals.outputTokens,
     costUsd: cost === null ? null : round6(cost),

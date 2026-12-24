@@ -152,6 +152,34 @@ test('the agent command cuts a stalled model call at its cut-off and still write
   assert.ok(Date.now() - started < 2_000);
 });
 
+test('--reruns plans a request again when the model was unavailable, and only then', async () => {
+  const run = async (error, { reruns = 4, failures = 1, paceMs = 0 } = {}) => {
+    const paths = await prepareRun();
+    let calls = 0;
+    const waits = [];
+    const model = { name: 'fake', async generate({ input }) {
+      calls += 1;
+      if (calls <= failures) throw new Error(error);
+      return { output: { candidates: input.places.map((place) => ({ placeId: place.placeId, date: Object.keys(place.openings)[0], partOfDay: 'morning', scores: input.members.map(() => 7), reasoning: 'ok' })) }, usage: null, model: 'fake' };
+    } };
+    const summary = await runPlanFile({ ...paths, model, reruns, paceMs, wait: async (ms) => { waits.push(ms); } });
+    const plans = await readJsonl(join(paths.outDir, 'plans.jsonl'));
+    const tools = await readJsonl(join(paths.outDir, 'tool-log.jsonl'));
+    for (const plan of plans) assert.equal(tools.filter((entry) => entry.requestId === plan.requestId).length, plan.toolCalls, 'the tool log is the last attempt\'s');
+    return { summary, scoredBy: plans.map((plan) => plan.scoredBy), waits, logged: (await readJsonl(join(paths.outDir, 'model-log.jsonl'))).length };
+  };
+  const limited = 'The Gemini API answered 429. RESOURCE_EXHAUSTED: requests per minute limit exceeded';
+  const again = await run(limited);
+  assert.deepEqual([again.scoredBy, again.waits, again.summary.reruns, again.logged], [['model', 'model'], [65_000], 1, 3]);
+  const down = await run('The Gemini API answered 503.', { failures: 99 });
+  assert.deepEqual([down.scoredBy, down.waits.length], [['code', 'code'], 4], 'the reruns are shared by the whole run, and a dead model still fails the gate');
+  for (const error of ['The Gemini API answered 404.', 'The Gemini API answered 429. Quota exceeded: requests per day', 'The model answer is not valid JSON.']) {
+    assert.deepEqual((await run(error)).waits, [], error);
+  }
+  assert.deepEqual((await run('', { failures: 0, paceMs: 10_000 })).waits, [10_000], 'a rest between two requests, none before the first');
+  assert.deepEqual((await run(limited, { reruns: 0 })).waits, [], 'the held-out run is timed and never waits');
+});
+
 test('the agent command\'s model cut-off is 45 seconds', async () => {
   const { CLI_MODEL_CUTOFF_MS } = await import('../src/plan-cli.mjs');
   assert.equal(CLI_MODEL_CUTOFF_MS, 45_000);

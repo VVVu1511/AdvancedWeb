@@ -9,14 +9,14 @@ import { createProfileStore } from '../src/profiles.mjs';
 // Travel companions (scope 10): opt in, AI match score, block, report.
 
 const interests = { 'demo-a': ['history', 'food'], 'demo-b': ['architecture'], 'demo-c': ['nightlife'] };
-function setup({ generate } = {}) {
+function setup({ generate, now } = {}) {
   const maps = new Map();
   const store = (name) => { if (!maps.has(name)) maps.set(name, new Map()); return maps.get(name); };
   const prompts = [];
   const model = { name: 'fake', async generate(call) { prompts.push(`${call.system}\n${call.prompt}`); return generate ? generate(call) : { output: { matches: call.input.people.map(({ person }) => ({ person, score: 81, reason: 'History goes well with architecture.' })) }, usage: { inputTokens: 200, outputTokens: 40 }, model: 'gemini-3.5-flash-lite' }; } };
   const events = createEventLog({ write: () => {} });
   let sequence = 0;
-  const feature = createFeature({ store, events, model, profiles: createProfileStore(Object.entries(interests).map(([userId, list]) => ({ userId, interests: list, visitedPlaceIds: [] }))), newId: () => `id-${(sequence += 1)}` });
+  const feature = createFeature({ store, events, model, profiles: createProfileStore(Object.entries(interests).map(([userId, list]) => ({ userId, interests: list, visitedPlaceIds: [] }))), newId: () => `id-${(sequence += 1)}`, now });
   const call = (method, path, userId, body, role = 'member') => feature.handle({ method, path, userId, role, body });
   const join = (userId, alias, dates = {}) => call('PUT', '/companions/me', userId, { alias, ...dates });
   return { call, join, prompts, events };
@@ -36,7 +36,7 @@ test('only people who opted in are seen, and only by people who opted in', async
 });
 
 test('the score comes from the AI model, which reads interests and nothing about who they are', async () => {
-  const site = setup();
+  const site = setup({ now: () => Date.parse('2026-12-24T09:00:00+07:00') }); // the dates below are never over
   await site.join('demo-a', 'An Nguyen', { from: '2026-12-28', to: '2026-12-31' });
   await site.join('demo-b', 'Binh Tran', { from: '2026-12-30', to: '2027-01-02' });
   const { body } = await site.call('POST', '/companions/matches', 'demo-a');
