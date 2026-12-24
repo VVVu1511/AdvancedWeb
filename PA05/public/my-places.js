@@ -6,6 +6,7 @@ const content = document.querySelector('#content');
 const say = (message, kind = '') => { status.textContent = message; status.className = `alert ${kind}`.trim(); status.hidden = !message; };
 let choices = [];
 let shown = null;
+let chosen = ''; // the place picked in the list stays picked after a change
 
 async function change(button, id, body, message) {
   button.disabled = true;
@@ -21,6 +22,8 @@ const button = (text, onclick, kind = 'secondary-button') => { const node = el('
 
 function adder() {
   const select = el('select', { name: 'place' }, choices.map((place) => el('option', { value: place.id }, place.name)));
+  if (chosen) select.value = chosen;
+  select.addEventListener('change', () => { chosen = select.value; });
   const name = () => select.selectedOptions[0].textContent;
   return el('section', { class: 'panel' }, el('h2', {}, 'Add a place'),
     choices.length
@@ -47,14 +50,23 @@ function render(mine) {
         button('Undo the check-in', (node) => change(node, place.id, { visited: false }, `Your check-in to ${place.name} is undone.`), 'text-button')))))] : el('p', {}, 'Check in to a place and it shows on the map here.')));
 }
 
+// Only a new width needs a new map: a phone also reports a resize when it
+// hides its address bar while scrolling.
 let resizing;
-window.addEventListener('resize', () => { clearTimeout(resizing); resizing = setTimeout(() => { if (shown) render(shown); }, 200); });
+let drawnWidth = window.innerWidth;
+window.addEventListener('resize', () => {
+  if (window.innerWidth === drawnWidth) return;
+  drawnWidth = window.innerWidth;
+  clearTimeout(resizing);
+  resizing = setTimeout(() => { if (shown) render(shown); }, 200);
+});
 
 startPage({
   title: 'Sign in to see your places',
   onSignedIn: async () => {
     say('');
     shown = null;
+    chosen = '';
     content.replaceChildren();
     const [mine, places] = await Promise.all([api('/my-places'), api('/places')]);
     choices = places.ok ? places.body.places : [];

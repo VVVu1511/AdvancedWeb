@@ -29,6 +29,7 @@ startPage({
   title: 'Sign in to set your interests',
   onSignedIn: async () => {
     say('');
+    document.querySelector('#content').replaceChildren(); // never the last person's
     const answer = await api('/profile');
     if (answer.ok) render(answer.body); else say(detailOf(answer), 'alert-danger');
   }
