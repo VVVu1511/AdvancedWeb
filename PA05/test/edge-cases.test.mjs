@@ -70,9 +70,14 @@ test('the user is told when there is no forecast to plan with, and only within t
 });
 
 test('a forecast service that never answers is given up', async () => {
-  const table = await loadHoChiMinhWeather({ timeoutMs: 20, fetchImpl: (url, init) => new Promise((resolve, reject) => { init?.signal?.addEventListener('abort', () => reject(init.signal.reason)); }) });
-  assert.equal(table.coversUntil, null);
-  assert.equal(table.holidayName('2027-01-01'), "New Year's Day");
+  // AbortSignal.timeout does not keep a process alive. The server's open port
+  // does; here a timer stands in for it.
+  const alive = setTimeout(() => {}, 5_000);
+  try {
+    const table = await loadHoChiMinhWeather({ timeoutMs: 20, fetchImpl: (url, init) => new Promise((resolve, reject) => { init?.signal?.addEventListener('abort', () => reject(init.signal.reason)); }) });
+    assert.equal(table.coversUntil, null);
+    assert.equal(table.holidayName('2027-01-01'), "New Year's Day");
+  } finally { clearTimeout(alive); }
 });
 
 test('the log is filtered by instant, whatever the offset, and refuses a time it cannot read', () => {
