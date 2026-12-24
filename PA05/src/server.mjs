@@ -52,6 +52,8 @@ const application = createPa3Application({
   validateForSave: integration.validateForSave,
   planRequests: integration.planRequests,
   features,
+  events,
+  runs,
   secureCookies: production
 });
 const server = createHttpServer(application.app, {

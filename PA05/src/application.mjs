@@ -35,6 +35,8 @@ export function createPa3Application({
   validateForSave,
   planRequests = null,
   features = null,
+  events = null,
+  runs = null,
   secureCookies = true,
   sessionTtlMs,
   now
@@ -45,7 +47,7 @@ export function createPa3Application({
   // Place search is public and read-only (src/places-api.mjs).
   const placesCatalog = catalog ?? (data ? createCatalog(data) : null);
   const placesApi = placesCatalog ? createPlacesApi({ catalog: placesCatalog }) : null;
-  const confirmationApi = createConfirmationApi({ groups, drafts, sharedPlans, catalog, data, buildSchedule, validateForSave });
+  const confirmationApi = createConfirmationApi({ groups, drafts, sharedPlans, catalog, data, buildSchedule, validateForSave, events, runs, now });
   const api = {
     async handle(request) {
       if (request.path === '/session' || request.path.startsWith('/session/')) return sessionApi.handle(request);
