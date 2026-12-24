@@ -5,6 +5,7 @@
   "type": "module",
   "scripts": {
     "start": "node src/server.mjs",
+    "deploy": "railway variable set ATP_COMMIT=$(git rev-parse HEAD) --skip-deploys && railway up . --path-as-root --service web",
     "test": "node --test",
     "plan": "node bin/plan.mjs",
     "plan:dev": "node bin/plan.mjs --data shared-data --requests travel-eval/dev-set/requests.jsonl --out runs/dev",
