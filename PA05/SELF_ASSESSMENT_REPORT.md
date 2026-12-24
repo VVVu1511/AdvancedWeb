@@ -15,14 +15,14 @@ Every claimed mark needs an evidence line: a file, a commit, a pull request, a C
 ## Evidence from Vũ (parts 1, 2, 3, 4, 9; criterion 5)
 
 - **Part 1 — Places (V1, images & map):** `public/images/` (Wikimedia Commons thumbnails + 12 category SVG placeholders: p001–p050+ JPG files, placeholder-art_culture.svg through placeholder-street_food.svg), `public/place.html` (gallery-section + photo-section with credit-list), `public/place.js` (renders `place.photos` array with `photo.src`, `photo.author`, `photo.page`, `photo.license`; OpenStreetMap tile map pin via `place.lat`/`place.lon`; fallback to type-based placeholder when no photos), `test/place-media.test.mjs` documents the media integration pattern.
-- **Part 2 — Accounts / Profile (V2, API):** `src/features/profile.mjs`, `test/profile-feature.test.mjs` (`47595f7`).
-- **Part 3 — Your places & Reviews (V3, API):** `src/features/my-places.mjs`, `src/features/reviews.mjs` (403 without check-in), `test/my-places-feature.test.mjs`, `test/reviews-feature.test.mjs` (`47595f7`).
-- **Part 4 — Groups (V4):** `/groups` API and UI already in `src/groups-api.mjs`, `public/groups.html`, `public/group-view.mjs` (live second-account rehearsal on deployment pending).
-- **Part 9 — Posts (V5, API):** `src/features/posts.mjs` (moment posts, business-only promotional posts, admin approval, likes, comments), `test/posts-feature.test.mjs` (`47595f7`).
-- **Criterion 5 — Incident post-mortem (V6):** `docs/postmortem/incident-2026-12-17.md` (7 verified timeline markers, root cause, resolution, prevention) and saved artifact `docs/postmortem/evidence/run-49974680905/pa04-injection-run/model-log.jsonl`.
-- **CI (V7):** `.github/workflows/pa05-quality-gate.yml` (`PA05 test` + `PA05 eval` with daily `schedule`).
-
-*(UI pages for `/profile`, `/my-places`, `/posts` implemented in `public/profile.html`, `public/profile.js`, `public/my-places.html`, `public/my-places.js`, `public/posts.html`, `public/posts.js`).*
+- **Part 2 — Accounts:** `src/features/profile.mjs`, `public/profile.html`; `test/profile-feature.test.mjs`; `47595f7`, `67c6113`.
+- **Part 3 — Your places:** `src/features/my-places.mjs`, `src/features/reviews.mjs` (`403` without a check-in), `public/my-places.html`, `public/visit-map.mjs`, `public/place-member.mjs`; `test/my-places-feature.test.mjs`, `test/reviews-feature.test.mjs`, `test/member-pages.test.mjs`; `47595f7`, `67c6113`.
+- **Part 4 — Groups:** `src/groups-api.mjs`, `public/groups.html`, `public/groups.js`; `test/groups-api.test.mjs`.
+- **Part 9 — Posts:** `src/features/posts.mjs`, `public/posts.html`; `test/posts-feature.test.mjs`, `test/member-pages.test.mjs`; `47595f7`, `67c6113`.
+- **Maps on networks that cannot reach OpenStreetMap:** `src/features/tiles.mjs`, `public/map-tile.mjs`; `test/member-pages.test.mjs`; `67c6113`.
+- **Criterion 5 — Post-mortem:** `docs/postmortem/2026-12-16-model-gate.md`, with the log lines of six runs in `docs/postmortem/evidence/gate-runs.txt` and the files of run 49974680905 beside it.
+- **CI:** `.github/workflows/pa05-quality-gate.yml` (`PA05 test`, `PA05 eval`, daily at 09:00 UTC+7; first scheduled run due 25/12/2026); `e372b3a`.
+- Tried in a browser on a local server on 24/12/2026 with a member, a business and an admin account. The pages of parts 2, 3 and 9 were not yet on the deployment then.
 
 ## Evidence from Thái (parts 5, 8, 10; criterion 3)
 
