@@ -33,7 +33,8 @@ test('the probability is read for the hour that contains the instant, in any off
 test('a visit uses the worst hour it touches, not only its start', () => {
   assert.equal(weather.maxRainProbabilityDuring('2026-12-11T07:00:00+07:00', '2026-12-11T08:00:00+07:00'), 0.1, 'the end is exclusive');
   assert.equal(weather.maxRainProbabilityDuring('2026-12-11T08:30:00+07:00', '2026-12-11T09:45:00+07:00'), 0.9);
-  assert.equal(weather.maxRainProbabilityDuring('2026-12-11T10:30:00+07:00', '2026-12-11T12:30:00+07:00'), null, 'an hour without a forecast makes the visit unknown');
+  assert.equal(weather.maxRainProbabilityDuring('2026-12-11T10:30:00+07:00', '2026-12-11T12:30:00+07:00'), 0.7, 'a rainy hour counts beside an hour without a forecast');
+  assert.equal(weather.maxRainProbabilityDuring('2026-12-11T12:00:00+07:00', '2026-12-11T13:00:00+07:00'), null, 'an hour without a forecast is unknown, never dry');
 });
 
 test('holidays are looked up by local date', () => {

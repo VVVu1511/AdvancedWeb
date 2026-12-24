@@ -9,7 +9,7 @@ const asked = new URLSearchParams(location.search);
 
 async function showList(user) {
   const answer = await api('/reports');
-  if (!answer.ok) return;
+  if (!answer.ok) { $('#reports').replaceChildren(el('p', {}, `The list could not be loaded. ${detailOf(answer)}`)); return; }
   const { reports } = answer.body;
   const rows = reports.map((report) => el('tr', {},
     el('td', {}, when.format(new Date(report.reportedAt))),
@@ -38,19 +38,25 @@ async function showForm(user) {
   const answer = await api(`/plans/${encodeURIComponent(planId)}`);
   if (!answer.ok) { say(answer.status === 404 ? 'There is no schedule with this id that you can see.' : detailOf(answer), 'alert-danger'); return; }
   const { stops } = answer.body.schedule;
+  if (!stops.length) { holder.replaceChildren(); say('This schedule has no stops yet, so there is nothing to report.'); return; }
   // The plan names the places it offered; any other name comes from /places.
   const names = new Map((answer.body.placeOptions ?? []).map((option) => [option.placeId, option.name]));
   await Promise.all(stops.filter((stop) => !names.has(stop.placeId)).map(async ({ placeId }) => { const place = await api(`/places/${encodeURIComponent(placeId)}`); names.set(placeId, place.body?.name ?? placeId); }));
   const chosen = Number(asked.get('stop') ?? 0);
   const stop = el('select', { name: 'stop' }, stops.map((entry, index) => el('option', { value: String(index), selected: index === chosen }, `${index + 1}. ${names.get(entry.placeId)}, ${when.format(new Date(entry.startAt))}`)));
   const kind = el('select', { name: 'kind' }, Object.entries(KINDS).map(([value, text]) => el('option', { value }, text)));
+  const send = el('button', { class: 'primary-button', type: 'submit' }, 'Send the report');
   holder.replaceChildren(el('form', { class: 'panel', onsubmit: async (event) => {
     event.preventDefault();
+    send.disabled = true;
     const index = Number(stop.value);
     const sent = await api('/reports', { method: 'POST', body: { planId, stopIndex: index, placeId: stops[index].placeId, kind: kind.value } });
     say(sent.ok ? 'Thank you. The report is in the list below, with a link to the log of the run.' : detailOf(sent), sent.ok ? 'alert-success' : 'alert-danger');
+    send.disabled = false;
+    // Another member edited the plan meanwhile: offer the stops it has now.
+    if (sent.body?.type?.endsWith('/stop-changed')) { asked.delete('place'); await showForm(user); }
     await showList(user);
-  } }, el('h2', {}, 'What is wrong?'), el('div', { class: 'field-row' }, el('label', {}, 'Stop', stop), el('label', {}, 'Problem', kind), el('button', { class: 'primary-button', type: 'submit' }, 'Send the report'))));
+  } }, el('h2', {}, 'What is wrong?'), el('div', { class: 'field-row' }, el('label', {}, 'Stop', stop), el('label', {}, 'Problem', kind), send)));
   // The link was made for another version of the schedule.
   if (asked.get('place') && stops[chosen]?.placeId !== asked.get('place')) say('The schedule has changed since this link was made. Check the stop before you send.');
 }

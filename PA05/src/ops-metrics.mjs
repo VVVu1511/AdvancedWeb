@@ -1,3 +1,4 @@
+import { RULES } from './plan-schema.mjs';
 import { alertHistory, evaluateSlo, isFiring, planRequests, SLO } from './slo-alert.mjs';
 
 // The dashboard's numbers and a run's trace, worked out from the event log
@@ -22,15 +23,19 @@ const wellFormed = (entry) => entry.ok || !['invalid-arguments', 'unknown-tool']
 // What the backend refused at Save. The validator logs each refusal, and the
 // confirmation API logs plan.save-refused, which also covers the checks before
 // the validator. Both describe the same Save, so per plan the longer list is
-// the true one.
+// the true one. Edits of a saved plan go through the validator alone, so their
+// refusals are added. A Save refused for another reason (someone else's plan,
+// the wrong phase) broke no rule of the validator and is not counted.
+const ruleNames = new Set(Object.values(RULES));
 function blockedRules(entries) {
   const byPlan = new Map();
-  const of = (id) => { if (!byPlan.has(id)) byPlan.set(id, { validator: [], api: [] }); return byPlan.get(id); };
+  const of = (id) => { if (!byPlan.has(id)) byPlan.set(id, { validator: [], api: [], edits: [], saved: false }); return byPlan.get(id); };
   for (const entry of entries) {
-    if (entry.event === 'validator.final' && entry.stage === 'save' && !entry.ok) of(entry.id).validator.push(entry.rules?.[0] ?? 'unknown');
-    if (entry.event === 'plan.save-refused' && entry.rule) of(entry.id).api.push(entry.rule);
+    if (entry.event === 'validator.final' && entry.stage === 'save' && !entry.ok) of(entry.id)[of(entry.id).saved ? 'edits' : 'validator'].push(entry.rules?.[0] ?? 'unknown');
+    if (entry.event === 'plan.saved') of(entry.id).saved = true;
+    if (entry.event === 'plan.save-refused' && ruleNames.has(entry.rule)) of(entry.id).api.push(entry.rule);
   }
-  return [...byPlan.values()].flatMap(({ validator, api }) => (api.length >= validator.length ? api : validator));
+  return [...byPlan.values()].flatMap(({ validator, api, edits }) => [...(api.length >= validator.length ? api : validator), ...edits]);
 }
 
 function monthStart(now) {

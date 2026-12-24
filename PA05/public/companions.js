@@ -56,7 +56,7 @@ async function showModeration() {
   const decide = (id, action) => async () => { const done = await api(`/companions/reports/${id}`, { method: 'PATCH', body: { action } }); if (!done.ok) say(detailOf(done), 'alert-danger'); await showModeration(); };
   $('#moderation').replaceChildren(el('section', { class: 'panel' }, el('h2', {}, 'Reported people (admin)'),
     answer.body.reports.length ? el('table', { class: 'ops-table' }, el('thead', {}, el('tr', {}, ['Alias', 'Reason', 'Status', ''].map((head) => el('th', { scope: 'col' }, head)))), el('tbody', {}, answer.body.reports.map((report) => el('tr', {}, el('td', {}, report.alias), el('td', {}, REASONS[report.reason]), el('td', {}, report.status),
-      el('td', { class: 'actions' }, report.status === 'open' ? [el('button', { class: 'text-button', type: 'button', onclick: decide(report.id, 'suspend') }, 'Remove from companions'), el('button', { class: 'text-button', type: 'button', onclick: decide(report.id, 'dismiss') }, 'Dismiss')] : ''))))) : el('p', {}, 'No report.')));
+      el('td', { class: 'actions' }, report.status === 'open' ? [el('button', { class: 'text-button', type: 'button', onclick: decide(report.id, 'suspend') }, 'Remove from companions'), el('button', { class: 'text-button', type: 'button', onclick: decide(report.id, 'dismiss') }, 'Dismiss')] : report.status === 'suspended' ? el('button', { class: 'text-button', type: 'button', onclick: decide(report.id, 'dismiss') }, 'Undo the removal') : ''))))) : el('p', {}, 'No report.')));
 }
 
 startPage({

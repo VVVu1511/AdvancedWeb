@@ -32,9 +32,9 @@ The emitter owns the event. The reader builds against this table with made-up li
 | `alert.fired`, `alert.resolved` | alert; `id` is the run that tipped it | `slo`, `value`, `target`, `withinMs`, `runs` | works |
 | `alert.sent` | alert, after the webhook answered | `delivered`, `status?`, `reason?` | works |
 
-`GET /ops/events?id=&event=&since=` answers the raw lines as JSON to an `admin` account (works). `/ops.html` shows the same lines with the trace, and the dashboard. `GET /ops/runs/:id` is also open to whoever may see that plan.
+`GET /ops/events?id=&event=&since=` answers the raw lines as JSON to an `admin` account (works); `since` is any ISO time, also with `+07:00`. `/ops.html` shows the same lines with the trace, and the dashboard. `GET /ops/runs/:id` is also open to whoever may see that plan.
 
-The dashboard counts a refused Save once for each plan and rule, from `validator.final` or `plan.save-refused`, whichever has more lines, so Linh's event adds the refusals made before the validator and never counts one twice.
+The dashboard counts a refused Save once for each plan and rule, from `validator.final` or `plan.save-refused`, whichever has more lines, so Linh's event adds the refusals made before the validator and never counts one twice. Only the validator's own rules count: a Save refused for `authorization` or `phase` broke none. A refused edit of a saved plan is added, from `validator.final`.
 
 ## E2. One id from opening to Save (`src/run-registry.mjs`)
 

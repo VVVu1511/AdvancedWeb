@@ -44,6 +44,17 @@ test('the objective: a slow, failed or lost request is a miss, a refusal is neit
   assert.equal(evaluateSlo(events.query(), { now: T0 + 25 * 3_600_000 }).runs, 0, 'the window is 24 hours');
 });
 
+test('a plan scored by code is a miss, so a model that is down sets off the alert', async () => {
+  const { events, plan, confirm } = await deployment({ generate: async () => { throw new Error('The Gemini API answered 404.'); } });
+  for (let index = 0; index < 3; index += 1) {
+    const made = await plan();
+    assert.equal(made.status, 201, 'the user still gets a plan');
+    assert.equal((await confirm(made.body.planId)).status, 200);
+  }
+  assert.deepEqual((({ runs, good, met }) => ({ runs, good, met }))(evaluateSlo(events.query())), { runs: 3, good: 0, met: false });
+  assert.equal(events.query({ event: 'alert.fired' }).length, 1);
+});
+
 test('the alert fires once, tells the webhook, survives a restart and resolves', async () => {
   let clock = T0;
   const events = createEventLog({ write: () => {}, now: () => clock });
@@ -57,7 +68,7 @@ test('the alert fires once, tells the webhook, survives a restart and resolves',
   await make().check('c');
   await make().check('c');
   assert.equal(sent.length, 1, 'one notification, also from a restarted server');
-  assert.match(sent[0], /^ALERT .*66\.7% of the last 3 plan requests/);
+  assert.match(sent[0], /^ALERT .*66\.7% of the last 3 plan requests returned a plan scored by the model within 60 s/);
   for (let index = 0; index < 7; index += 1) add(`good-${index}`, 'ok');
   await make().check('good-6');
   assert.match(sent[1], /^RESOLVED/);

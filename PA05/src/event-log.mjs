@@ -26,6 +26,9 @@ function readLines(file) {
 
 export function createEventLog({ file = null, service = 'atp-web', now = () => Date.now(), write = (line) => process.stdout.write(line) } = {}) {
   const entries = readLines(file);
+  // End a line that a killed process cut, or the next one would be glued to it
+  // and lost with it.
+  try { if (file && existsSync(file) && !/(^|\n)$/.test(readFileSync(file, 'utf8').slice(-1))) appendFileSync(file, '\n'); } catch (error) { process.stderr.write(`event log: ${error.message}\n`); }
   return Object.freeze({
     emit(event, { id = null, level = 'info', ...fields } = {}) {
       try {

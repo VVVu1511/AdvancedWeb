@@ -13,7 +13,7 @@ import { createWeatherFeed, readWeatherFile } from './weather-feed.mjs';
 // Environment, server side only (never in the browser bundle):
 //   GEMINI_API_KEY     the model key (or ANTHROPIC_API_KEY with ATP_PROVIDER=anthropic); required
 //   ATP_PROVIDER       gemini | anthropic; see src/model-factory.mjs
-//   ATP_MODEL          the model id; default gemini-2.5-flash (claude-opus-5-5 for anthropic)
+//   ATP_MODEL          the model id; default gemini-3.5-flash-lite (claude-opus-5-5 for anthropic)
 //   PA3_WEATHER_FILE   a fixed forecast file instead of the live Open-Meteo
 //                      forecast, for a repeatable demonstration. Once its
 //                      last hour has passed the live forecast takes over

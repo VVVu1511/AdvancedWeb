@@ -11,7 +11,7 @@ Rules for anyone, person or assistant, who changes `PA05/`, which started as a c
 ## Stack
 
 - Node.js 22, native `node:http`, and the built-in Node test runner.
-- The planning agent calls Gemini (`gemini-2.5-flash`, override with `ATP_MODEL`) from the server and the agent command only, over HTTPS (`src/gemini-model.mjs`); the model host is `generativelanguage.googleapis.com`. `ATP_PROVIDER=anthropic` with `ANTHROPIC_API_KEY` selects Claude (`claude-opus-5-5`, `@anthropic-ai/sdk`, host `api.anthropic.com`) instead.
+- The planning agent calls Gemini (`gemini-3.5-flash-lite`, override with `ATP_MODEL`) from the server and the agent command only, over HTTPS (`src/gemini-model.mjs`); the model host is `generativelanguage.googleapis.com`. `ATP_PROVIDER=anthropic` with `ANTHROPIC_API_KEY` selects Claude (`claude-opus-5-5`, `@anthropic-ai/sdk`, host `api.anthropic.com`) instead.
 
 ## Commands
 

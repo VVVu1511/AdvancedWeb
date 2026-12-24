@@ -133,3 +133,23 @@ test('the integration\'s asOf comes from its own clock, never the real one, so a
   assert.equal(response.status, 201, JSON.stringify(response.body));
   assert.equal(drafts.get(response.body.planId).request.asOf, '2020-01-01', 'asOf came from the injected clock, not Date.now()');
 });
+
+test('a failed forecast is tried again after five minutes, not after an hour', async () => {
+  let clock = 0;
+  let calls = 0;
+  const good = createWeatherTable([{ hour: '2026-12-25T15:00:00+07:00', rainProbability: 0.9 }]);
+  const feed = createWeatherFeed({ load: async () => { calls += 1; return calls === 1 ? createWeatherTable([]) : good; }, isUsable: (table) => table.rainProbabilityAt('2026-12-25T15:00:00+07:00') !== null, now: () => clock });
+  await feed.start();
+  clock = 4 * 60_000;
+  feed.current();
+  await feed.settled();
+  assert.equal(calls, 1);
+  clock = 5 * 60_000;
+  feed.current();
+  await feed.settled();
+  assert.equal(feed.current().rainProbabilityAt('2026-12-25T15:00:00+07:00'), 0.9);
+  clock = 64 * 60_000;
+  feed.current();
+  await feed.settled();
+  assert.equal(calls, 2, 'a good forecast is kept for an hour');
+});

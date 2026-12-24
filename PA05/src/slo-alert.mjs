@@ -1,9 +1,12 @@
 // The service level objective and the alert that watches it (PA5.md).
 //
-//   At least 90% of plan requests return a plan within 60 seconds, over the
-//   last 24 hours, judged once there are 3 requests or more.
+//   At least 90% of plan requests return a plan scored by the model within 60
+//   seconds, over the last 24 hours, judged once there are 3 requests or more.
 //
-// A request that failed, hit a limit or never finished is a miss. The alert is
+// A request that failed, hit a limit or never finished is a miss. So is a plan
+// that plain code scored: a model that is down is given up at 45 seconds, so
+// judged by time alone its plans would all be good and nobody would be told
+// (docs/observability/README.md). The alert is
 // checked when a request ends, so it needs no timer and works on a host that
 // sleeps. Its state is read from the event log: alert.fired without a later
 // alert.resolved means it is firing, also after a restart.
@@ -25,7 +28,8 @@ export function readSlo(env = {}) {
 }
 
 // One entry for each plan request, oldest first:
-//   { id, time, state: 'returned' | 'failed' | 'refused' | 'running', elapsedMs }
+//   { id, time, state: 'returned' | 'failed' | 'refused' | 'running', elapsedMs,
+//     limitHit, scoredBy?: 'model' | 'code' }
 // A request is phase A (POST /plans) and, once its owner confirms, phase B. A
 // refusal is something the user can change (too many pins, no open place), so
 // it is neither a success nor a miss.
@@ -48,6 +52,7 @@ export function planRequests(entries, { now = Date.now() } = {}) {
       request.state = { ok: 'returned', refused: 'refused' }[entry.outcome] ?? 'failed';
       request.elapsedMs = entry.elapsedMs;
       request.limitHit = entry.limitHit ?? null;
+      request.scoredBy = entry.scoredBy ?? request.scoredBy ?? null;
     }
   }
   for (const request of requests) if (request.state === 'running' && now - Date.parse(request.time) > LOST_MS) request.state = 'failed';
@@ -56,7 +61,7 @@ export function planRequests(entries, { now = Date.now() } = {}) {
 
 export function evaluateSlo(entries, { slo = SLO, now = Date.now() } = {}) {
   const judged = planRequests(entries, { now }).filter((request) => Date.parse(request.time) > now - slo.windowMs && (request.state === 'returned' || request.state === 'failed'));
-  const good = judged.filter((request) => request.state === 'returned' && request.elapsedMs <= slo.withinMs).length;
+  const good = judged.filter((request) => request.state === 'returned' && request.scoredBy !== 'code' && request.elapsedMs <= slo.withinMs).length;
   const share = judged.length ? good / judged.length : null;
   const enough = judged.length >= slo.minRuns;
   return { name: slo.name, target: slo.target, withinMs: slo.withinMs, windowHours: slo.windowMs / 3_600_000, minRuns: slo.minRuns, runs: judged.length, good, share, enough, met: enough ? share >= slo.target : null };
@@ -76,6 +81,8 @@ const percent = (share) => `${Math.round(share * 1_000) / 10}%`;
 // never written to the log. A failed delivery is logged and never breaks the
 // request that caused it.
 export function createAlert({ events, slo = SLO, webhook = null, fetchImpl = fetch, now = () => Date.now(), timeoutMs = 5_000 }) {
+  let sending = false;
+
   async function send(text, id) {
     if (!webhook) {
       events.emit('alert.sent', { id, level: 'warn', delivered: false, reason: 'no-webhook' });
@@ -90,6 +97,14 @@ export function createAlert({ events, slo = SLO, webhook = null, fetchImpl = fet
     events.emit('alert.sent', { id, level: delivered ? 'info' : 'error', delivered, status, ...(status === null ? { reason: 'unreachable' } : {}) });
   }
 
+  // Whether the last change still has to be told. With no answer logged yet the
+  // sending may be under way, so it gets a minute.
+  function undelivered(change, deliveries) {
+    if (sending || !change) return false;
+    const last = deliveries.filter((entry) => entry.time >= change.time).at(-1);
+    return last ? !last.delivered : now() - Date.parse(change.time) > 60_000;
+  }
+
   return Object.freeze({
     // Called with the id of the request that just ended. Resolves when a
     // notification, if any, was sent.
@@ -100,12 +115,18 @@ export function createAlert({ events, slo = SLO, webhook = null, fetchImpl = fet
       const entries = read(['agent.started', 'agent.finished']);
       const state = evaluateSlo(entries, { slo, now: now() });
       if (!state.enough) return state;
-      const firing = isFiring(read(['alert.fired', 'alert.resolved']));
-      if (state.met === !firing) return state;
+      const changes = read(['alert.fired', 'alert.resolved']);
+      const changed = state.met === isFiring(changes);
+      // A notification the webhook refused, or that a restart cut off, is sent
+      // again after the next request.
+      if (!changed && !(webhook && undelivered(changes.at(-1), read(['alert.sent'])))) return state;
       const fields = { id, slo: state.name, value: Number(state.share.toFixed(4)), target: state.target, withinMs: state.withinMs, runs: state.runs };
-      const measured = `${percent(state.share)} of the last ${state.runs} plan requests returned within ${state.withinMs / 1_000} s (target ${percent(state.target)}).`;
-      events.emit(state.met ? 'alert.resolved' : 'alert.fired', { ...fields, level: state.met ? 'info' : 'error' });
-      await send(`${state.met ? 'RESOLVED' : 'ALERT'} AI Travel Planner: ${measured} Run ${id ?? 'unknown'}, ${new Date(now()).toISOString()}.`, id);
+      const measured = `${percent(state.share)} of the last ${state.runs} plan requests returned a plan scored by the model within ${state.withinMs / 1_000} s (target ${percent(state.target)}).`;
+      if (changed) events.emit(state.met ? 'alert.resolved' : 'alert.fired', { ...fields, level: state.met ? 'info' : 'error' });
+      sending = true;
+      try {
+        await send(`${state.met ? 'RESOLVED' : 'ALERT'} AI Travel Planner: ${measured} Run ${id ?? 'unknown'}, ${new Date(now()).toISOString()}.`, id);
+      } finally { sending = false; }
       return state;
     }
   });

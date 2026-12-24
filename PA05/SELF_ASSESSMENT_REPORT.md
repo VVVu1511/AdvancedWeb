@@ -26,13 +26,15 @@ Every claimed mark needs an evidence line: a file, a commit, a pull request, a C
 
 ## Evidence from Thái (parts 5, 8, 10; criterion 3)
 
+- Parts 5, 8 and 10 were tried on the deployment on 24/12/2026; what was and was not tried is in `docs/observability/README.md`.
+- Unhappy paths of these parts: `test/edge-cases.test.mjs`; `01b1f1c`.
 - Part 5, weather and holidays: `src/open-meteo.mjs`, `src/weather-notices.mjs`, `rideOn` in `src/agent.mjs`; `test/weather-holidays.test.mjs`; `be4e6e4`.
 - Part 8, report a problem: `src/features/reports.mjs`, `public/report.html`; `test/reports.test.mjs`; `40b8163`.
 - Part 10, travel companions: `src/features/companions.mjs`, `src/companion-match.mjs`, `public/companions.html`; `test/companions.test.mjs`; `dea9f3c`.
 - Criterion 3, logs by one id and the trace: `src/agent-service.mjs`, `src/ops-metrics.mjs`, `public/ops.html`; `test/agent-trace.test.mjs`, `test/ops.test.mjs`; `f321c78`, `baf045e`.
-- Criterion 3, dashboard: `computeMetrics` in `src/ops-metrics.mjs`; screenshot from production: TODO.
-- Criterion 3, objective and alert: `src/slo-alert.mjs`, `test/slo-alert.test.mjs`; `81157d9`. The time it fired in production, with its log lines: TODO.
-- Criterion 3, spend against the cap: `src/model-prices.mjs` and the dashboard; measured amount: TODO.
+- Criterion 3, dashboard: `computeMetrics` in `src/ops-metrics.mjs`; from production: `docs/observability/dashboard-2026-12-24.jpg`.
+- Criterion 3, objective and alert: `src/slo-alert.mjs`, `test/slo-alert.test.mjs`; `81157d9`, `1d3af6f`. It fired in production on 24/12/2026 at 13:58:31 (UTC+7), in a rehearsal with a 1-second limit; `alert.fired` and `alert.sent` are in `docs/observability/events-2026-12-24.jsonl`, and the message is in `docs/observability/discord-2026-12-24.webp`.
+- Criterion 3, spend against the cap: `src/model-prices.mjs` and the dashboard; measured on 24/12/2026: $0.0025 for one plan at list price, $0.0049 of the $5 cap for the month ($0 billed, free tier).
 
 ## Evidence from Linh (parts 6, 7; criteria 1, 4)
 
@@ -41,3 +43,6 @@ TODO
 ## What we did not manage
 
 TODO
+
+- Thái: the alert is checked when a plan request ends. A server that is down, or a site nobody uses, sets off nothing.
+- Thái: in 3,000 random trips made to be hard (short hours, low budgets, many pins, rain, holidays), 36 drafts still had a day without a stop. The page names the day and the validator refuses to Save it; the user adds a stop by hand.

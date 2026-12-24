@@ -16,7 +16,7 @@ function fakeFetch(reply, status = 200) {
 const answer = (text, extra = {}) => ({
   candidates: [{ content: { role: 'model', parts: [{ text }] }, finishReason: 'STOP', ...extra.candidate }],
   usageMetadata: { promptTokenCount: 1200, candidatesTokenCount: 300, ...extra.usage },
-  modelVersion: 'gemini-2.5-flash',
+  modelVersion: 'gemini-3.5-flash-lite',
   ...extra.top
 });
 const schema = { type: 'object', additionalProperties: false, required: ['stops'], properties: { stops: { type: 'array', items: { type: 'string' } } } };
@@ -24,8 +24,8 @@ const call = { task: 'schedule', system: 'system text', prompt: 'prompt text', s
 const KEY = 'test-key-not-real-1234567890';
 const env = { GEMINI_API_KEY: KEY };
 
-test('the default model is gemini-2.5-flash and the host is generativelanguage.googleapis.com', () => {
-  assert.equal(DEFAULT_GEMINI_MODEL, 'gemini-2.5-flash');
+test('the default model is gemini-3.5-flash-lite and the host is generativelanguage.googleapis.com', () => {
+  assert.equal(DEFAULT_GEMINI_MODEL, 'gemini-3.5-flash-lite');
   assert.equal(GEMINI_HOST, 'generativelanguage.googleapis.com');
 });
 
@@ -33,10 +33,10 @@ test('a request asks for JSON that matches the task schema; the key travels in a
   const { fetch, requests } = fakeFetch(answer('{"stops":[]}'));
   const controller = new AbortController();
   const response = await createGeminiModel({ fetch, env }).generate({ ...call, signal: controller.signal });
-  assert.deepEqual(response, { output: { stops: [] }, usage: { inputTokens: 1200, outputTokens: 300 }, model: 'gemini-2.5-flash' });
+  assert.deepEqual(response, { output: { stops: [] }, usage: { inputTokens: 1200, outputTokens: 300 }, model: 'gemini-3.5-flash-lite' });
 
   const [{ url, init }] = requests;
-  assert.equal(url, 'https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent');
+  assert.equal(url, 'https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent');
   assert.equal(init.method, 'POST');
   assert.equal(init.headers['x-goog-api-key'], KEY);
   assert.doesNotMatch(url, new RegExp(KEY));
