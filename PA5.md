@@ -18,11 +18,11 @@ The parts are grouped by owner.
 
 | Part | Where to try it |
 |---|---|
-| 1. Places | TODO |
-| 2. Accounts | TODO |
-| 3. Your places | TODO |
-| 4. Groups | TODO |
-| 9. Posts | TODO |
+| 1. Places | Open `/search.html` and choose a place, or open `/place.html?id=p001`: description, photos with credits, a map with a pin, opening hours, and the menu with prices. |
+| 2. Accounts | Sign in with an account from `ACCESS.md`, open `/profile.html`, tick interests and save. Reload the page: they are kept, and the next plan uses them. |
+| 3. Your places | Open `/my-places.html`: add a place you want to go to, check in to it, and see it on the map of your visits. For a review, open a place you have not checked in to, such as `/place.html?id=p002`, and send one: it is refused. Press "Check in" and send it again: it is accepted. |
+| 4. Groups | Open `/groups.html`, create a group with a total, and show its invite link. Open the link with a second account and join. Each member then sets their own cap. |
+| 9. Posts | Open `/posts.html` and post a moment: every signed-in account sees it, and can like it and comment. With the business account post a promotion: it waits. With the admin account press Approve: everyone sees it. |
 
 ### Thái
 
@@ -55,7 +55,7 @@ Parts the product owners cut: none that we rely on. Any cut needs a link to the 
 
 ## Post-mortem (Vũ)
 
-TODO: link to `PA05/docs/postmortem/<date>-<slug>.md`
+[`PA05/docs/postmortem/2026-12-16-model-gate.md`](PA05/docs/postmortem/2026-12-16-model-gate.md): the model stopped scoring plans for 22 hours on 16 and 17 December 2026.
 
 ## Walkthrough recording (Linh)
 

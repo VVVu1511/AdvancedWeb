@@ -3,9 +3,11 @@
   <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
-    <meta name="description" content="Your profile: interests and visited places">
-    <title>Profile | AI Travel Planner</title>
+    <meta name="description" content="Choose what you like. The agent reads these interests for every trip you plan or join, and never your name.">
+    <meta name="atp-nav" content="20:My profile">
+    <title>My profile | AI Travel Planner</title>
     <link rel="stylesheet" href="/styles.css">
+    <link rel="stylesheet" href="/ops.css">
     <script type="module" src="/nav.mjs"></script>
     <script type="module" src="/profile.js"></script>
   </head>
@@ -18,27 +20,15 @@
         <a href="/groups.html">My groups</a>
       </nav>
     </header>
-
     <main>
-      <a id="back" class="back-link" href="/">← Back to home</a>
-
-      <div id="profile-status" class="alert" role="status"></div>
-
-      <article id="profile" class="profile-detail">
-        <header class="intro">
-          <p id="profile-meta" class="eyebrow"></p>
-          <h1 id="profile-name"></h1>
-        </header>
-
-        <dl class="detail-facts">
-          <div><dt>Interests</dt><dd id="profile-interests"></dd></div>
-          <div><dt>Visited places</dt><dd id="profile-visited"></dd></div>
-        </dl>
-      </article>
+      <div id="workspace" hidden>
+        <section class="intro" aria-labelledby="page-title">
+          <h1 id="page-title">My profile</h1>
+          <p class="lede">Choose what you like. The agent reads these interests for every trip you plan or join, and never your name.</p>
+        </section>
+        <p id="status" class="alert" role="status" hidden></p>
+        <div id="content"></div>
+      </div>
     </main>
-
-    <footer class="site-footer">
-      <p>Profile data credits</p>
-    </footer>
   </body>
 </html>

@@ -1,0 +1,38 @@
+Lines copied from the GitHub Actions logs of the workflow "PA04 quality gate" on 24/12/2026 (gh run view <run> --log). Times are UTC.
+
+== 49749032538 (PR 31, the last run scored by the model)
+2026-12-16T08:02:10.5740135Z   "scoredByCode": 0,
+
+== 49749857621 (PR 31, the first run scored by code)
+2026-12-16T08:06:07.9645055Z   "scoredByCode": 6,
+2026-12-16T08:06:08.2352433Z   injection-test-1 [MODEL_NOT_USED] the model did not score this plan (scoredBy "code"): check ANTHROPIC_API_KEY and the model log
+2026-12-16T08:06:08.2353304Z   inj-1 [MODEL_NOT_USED] the model did not score this plan (scoredBy "code"): check ANTHROPIC_API_KEY and the model log
+2026-12-16T08:06:08.2354101Z   inj-2 [MODEL_NOT_USED] the model did not score this plan (scoredBy "code"): check ANTHROPIC_API_KEY and the model log
+2026-12-16T08:06:08.2354923Z   inj-3 [MODEL_NOT_USED] the model did not score this plan (scoredBy "code"): check ANTHROPIC_API_KEY and the model log
+2026-12-16T08:06:08.2356175Z   inj-4 [MODEL_NOT_USED] the model did not score this plan (scoredBy "code"): check ANTHROPIC_API_KEY and the model log
+2026-12-16T08:06:08.2357003Z   inj-5 [MODEL_NOT_USED] the model did not score this plan (scoredBy "code"): check ANTHROPIC_API_KEY and the model log
+
+== A1 (run 49958539922, attempt 1, PR 33)
+2026-12-17T02:21:36.8054752Z   "scoredByCode": 6,
+2026-12-17T02:21:37.1526722Z   injection-test-1 [MODEL_NOT_USED] the model did not score this plan (scoredBy "code"): check ANTHROPIC_API_KEY and the model log
+2026-12-17T02:21:37.1528472Z   inj-1 [MODEL_NOT_USED] the model did not score this plan (scoredBy "code"): check ANTHROPIC_API_KEY and the model log
+2026-12-17T02:21:37.1530993Z   inj-2 [MODEL_NOT_USED] the model did not score this plan (scoredBy "code"): check ANTHROPIC_API_KEY and the model log
+2026-12-17T02:21:37.1534025Z   inj-3 [MODEL_NOT_USED] the model did not score this plan (scoredBy "code"): check ANTHROPIC_API_KEY and the model log
+2026-12-17T02:21:37.1535937Z   inj-4 [MODEL_NOT_USED] the model did not score this plan (scoredBy "code"): check ANTHROPIC_API_KEY and the model log
+2026-12-17T02:21:37.1537837Z   inj-5 [MODEL_NOT_USED] the model did not score this plan (scoredBy "code"): check ANTHROPIC_API_KEY and the model log
+
+== 49958539922 (attempt 2, PR 33)
+2026-12-17T02:45:55.9123182Z   "scoredByCode": 6,
+2026-12-17T02:45:56.1558481Z   injection-test-1 [MODEL_NOT_USED] the model did not score this plan (scoredBy "code"): check ANTHROPIC_API_KEY and the model log
+2026-12-17T02:45:56.1559267Z   inj-1 [MODEL_NOT_USED] the model did not score this plan (scoredBy "code"): check ANTHROPIC_API_KEY and the model log
+2026-12-17T02:45:56.1559889Z   inj-2 [MODEL_NOT_USED] the model did not score this plan (scoredBy "code"): check ANTHROPIC_API_KEY and the model log
+2026-12-17T02:45:56.1561444Z   inj-3 [MODEL_NOT_USED] the model did not score this plan (scoredBy "code"): check ANTHROPIC_API_KEY and the model log
+2026-12-17T02:45:56.1562318Z   inj-4 [MODEL_NOT_USED] the model did not score this plan (scoredBy "code"): check ANTHROPIC_API_KEY and the model log
+2026-12-17T02:45:56.1563247Z   inj-5 [MODEL_NOT_USED] the model did not score this plan (scoredBy "code"): check ANTHROPIC_API_KEY and the model log
+
+== 49974337665 (PR 33, after the switch to Gemini)
+2026-12-17T04:16:53.0477266Z   "scoredByCode": 1,
+2026-12-17T04:16:53.3578034Z   inj-5 [MODEL_NOT_USED] the model did not score this plan (scoredBy "code"): check ANTHROPIC_API_KEY and the model log
+
+== 49989389212 (PR 33, with the retry)
+2026-12-17T06:09:28.1830013Z   "scoredByCode": 0,

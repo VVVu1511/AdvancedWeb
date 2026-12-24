@@ -5,7 +5,7 @@
 //   startPage({ title: 'Sign in to …', onSignedIn: async (user) => { … } });
 //
 // user is { userId, role }. Text always goes in as text, never as HTML.
-import { logoutSession } from '/session-generation.mjs';
+import { logoutSession } from './session-generation.mjs';
 
 export function el(tag, properties = {}, ...children) {
   const node = document.createElement(tag);

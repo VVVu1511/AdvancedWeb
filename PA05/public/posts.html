@@ -3,9 +3,11 @@
   <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
-    <meta name="description" content="Your travel posts and moments">
+    <meta name="description" content="Share a moment from a trip. A business can post a promotion, which shows after an admin approves it.">
+    <meta name="atp-nav" content="40:Posts">
     <title>Posts | AI Travel Planner</title>
     <link rel="stylesheet" href="/styles.css">
+    <link rel="stylesheet" href="/ops.css">
     <script type="module" src="/nav.mjs"></script>
     <script type="module" src="/posts.js"></script>
   </head>
@@ -18,26 +20,15 @@
         <a href="/groups.html">My groups</a>
       </nav>
     </header>
-
     <main>
-      <a id="back" class="back-link" href="/">← Back to home</a>
-
-      <div id="posts-status" class="alert" role="status"></div>
-
-      <article id="posts" class="posts-detail">
-        <header class="intro">
-          <p id="posts-meta" class="eyebrow"></p>
-          <h1 id="posts-name"></h1>
-        </header>
-
-        <dl class="detail-facts">
-          <div><dt>Posts</dt><dd id="posts-list"></dd></div>
-        </dl>
-      </article>
+      <div id="workspace" hidden>
+        <section class="intro" aria-labelledby="page-title">
+          <h1 id="page-title">Posts</h1>
+          <p class="lede">Share a moment from a trip. A business can post a promotion, which shows after an admin approves it.</p>
+        </section>
+        <p id="status" class="alert" role="status" hidden></p>
+        <div id="content"></div>
+      </div>
     </main>
-
-    <footer class="site-footer">
-      <p>Posts data credits</p>
-    </footer>
   </body>
 </html>

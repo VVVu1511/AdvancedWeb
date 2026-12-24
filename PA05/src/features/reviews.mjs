@@ -2,7 +2,8 @@ import { randomUUID } from 'node:crypto';
 
 // Reviews (brief, section 3): members can review places they have checked into.
 //   GET    /reviews        : reviews (optional ?placeId=...)
-//   POST   /reviews        : { placeId, rating (1-5), comment (1-500 chars) }
+//   POST   /reviews        : { placeId, rating (1-5), comment (1-500 chars) }; 201, or
+//                            200 when it replaces the member's earlier review of the place
 
 export const prefix = '/reviews';
 
@@ -51,8 +52,9 @@ export function createFeature({ profiles, store, data, now = () => Date.now(), n
           return problem(403, 'check-in-required', 'Check in to this place before reviewing it.');
         }
 
+        const earlier = [...reviews.values()].find((review) => review.by === userId && review.placeId === placeId);
         const review = {
-          id: newId(),
+          id: earlier?.id ?? newId(),
           placeId,
           rating,
           comment: comment.trim(),
@@ -60,7 +62,7 @@ export function createFeature({ profiles, store, data, now = () => Date.now(), n
           createdAt: new Date(now()).toISOString()
         };
         reviews.set(review.id, review);
-        return json(201, review);
+        return json(earlier ? 200 : 201, review);
       }
 
       return null;
