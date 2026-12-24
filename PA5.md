@@ -4,11 +4,11 @@ AI Travel Planner, team 23127081 · 23127472 · 23127543. The build is in [`PA05
 
 ## Public deployment (Linh)
 
-- Public URL: TODO
-- Version endpoint: TODO
-- How a deployment is made: TODO
-- Where each environment's configuration lives: TODO
-- How to go back to the previous release: TODO
+- Public URL: <https://web-production-d9a8b564.up.railway.app>
+- Version endpoint: <https://web-production-d9a8b564.up.railway.app/version>; its `commit` is checked against `git rev-parse pa5^{commit}`.
+- How a deployment is made: from `PA05/`, `npm run deploy` stamps `ATP_COMMIT` with `git rev-parse HEAD` and runs `railway up` for the linked `web` service.
+- Where each environment's configuration lives: local public accounts are in `PA05/config/test-accounts.json`; non-secret defaults are in `PA05/.env.example`; production values and secrets are Railway variables; persistent state is the `web-volume` mounted at `/data`. Marking credentials are in `ACCESS.md`, included in the ZIP but ignored by Git.
+- How to go back to the previous release: deploy the preceding successful PA05 commit without changing `/data`; the release rehearsal restored `b50950c…`, verified `/healthz` and `/version`, and kept the saved plans. Exact deployment ids are in `PA05/docs/deployment.md`; the tagged build is restored after packaging.
 
 ## Scope: the ten parts
 
@@ -51,7 +51,7 @@ Parts the product owners cut: none that we rely on. Any cut needs a link to the 
 
 ## Agent against manual mode (Linh)
 
-[`PA05/docs/manual-vs-agent.md`](PA05/docs/manual-vs-agent.md) defines the fixed 10-request experiment. Production results are added only after the tagged build is deployed; no local timing is presented as deployment evidence.
+[`PA05/docs/manual-vs-agent.md`](PA05/docs/manual-vs-agent.md) reports the fixed 10-request production experiment: 20 saved plans, raw log lines, a 4,749.5 ms agent median, a 1,592.5 ms manual median, and a 2.98× ratio.
 
 ## Post-mortem (Vũ)
 

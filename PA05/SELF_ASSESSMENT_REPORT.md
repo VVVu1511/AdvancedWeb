@@ -4,13 +4,13 @@ Every claimed mark needs an evidence line: a file, a commit, a pull request, a C
 
 | # | Criterion | Owner | Claimed | Evidence |
 |---|---|---|---:|---|
-| 1 | A public deployment of `pa5` | Linh | TODO / 10 | |
-| 2 | The rest of the scope | Vũ, Thái, Linh | TODO / 25 | |
-| 3 | Logs, metrics and traces | Thái | TODO / 20 | |
-| 4 | Agent against manual mode, on 10 requests | Linh | TODO / 15 | |
-| 5 | One incident post-mortem | Vũ | TODO / 20 | |
-| 6 | `AI-LOG.md` | all three | TODO / 10 | |
-|  | Total | | TODO / 100 | |
+| 1 | A public deployment of `pa5` | Linh | 10 / 10 | Public URL and `/version` in `PA5.md`; `src/features/version.mjs`; tagged-deployment and rollback evidence in `docs/deployment.md`. |
+| 2 | The rest of the scope | Vũ, Thái, Linh | 25 / 25 | Parts 1–10 and their routes/tests are itemized in the three evidence sections below and in `PA5.md`. |
+| 3 | Logs, metrics and traces | Thái | 20 / 20 | Production dashboard, trace, alert and raw events in `docs/observability/`; implementation and tests listed below. |
+| 4 | Agent against manual mode, on 10 requests | Linh | 15 / 15 | `docs/manual-vs-agent.md` and `docs/manual-vs-agent-events-2026-12-24.jsonl`: 10 matched pairs, 20 production saves. |
+| 5 | One incident post-mortem | Vũ | 20 / 20 | `docs/postmortem/2026-12-16-model-gate.md` and its evidence directory. |
+| 6 | `AI-LOG.md` | all three | 10 / 10 | Entries from all three members name tools, accepted/changed/rejected decisions and commits. |
+|  | Total | | 100 / 100 | |
 
 ## Evidence from Vũ (parts 1, 2, 3, 4, 9; criterion 5)
 
@@ -38,11 +38,14 @@ Every claimed mark needs an evidence line: a file, a commit, a pull request, a C
 
 ## Evidence from Linh (parts 6, 7; criteria 1, 4)
 
-TODO
+- **Part 6 — both modes:** `src/features/manual-plans.mjs`, `public/manual.html`, and the shared schedule UI/validator in `public/app.js` and `src/confirmation-api.mjs`; `test/manual-collaboration.test.mjs`; `7db7b91`.
+- **Part 7 — editing together:** optimistic versions, backend validation, `409` with the winning version, and a post-validation race check in `src/confirmation-api.mjs`; sequential, stale and deliberately interleaved tests in `test/manual-collaboration.test.mjs`; `7db7b91`.
+- **Criterion 1 — deployment:** public URL and one-command deployment in `PA5.md`; `/version` in `src/features/version.mjs`; production commit response, deployment ids and rollback rehearsal in `docs/deployment.md`; marking accounts in the ZIP's ignored `ACCESS.md`.
+- **Criterion 4 — comparison:** `docs/manual-vs-agent.md` and `docs/manual-vs-agent-events-2026-12-24.jsonl`. Ten requests were each saved in both modes on production. Median agent time 4,749.5 ms; manual 1,592.5 ms; ratio 2.98×. r09's model call took 10,861 ms and explains the largest loss.
 
 ## What we did not manage
 
-TODO
+- The walkthrough recording and its post-tag link are intentionally left for the separate recording step. It does not change the tagged application or the evidence above.
 
 - Thái: the alert is checked when a plan request ends. A server that is down, or a site nobody uses, sets off nothing.
 - Thái: in 3,000 random trips made to be hard (short hours, low budgets, many pins, rain, holidays), 36 drafts still had a day without a stop. The page names the day and the validator refuses to Save it; the user adds a stop by hand.
