@@ -1,4 +1,4 @@
-# Railway deployment (PA#3, redeployed for PA#4)
+# Railway deployment (PA#3 through PA#5)
 
 Public URL: <https://web-production-d9a8b564.up.railway.app>
 
@@ -12,6 +12,34 @@ Railway project `advancedweb-pa3-23127081` runs service `web` from the Dockerfil
 - `PA3_WEATHER_FILE=shared-data/weather.json`, so idle Railway services can sleep without a background forecast request keeping them active
 - `RAILWAY_RUN_UID=0`, because Railway mounts volumes as root
 - `GEMINI_API_KEY` is the model key (set on 17/12/2026 through `railway variable set GEMINI_API_KEY --stdin`); it is absent from Git, logs and browser files. The agent calls Gemini (`gemini-2.5-flash`) because `src/model-factory.mjs` picks it when this variable is set. `ANTHROPIC_API_KEY` is still on the service from PA#3 but is not used while `GEMINI_API_KEY` is set (its account has no credit); `ATP_PROVIDER=anthropic` would select it again
+
+## PA#5 release
+
+PA#5 keeps the same Railway project, `web` service, URL and `/data` volume. Production additionally sets `ATP_ACCOUNTS_JSON` (the six marking accounts), `ATP_MODEL=gemini-3.5-flash-lite`, `ATP_SAMPLE_RAIN_DATE=2026-12-31`, `ATP_MODEL_FREE_TIER=1`, `ATP_MODEL_CAP_USD=5`, and `ATP_PLAN_QUOTA=20,60`. Secret values are Railway variables, never repository files. `ACCESS.md` is ignored by Git and added only to the submission ZIP.
+
+The one-command deployment from `PA05/` is:
+
+```sh
+npm run deploy
+```
+
+It sets `ATP_COMMIT` to `git rev-parse HEAD` without starting an intermediate deploy, then uploads the directory to service `web`. Verification is:
+
+```sh
+curl -s https://web-production-d9a8b564.up.railway.app/healthz
+curl -s https://web-production-d9a8b564.up.railway.app/version
+```
+
+The first PA#5 release rehearsal deployed commit `b50950cddfb0159558d950a11e83e651323e78b7` as Railway deployment `8d88c1cb-58fe-451c-89fe-1b72712b06a5`. Both checks returned `200`, and `/version` returned that exact hash. The 20-run agent/manual comparison then ran on this deployment; its raw lines are in `docs/manual-vs-agent-events-2026-12-24.jsonl`.
+
+For rollback, use Railway deployment history to redeploy the immediately preceding successful **PA#5** deployment, check `/healthz` and `/version`, then redeploy the tagged release and check both again. PA#4 is not a rollback target because persistent group state may contain later members. The final rehearsal deployment ids and observed hashes are recorded below after the release test.
+
+| PA#5 step | Railway deployment | Observed result |
+|---|---|---|
+| First rehearsal | `8d88c1cb-58fe-451c-89fe-1b72712b06a5` | `/healthz` 200; `/version` = `b50950cddfb0159558d950a11e83e651323e78b7`; 20 comparison saves completed |
+| Tagged release | recorded after tag | pending release rehearsal |
+| Roll back to preceding PA#5 | recorded after tag | pending release rehearsal |
+| Restore tagged release | recorded after tag | pending release rehearsal |
 
 ## PA#4 redeploy
 

@@ -43,3 +43,13 @@ Parts: places, accounts, your places, groups, posts; the post-mortem; CI. Tool: 
 ## Hùng Linh
 
 Parts: deployment; manual mode; editing together; the manual-mode comparison; the submission.
+
+Tool for every entry: Codex.
+
+| Date | Part | What the AI proposed | Decision and why | Commit |
+|---|---|---|---|---|
+| 23/12 | Editing together | Accept an edit after checking `baseVersion`, then await the validator and write it. | **Changed.** Two requests could pass the first check before either write. A second version check now runs after the asynchronous validator; an interleaved test proves exactly one writer wins and the other receives `409`. | `7db7b91` |
+| 23/12 | Manual comparison | Fill the comparison document with local timings so the table was complete. | **Rejected.** Criterion 4 requires production time from `run.opened` and `plan.saved`. The committed protocol kept every result explicitly unobserved until the deployed run. | `7db7b91` |
+| 24/12 | Deployment | Treat `/healthz` as enough proof of the release. | **Changed.** Health does not identify code. `/version` now returns `ATP_COMMIT`, and `npm run deploy` sets it from the exact Git commit before uploading. | release commit containing `src/features/version.mjs` |
+| 24/12 | Comparison | Omit `groupId`, because each seeded account normally belongs to one group. | **Changed after a real refusal.** Persisted production state put the account in two groups, so the first r01 attempt returned `409 group-choice-required`. Every measured request then named the fully capped demo group; the refused attempt remains documented. | release evidence commit |
+| 24/12 | Comparison | Compare only medians. | **Changed.** The report also keeps all 20 ids and raw timing lines, balances first-mode order, and explains r09 from its trace: 10,861 ms in model scoring versus 3 ms in schedule construction. | release evidence commit |

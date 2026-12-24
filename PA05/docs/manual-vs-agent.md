@@ -35,25 +35,27 @@ The executor must translate each goal into the same checked interest tags for bo
 
 ## Production evidence
 
-No production result is claimed until the L2–L4 code is merged, tagged and deployed. For every completed run, paste the two raw JSON lines (`run.opened` and `plan.saved`) below the table and link or name the immutable evidence file that contains the complete trace.
+Run on the public Railway deployment on 24/12/2026. Hùng Linh executed the fixed protocol through the public HTTP interface; every request was known in advance because this file fixed them before the run. The exact source lines are in [`manual-vs-agent-events-2026-12-24.jsonl`](manual-vs-agent-events-2026-12-24.jsonl).
 
 | Ref | Executor | Saw request before? | Agent run id | Agent ms | Manual run id | Manual ms | Difference and observed reason |
 |---|---|---|---|---:|---|---:|---|
-| r01 | Not yet observed | — | — | — | — | — | — |
-| r02 | Not yet observed | — | — | — | — | — | — |
-| r03 | Not yet observed | — | — | — | — | — | — |
-| r04 | Not yet observed | — | — | — | — | — | — |
-| r05 | Not yet observed | — | — | — | — | — | — |
-| r06 | Not yet observed | — | — | — | — | — | — |
-| r07 | Not yet observed | — | — | — | — | — | — |
-| r08 | Not yet observed | — | — | — | — | — | — |
-| r09 | Not yet observed | — | — | — | — | — | — |
-| r10 | Not yet observed | — | — | — | — | — | — |
+| r01 | Hùng Linh | yes, fixed protocol | `2f04e3ff-64d4-4bf3-ab12-ce0c04d37886` | 7,109 | `68f01dce-597c-4340-95c0-3e052dc59dcb` | 1,839 | Agent +5,270 ms. |
+| r02 | Hùng Linh | yes, fixed protocol | `0e57e022-7794-41cb-b8a3-08cfee161c0e` | 3,851 | `a01df65f-7bef-4767-9d65-7a975d99dc96` | 1,603 | Agent +2,248 ms. |
+| r03 | Hùng Linh | yes, fixed protocol | `f1fbc320-27fa-48aa-836d-01e520b6b504` | 3,382 | `1fb12440-01c8-440f-b685-8a9e244f4a1c` | 1,601 | Agent +1,781 ms. |
+| r04 | Hùng Linh | yes, fixed protocol | `fe140ab4-1e15-46e6-addd-67764e485180` | 4,492 | `1336cb9f-3e48-47a1-b90f-73f8bc8872ba` | 2,121 | Agent +2,371 ms. |
+| r05 | Hùng Linh | yes, fixed protocol | `de365574-aa4f-4d65-99f4-ccc3f28abe41` | 6,294 | `8cc5a77a-15a9-4ba5-b27c-adc480f79fdb` | 1,579 | Agent +4,715 ms. |
+| r06 | Hùng Linh | yes, fixed protocol | `aa593fee-9d76-4906-8ef2-aed2f300ac49` | 11,550 | `fc7cdbda-3fc9-494d-93c6-8d528ae9803f` | 1,584 | Agent +9,966 ms. |
+| r07 | Hùng Linh | yes, fixed protocol | `73d5f07f-edce-4b4a-bba1-a661c671bc8d` | 5,007 | `d3570b7b-b1c5-4441-b02d-871519b6e410` | 1,238 | Agent +3,769 ms. |
+| r08 | Hùng Linh | yes, fixed protocol | `20a254f4-91e8-442b-9cf5-5d0b443b23c9` | 3,340 | `0cfa5c93-17fb-468f-8efd-d7900a29599f` | 1,400 | Agent +1,940 ms. |
+| r09 | Hùng Linh | yes, fixed protocol | `344d61d8-e8d5-4378-b37b-16363d1ae53c` | 12,078 | `600d80f1-d36f-481d-b12f-f81db48223f2` | 1,480 | Agent +10,598 ms: its model scoring call alone took 10,861 ms (3,161 input and 775 output tokens); manual mode selected one checked stop per day without that call. |
+| r10 | Hùng Linh | yes, fixed protocol | `66f3e20e-c991-4390-b5f2-e8afce350dcc` | 3,839 | `a9205d7f-4425-4654-854b-a5b6b64f41cf` | 1,711 | Agent +2,128 ms. |
 
 ### Raw log lines
 
-Not yet observed. Do not replace this sentence with reconstructed or local timestamps.
+The evidence file contains exactly the 40 production lines used: `run.opened` and `plan.saved` for each mode and request. The full r09 trace remains queryable at `/ops/events?id=344d61d8-e8d5-4378-b37b-16363d1ae53c` with the admin account.
 
 ## Result
 
-Not yet observed. After all 20 production saves, report both medians, their ratio, failed/refused attempts, and the request on which the agent most clearly lost.
+The median agent plan time was **4,749.5 ms**. The median manual plan time was **1,592.5 ms**. Agent ÷ manual was therefore **2.98×**. All 20 measured attempts reached `plan.saved`; one earlier agent attempt for r01 was refused before a plan began because the persisted account belonged to two groups and the request omitted `groupId`. The measured rerun explicitly named the fully capped demo group, as every later request did.
+
+The clearest agent loss was r09, the three-day request: 12,078 ms against 1,480 ms manually. Its trace attributes 10,861 ms to Gemini scoring, while schedule construction took 3 ms after the model result. The manual plan was quicker because the operator directly chose one valid checked stop for each date. This comparison measures completion time, not itinerary quality; agent mode also supplied scored alternatives and reasoning that manual mode did not.
