@@ -60,7 +60,7 @@ function showSignIn(message = '') {
 const plainLede = $('#sign-in-lede').textContent;
 function showInviteLede() {
   $('#sign-in-lede').textContent = inviteTokenFrom(location.hash)
-    ? 'Sign in to join the group you were invited to. Use one of the four public PA#3 test accounts.'
+    ? 'Sign in to join the group you were invited to. Use a test account.'
     : plainLede;
 }
 

@@ -1,60 +1,35 @@
-// One profile (GET /profile): current member's profile with interests and visited places.
-// Public: no sign-in required for viewing, sign-in required for changes.
+import { api, detailOf, el, startPage } from '/page-session.mjs';
+import { FORM_INTERESTS } from '/trip-request-form.mjs';
 
-const $ = (selector) => document.querySelector(selector);
-const status = $('#profile-status');
+const status = document.querySelector('#status');
+const say = (message, kind = '') => { status.textContent = message; status.className = `alert ${kind}`.trim(); status.hidden = !message; };
 
-function fail(message) {
-  status.textContent = message;
-  status.className = 'alert alert-danger';
+function render(profile) {
+  const boxes = FORM_INTERESTS.map((interest) => el('input', { type: 'checkbox', value: interest, checked: profile.interests.includes(interest) }));
+  const save = el('button', { class: 'primary-button', type: 'submit' }, 'Save interests');
+  const form = el('form', { class: 'panel', onsubmit: async (event) => {
+    event.preventDefault();
+    save.disabled = true;
+    const answer = await api('/profile', { method: 'PUT', body: { interests: boxes.filter((box) => box.checked).map((box) => box.value) } });
+    save.disabled = false;
+    // A refused save keeps the ticks, so nothing has to be chosen again.
+    if (!answer.ok) { say(detailOf(answer), 'alert-danger'); return; }
+    render(answer.body);
+    say(answer.body.interests.length ? 'Saved. Your next plan uses these interests.' : 'Saved. You have no interests now, so plans use only what you add for a trip.', 'alert-success');
+  } },
+  el('h2', {}, 'Interests'),
+  el('div', { class: 'check-grid' }, FORM_INTERESTS.map((interest, index) => el('label', {}, boxes[index], interest.replaceAll('_', ' ')))),
+  save);
+  const visits = profile.visitedPlaceIds.length;
+  document.querySelector('#content').replaceChildren(form, el('section', { class: 'panel' }, el('h2', {}, 'Visited places'),
+    el('p', {}, `You have checked in to ${visits} ${visits === 1 ? 'place' : 'places'}. `, el('a', { href: '/my-places.html' }, 'See them on the map'))));
 }
 
-function renderProfile(profile) {
-  document.title = `${profile.name || 'Profile'} | AI Travel Planner`;
-  $('#profile-meta').textContent = `${profile.interests.length} interests`;
-  $('#profile-name').textContent = profile.name || 'My profile';
-
-  const interestsList = $('#profile-interests');
-  interestsList.innerHTML = '';
-  for (const interest of profile.interests) {
-    const tag = document.createElement('li');
-    tag.textContent = interest.replaceAll('_', ' ');
-    interestsList.append(tag);
+startPage({
+  title: 'Sign in to set your interests',
+  onSignedIn: async () => {
+    say('');
+    const answer = await api('/profile');
+    if (answer.ok) render(answer.body); else say(detailOf(answer), 'alert-danger');
   }
-
-  const visitedList = $('#profile-visited');
-  visitedList.innerHTML = '';
-  for (const placeId of profile.visitedPlaceIds) {
-    const item = document.createElement('li');
-    item.textContent = `Place ${placeId}`;
-    visitedList.append(item);
-  }
-}
-
-async function load() {
-  try {
-    const response = await fetch('/profile');
-    if (response.status === 401) {
-      status.textContent = 'Sign in to view your profile.';
-      status.className = 'alert alert-info';
-      $('#profile').hidden = true;
-      return;
-    }
-    if (response.status === 404) {
-      fail('No profile found. Your profile may not be initialized yet.');
-      return;
-    }
-    if (!response.ok) {
-      fail('Profile could not be loaded. Try again.');
-      return;
-    }
-    const profile = await response.json();
-    renderProfile(profile);
-    status.hidden = true;
-    $('#profile').hidden = false;
-  } catch (error) {
-    fail('The server could not be reached. Try again.');
-  }
-}
-
-load();
+});

@@ -1,5 +1,7 @@
 // One place (GET /places/:id): every opening period, the menu with prices and
 // the photo credits. Public: no sign-in.
+import { mapTile } from './map-tile.mjs';
+import { showMemberPart } from './place-member.mjs';
 import { formatPeriods, formatVnd, PRICE_LABELS, typeLabel, WEEKDAY_LABELS } from './place-search.mjs';
 
 const $ = (selector) => document.querySelector(selector);
@@ -44,9 +46,8 @@ function render(place) {
     const yExact = ((1 - Math.log(Math.tan(latRad) + 1 / Math.cos(latRad)) / Math.PI) / 2) * n;
     const tx = Math.floor(xExact);
     const ty = Math.floor(yExact);
-    const tile = document.createElement('img');
-    tile.src = `https://tile.openstreetmap.org/${zoom}/${tx}/${ty}.png`;
-    tile.alt = `OpenStreetMap tile for ${place.name}`;
+    // From tile.openstreetmap.org, or through our server when that fails.
+    const tile = mapTile(`${zoom}/${tx}/${ty}`, { alt: `OpenStreetMap tile for ${place.name}`, onMissing: () => mapView.after('The map picture could not be loaded. The link above opens the map.') });
     tile.className = 'place-map-tile';
     const pin = document.createElement('span');
     pin.className = 'place-map-pin';
@@ -132,6 +133,7 @@ function render(place) {
 
   status.hidden = true;
   article.hidden = false;
+  showMemberPart(place, $('#place-member'));
 }
 
 async function load() {
