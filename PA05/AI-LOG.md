@@ -19,6 +19,8 @@ Parts: logs, metrics, traces and the alert; weather and holidays; report a probl
 | 22/12 | Objective | Log every phase that ends without an error as `ok`. | **Changed.** A trip with fewer than 8 open places is answered `422`, yet it counted as a plan returned in time. It is now a refusal, which the objective leaves out. | `f321c78`, fixed in `1681f49` |
 | 22/12 | Reports | A note field for the reporter, kept out of the log and the prompts. | **Rejected.** A stop and one of four kinds are enough, and without the field no such text can leak. | `40b8163` |
 | 24/12 | Deployment | Leave `ATP_MODEL` unset, because the default model was fine. | **Changed: the assistant got it wrong.** The first plan on the deployment was scored by code. Its log line held a `404`: Google no longer serves `gemini-2.5-flash` to new keys, and our tests use a fake model, so none could catch it. The variable is set and the default is changed. | `c60a83c`; log in `docs/observability/` |
+| 24/12 | Objective | Count every plan that comes back within 60 seconds as good, also one that code scored. | **Changed: the assistant got it wrong.** The page gives the model up at 45 seconds, so a dead model could never set off the alert. The log of 24/12 at 13:38 showed it: the model answered `404` and the request was "good". Such a plan is now a miss. With a local API that answers `404`, the alert fired on the third request. | `1d3af6f` |
+| 24/12 | Dashboard | Count every refused Save as a violation the validator blocked. | **Changed.** A Save of someone else's plan (`404`) was counted too, and a refused edit of a saved plan could be missed. Only the validator's rules count now, and those edits are added. | `1d3af6f` |
 
 ## Vũ
 

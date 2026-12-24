@@ -46,8 +46,8 @@ Parts the product owners cut: none that we rely on. Any cut needs a link to the 
 ## Observability (Thái)
 
 - Logs, traces and dashboard: `/ops.html` with the admin account (its password is in `ACCESS.md`, not here). Enter the id in a plan's address to get every log line and the trace of that run. Production link: <https://advancedweb-production.up.railway.app/ops.html>
-- Service level objective: at least 90% of plan requests return a plan within 60 seconds of agent time, over the last 24 hours, judged from 3 requests on. A failed request is a miss.
-- The alert that watches it: checked after every request; it fires below 90%, posts to the team's Discord channel and resolves by itself. It fired on 24/12/2026 at 13:58:31 (UTC+7), on plan `5ac2c4a7-146e-4dd9-bee9-e493001af158`, and Discord accepted the message in the same second. This was a rehearsal with the limit lowered to 1 second (`ATP_SLO_SECONDS=1`), not a real slowdown. The log lines, the dashboard and the trace are in [`PA05/docs/observability/`](PA05/docs/observability/README.md)
+- Service level objective: at least 90% of plan requests return a plan scored by the model within 60 seconds of agent time, over the last 24 hours, judged from 3 requests on. A failed request is a miss, and so is a plan that code scored because the model did not answer.
+- The alert that watches it: checked after every request; it fires below 90%, posts to the team's Discord channel and resolves by itself. Its history is on the dashboard. It fired on 24/12/2026 at 13:58:31 (UTC+7), on plan `5ac2c4a7-146e-4dd9-bee9-e493001af158`, and Discord accepted the message in the same second. This was a rehearsal with the limit lowered to 1 second (`ATP_SLO_SECONDS=1`), not a real slowdown. The log lines, the dashboard and the trace are in [`PA05/docs/observability/`](PA05/docs/observability/README.md).
 
 ## Agent against manual mode (Linh)
 

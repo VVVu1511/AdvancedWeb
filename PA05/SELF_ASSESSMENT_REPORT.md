@@ -32,7 +32,7 @@ Every claimed mark needs an evidence line: a file, a commit, a pull request, a C
 - Part 10, travel companions: `src/features/companions.mjs`, `src/companion-match.mjs`, `public/companions.html`; `test/companions.test.mjs`; `dea9f3c`.
 - Criterion 3, logs by one id and the trace: `src/agent-service.mjs`, `src/ops-metrics.mjs`, `public/ops.html`; `test/agent-trace.test.mjs`, `test/ops.test.mjs`; `f321c78`, `baf045e`.
 - Criterion 3, dashboard: `computeMetrics` in `src/ops-metrics.mjs`; from production: `docs/observability/dashboard-2026-12-24.jpg`.
-- Criterion 3, objective and alert: `src/slo-alert.mjs`, `test/slo-alert.test.mjs`; `81157d9`. It fired in production on 24/12/2026 at 13:58:31 (UTC+7), in a rehearsal with a 1-second limit; `alert.fired` and `alert.sent` are in `docs/observability/events-2026-12-24.jsonl`, and the message is in `docs/observability/discord-2026-12-24.webp`.
+- Criterion 3, objective and alert: `src/slo-alert.mjs`, `test/slo-alert.test.mjs`; `81157d9`, `1d3af6f`. It fired in production on 24/12/2026 at 13:58:31 (UTC+7), in a rehearsal with a 1-second limit; `alert.fired` and `alert.sent` are in `docs/observability/events-2026-12-24.jsonl`, and the message is in `docs/observability/discord-2026-12-24.webp`.
 - Criterion 3, spend against the cap: `src/model-prices.mjs` and the dashboard; measured on 24/12/2026: $0.0025 for one plan at list price, $0.0049 of the $5 cap for the month ($0 billed, free tier).
 
 ## Evidence from Linh (parts 6, 7; criteria 1, 4)
@@ -43,5 +43,5 @@ TODO
 
 TODO
 
-- Thái: the alert watches the time and the failures of plan requests, not the model. When the model is down, code scores the places and the request still counts as good. Only the dashboard shows it, as on 24/12 at 13:38 (`docs/observability/README.md`).
+- Thái: the alert is checked when a plan request ends. A server that is down, or a site nobody uses, sets off nothing.
 - Thái: in a test of 1,800 random holiday trips, 2 drafts still had a day without a stop. The validator refuses to Save such a draft.
