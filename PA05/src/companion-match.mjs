@@ -72,7 +72,7 @@ export async function matchPeople({ model, mine, people, log = () => {}, timeout
   let timer;
   try {
     const late = new Promise((_, reject) => { timer = setTimeout(() => reject(new Error('timeout')), timeoutMs); });
-    const answer = model.generate({ task: 'match', system: SYSTEM, prompt: `Rate each person.\n\nData (JSON):\n${JSON.stringify(input)}`, schema: MATCH_SCHEMA, input, signal });
+    const answer = model.generate({ task: 'match', system: SYSTEM, prompt: `Rate each person.\n\nData (JSON):\n${JSON.stringify(input)}`, schema: MATCH_SCHEMA, input, signal, budgetMs: timeoutMs });
     answer.catch(() => {});
     const response = await Promise.race([answer, late]);
     const matches = check(response?.output, people.length);

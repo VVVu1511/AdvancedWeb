@@ -16,9 +16,12 @@ import { HOLIDAY_BUFFER_MIN, weatherNotices } from '../src/weather-notices.mjs';
 const data = await loadPlaceData(fileURLToPath(new URL('../shared-data/', import.meta.url)));
 const model = { async generate({ input }) { return { output: { candidates: input.places.map((place, index) => ({ placeId: place.placeId, date: input.trip.dates[0], partOfDay: ['morning', 'afternoon', 'evening'][index % 3], scores: input.members.map(() => 7), reasoning: 'It fits.' })) }, usage: { inputTokens: 1, outputTokens: 1 }, model: 'fake' }; } };
 
+// The clock is fixed: the suite must pass on any day it runs, or a red CI on
+// main keeps the site from being deployed.
+const NOW = () => Date.parse('2026-12-30T09:00:00+07:00');
 async function planWith(weather, date) {
   const drafts = new Map();
-  const service = createAgentService({ data, groups: new GroupStore(), drafts, model, profiles: createProfileStore([]), weather: () => weather, newId: () => 'plan-1', today: () => '2026-12-30' });
+  const service = createAgentService({ data, groups: new GroupStore(), drafts, model, profiles: createProfileStore([]), weather: () => weather, newId: () => 'plan-1', now: NOW, today: () => '2026-12-30' });
   const response = await service.handle({ method: 'POST', path: '/plans', userId: 'u1', body: { party: 'solo', budgetVnd: 3_000_000, request: { dates: [date], dayStart: '08:00', dayEnd: '21:00' } } });
   assert.equal(response.status, 201, JSON.stringify(response.body));
   const draft = drafts.get('plan-1');
@@ -101,7 +104,7 @@ test('three days from a start place with no call to spare: the holiday minutes l
   const dates = ['2027-01-01', '2027-01-02', '2027-01-03'];
   const weather = createWeatherTable([], { holidays: dates.map((date) => ({ date, name: 'A holiday' })) });
   const drafts = new Map();
-  const service = createAgentService({ data, groups: new GroupStore(), drafts, model: frame, profiles: createProfileStore([]), weather: () => weather, newId: () => 'plan-1', today: () => '2026-12-30' });
+  const service = createAgentService({ data, groups: new GroupStore(), drafts, model: frame, profiles: createProfileStore([]), weather: () => weather, newId: () => 'plan-1', now: NOW, today: () => '2026-12-30' });
   const response = await service.handle({ method: 'POST', path: '/plans', userId: 'u1', body: { party: 'solo', budgetVnd: 300_000, request: { dates, dayStart: '16:00', dayEnd: '23:00', start: { placeId: 'p009' } } } });
   assert.equal(response.status, 201, JSON.stringify(response.body));
   const built = await service.buildSchedule({ planId: 'plan-1', ownerId: 'u1', candidates: drafts.get('plan-1').candidates });

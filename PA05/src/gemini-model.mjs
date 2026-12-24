@@ -20,10 +20,13 @@ export const GEMINI_HOST = 'generativelanguage.googleapis.com';
 export const DEFAULT_GEMINI_MODEL = 'gemini-3.5-flash-lite';
 const MAX_OUTPUT_TOKENS = 16_000;
 // A busy API (503, 500, 502, 504, 429) or a dropped connection is tried again
-// after a wait that doubles, or the Retry-After the API names (at most 30 s);
-// the agent's time limit still ends everything through the signal. A wrong
+// after a wait that doubles, or the longer one the API names: the free tier
+// allows 15 requests a minute, and its 429 says in the body when to come back.
+// A wait that would not leave time for a call within budgetMs, and a daily quota, are given up at
+// once, so code can score the places instead of a person waiting for nothing.
+// The agent's time limit still ends everything through the signal. A wrong
 // request or a bad key (400, 401, 403, 404) is not retried.
-export const GEMINI_RETRY = Object.freeze({ retries: 3, delayMs: 2_000, maxDelayMs: 30_000 });
+export const GEMINI_RETRY = Object.freeze({ retries: 3, delayMs: 2_000, maxDelayMs: 60_000 });
 const TRANSIENT = new Set([429, 500, 502, 503, 504]);
 const sleepFor = (ms, signal) => new Promise((resolve, reject) => {
   if (signal?.aborted) { reject(signal.reason ?? new Error('aborted')); return; }
@@ -38,6 +41,19 @@ function keyFrom(env) {
   return null;
 }
 
+// The seconds a refusal asks to wait: Retry-After, or Google's RetryInfo, or
+// the sentence in the message, whichever is longest. NaN when it names none.
+function namedWait(response, error) {
+  const info = (error?.details ?? []).map((detail) => /^([\d.]+)s$/.exec(detail?.retryDelay ?? '')?.[1]);
+  const said = /retry in ([\d.]+)s/i.exec(error?.message ?? '')?.[1];
+  const waits = [response.headers?.get?.('retry-after'), ...info, said].map(Number).filter((seconds) => seconds > 0);
+  return waits.length ? Math.max(...waits) * 1_000 : Number.NaN;
+}
+// What a call needs after the wait: 2 to 7 seconds in the runs of 24/12/2026.
+const CALL_MS = 5_000;
+const isDailyQuota = (error) => (error?.details ?? []).some((detail) => (detail?.violations ?? []).some((violation) => /PerDay/i.test(violation?.quotaId ?? '')));
+const errorOf = (raw) => { try { return JSON.parse(raw)?.error ?? null; } catch { return null; } };
+
 const withoutKey = (text, key) => (key ? String(text).split(key).join('[key]') : String(text));
 
 export function createGeminiModel({ fetch: injected, model = DEFAULT_GEMINI_MODEL, env = process.env, retry = GEMINI_RETRY, sleep = sleepFor } = {}) {
@@ -45,7 +61,8 @@ export function createGeminiModel({ fetch: injected, model = DEFAULT_GEMINI_MODE
 
   return Object.freeze({
     name: model,
-    async generate({ system, prompt, schema, signal, onRetry = () => {} }) {
+    async generate({ system, prompt, schema, signal, budgetMs = Infinity, onRetry = () => {} }) {
+      const began = performance.now();
       const key = keyFrom(env);
       if (!key) throw new Error('GEMINI_API_KEY is not set.');
       fetchPromise ??= Promise.resolve(proxyFrom(env) ? proxiedFetch(env) : globalThis.fetch);
@@ -74,15 +91,19 @@ export function createGeminiModel({ fetch: injected, model = DEFAULT_GEMINI_MODE
           if (signal?.aborted) throw error;
           failure = error;
         }
-        if (attempt >= retry.retries) {
+        const refusal = failure ? null : errorOf(raw);
+        const named = failure ? Number.NaN : namedWait(response, refusal);
+        const backoff = retry.delayMs * 2 ** attempt;
+        // A second more than named, so the limit has surely moved on.
+        const wait = Math.min(Number.isNaN(named) ? backoff : Math.max(backoff, named + 1_000), retry.maxDelayMs);
+        const inTime = performance.now() - began + wait + CALL_MS < budgetMs;
+        if (attempt >= retry.retries || !inTime || isDailyQuota(refusal)) {
           if (failure) throw new Error(withoutKey(`The Gemini API could not be reached: ${failure.message}`, key));
           break;
         }
-        const named = failure ? Number.NaN : Number(response.headers?.get?.('retry-after'));
-        const wait = Number.isFinite(named) && named > 0 ? named * 1_000 : retry.delayMs * 2 ** attempt;
         // A retry that works still shows in the trace: the API was busy.
-        onRetry({ status: failure ? null : response.status, waitMs: Math.min(wait, retry.maxDelayMs) });
-        await sleep(Math.min(wait, retry.maxDelayMs), signal);
+        onRetry({ status: failure ? null : response.status, waitMs: wait });
+        await sleep(wait, signal);
         if (signal?.aborted) throw signal.reason ?? new Error('aborted');
       }
       let reply = null;
