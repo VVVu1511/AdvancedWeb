@@ -1,0 +1,35 @@
+# AI usage log, PA#5
+
+One section per member. Each entry names the tool, the part it worked on, and real *Changed* and *Rejected* decisions with the commit that shows them. Write an entry when the decision is made, not at the end. The PA#4 log stays in `PA04/AI-LOG.md`.
+
+## The model in production, and what one plan cost
+
+Owner: Thái. TODO: the model the API reports, and the measured tokens and cost of one plan, read from the dashboard.
+
+## Thái
+
+Parts: logs, metrics, traces and the alert; weather and holidays; report a problem; travel companions. Tool for every entry: Claude Code.
+
+| Date | Part | What the AI proposed | Decision and why | Commit |
+|---|---|---|---|---|
+| 22/12 | Weather | Ask Open-Meteo for 16 days, so that the forecast reaches 1 January. It was already written in the team plan. | **Rejected.** The brief says a 7-day forecast, and the agent checks rain only 7 days ahead. With a longer table the validator would refuse rain the agent never saw. The plan's advice is corrected. | `128b4d7` (the advice), `be4e6e4` (7 days kept) |
+| 22/12 | Agent | When code scored a plan, the page said "The AI model did not answer in time". | **Changed.** A run against a fake API that answered `400` showed the same sentence, which was then false. It now says the model gave no usable answer. | `f321c78` |
+| 22/12 | Cost | Log two amounts for each model call: the $0 really billed on the free tier, and the list price. | **Changed.** The log keeps the list price only, or `null` for a model whose price we do not know. The dashboard says once that $0 is billed, and counts the calls without a price. | `f321c78`, `baf045e` |
+| 22/12 | Weather | 15 more minutes for each ride on a holiday. | **Changed: the assistant got it wrong.** A script that planned 600 random trips, each with and without a holiday, found two holiday plans with an empty day. The code that picks a day's first stop still allowed for a ride without the 15 minutes. | `be4e6e4`, fixed in `39dee07` |
+| 22/12 | Objective | Log every phase that ends without an error as `ok`. | **Changed.** A trip with fewer than 8 open places is answered `422`, yet it counted as a plan returned in time. It is now a refusal, which the objective leaves out. | `f321c78`, fixed in `1681f49` |
+| 22/12 | Reports | A note field for the reporter, kept out of the log and the prompts. | **Rejected.** A stop and one of four kinds are enough, and without the field no such text can leak. | `40b8163` |
+
+## Vũ
+
+Parts: places, accounts, your places, groups, posts; the post-mortem; CI. Tool: Antigravity (and OpenCode handoff).
+
+| Date | Part | What was proposed / done | Decision and why | Commit |
+|---|---|---|---|---|
+| 22/12 | Features (V2, V3, V5) | Initial handoff left `src/features/groups.mjs` (conflicting `/groups` prefix), hardcoded `users[0]` instead of `request.userId`, and lacked check-in/admin/store enforcement. | **Changed.** Removed conflicting `groups.mjs` (`/groups` is owned by `groups-api.mjs`), switched all features to `request.userId`/`request.role` and `context.store(...)`, enforced 403 check-in on reviews and admin approval on promotional posts. | `47595f7` |
+| 22/12 | Places (V1) | `places-api.mjs` emitted `photos` without `src` and did not filter `"chưa rõ"` licenses; `place.html` had no gallery or tile map. | **Changed.** Filtered out unclear licenses, added `src` + 12 category SVG placeholders in `public/images/`, downloaded Wikimedia Commons thumbnails, and added `#place-gallery` + OpenStreetMap tile map pin (`#place-map-view`). | `dadf163` |
+| 22/12 | Post-mortem (V6) | Document the 17/12/2026 CI model-loss incident with all 7 timeline markers. | **Verified.** Saved `run 49974680905` artifact (`503 UNAVAILABLE` in `model-log.jsonl`) to `docs/postmortem/evidence/`, verified all 5 commit timestamps, and explicitly noted missing Anthropic billing screenshot and unknown pre-Gemini deploy impact. | `docs/postmortem/incident-2026-12-17.md` |
+| 22/12 | CI (V7) | Add daily scheduled live-model check to `.github/workflows/pa05-quality-gate.yml` while keeping `PA05 test` check name. | **Changed.** Added `schedule` (`0 2 * * *` UTC) and `PA05 eval` job (`plan:injection`, `eval:injection`, `check:injection`, `if: always()` artifact upload). | `.github/workflows/pa05-quality-gate.yml` |
+
+## Hùng Linh
+
+Parts: deployment; manual mode; editing together; the manual-mode comparison; the submission.

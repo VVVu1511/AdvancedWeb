@@ -30,3 +30,6 @@ replay_pid*
 node_modules/
 coverage/
 PA03/var/
+
+# PA#5: marking accounts and read-only access, in the zip but never in git
+ACCESS.md

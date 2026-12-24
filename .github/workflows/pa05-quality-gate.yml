@@ -1,0 +1,86 @@
+name: PA05 quality gate
+
+on:
+  pull_request:
+    branches: [main, PA05]
+  push:
+    branches: [main, PA05]
+    tags: [pa5]
+  schedule:
+    - cron: '0 2 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: pa05-quality-gate-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    name: PA05 test
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    defaults:
+      run:
+        shell: bash
+        working-directory: PA05
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v7
+
+      - name: Set up Node.js 22
+        uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          package-manager-cache: false
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Run offline tests
+        run: npm test
+
+  eval:
+    name: PA05 eval
+    needs: [test]
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    defaults:
+      run:
+        shell: bash
+        working-directory: PA05
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v7
+
+      - name: Set up Node.js 22
+        uses: actions/setup-node@v7
+        with:
+          node-version: '22'
+          package-manager-cache: false
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Plan injection (live model)
+        env:
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+        run: npm run plan:injection
+
+      - name: Eval injection
+        run: npm run eval:injection
+
+      - name: Check injection
+        run: npm run check:injection
+
+      - name: Upload injection run
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: pa05-injection-run
+          path: PA05/runs/injection
+          if-no-files-found: warn
+          retention-days: 14

@@ -1,0 +1,9 @@
+# Agent runs are produced where they are needed (in CI, or locally to try a
+# change) and never read back from the repository: the PA#4 gate must run the
+# agent inside the job.
+runs/
+var/
+# The key for the held-out run goes beside the zip, never in git; local
+# secrets likewise.
+marking.env
+.env
