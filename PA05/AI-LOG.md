@@ -4,7 +4,7 @@ One section per member. Each entry names the tool, the part it worked on, and re
 
 ## The model in production, and what one plan cost
 
-Owner: Thái. TODO: the model the API reports, and the measured tokens and cost of one plan, read from the dashboard.
+Owner: Thái. The deployment runs `gemini-3.5-flash-lite`, the name the API itself reports. Plan `5ac2c4a7-146e-4dd9-bee9-e493001af158` (24/12/2026, one person, one day) took one model call: 1,962 input and 764 output tokens, $0.0025 at list price, read from the trace. The key is on the free tier, so $0 was billed. The log lines are in `docs/observability/events-2026-12-24.jsonl`.
 
 ## Thái
 
@@ -18,6 +18,7 @@ Parts: logs, metrics, traces and the alert; weather and holidays; report a probl
 | 22/12 | Weather | 15 more minutes for each ride on a holiday. | **Changed: the assistant got it wrong.** A script that planned 600 random trips, each with and without a holiday, found two holiday plans with an empty day. The code that picks a day's first stop still allowed for a ride without the 15 minutes. | `be4e6e4`, fixed in `39dee07` |
 | 22/12 | Objective | Log every phase that ends without an error as `ok`. | **Changed.** A trip with fewer than 8 open places is answered `422`, yet it counted as a plan returned in time. It is now a refusal, which the objective leaves out. | `f321c78`, fixed in `1681f49` |
 | 22/12 | Reports | A note field for the reporter, kept out of the log and the prompts. | **Rejected.** A stop and one of four kinds are enough, and without the field no such text can leak. | `40b8163` |
+| 24/12 | Deployment | Leave `ATP_MODEL` unset, because the default model was fine. | **Changed: the assistant got it wrong.** The first plan on the deployment was scored by code. Its log line held a `404`: Google no longer serves `gemini-2.5-flash` to new keys, and our tests use a fake model, so none could catch it. The variable is set and the default is changed. | `c60a83c`; log in `docs/observability/` |
 
 ## Vũ
 
