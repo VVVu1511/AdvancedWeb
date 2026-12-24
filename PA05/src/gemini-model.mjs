@@ -15,7 +15,9 @@ import { proxiedFetch, proxyFrom } from './claude-model.mjs';
 // GEMINI_BASE_URL replaces the host (tests, or a team's own endpoint).
 
 export const GEMINI_HOST = 'generativelanguage.googleapis.com';
-export const DEFAULT_GEMINI_MODEL = 'gemini-2.5-flash';
+// Google no longer serves gemini-2.5-flash to new keys: our production key got
+// a 404 on 24/12/2026, which names this model instead.
+export const DEFAULT_GEMINI_MODEL = 'gemini-3.5-flash-lite';
 const MAX_OUTPUT_TOKENS = 16_000;
 // A busy API (503, 500, 502, 504, 429) or a dropped connection is tried again
 // after a wait that doubles, or the Retry-After the API names (at most 30 s);

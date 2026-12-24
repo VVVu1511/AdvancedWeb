@@ -51,5 +51,5 @@ test('GEMINI_BASE_URL sets the host of the request', async () => {
   const urls = [];
   const fetch = async (url) => { urls.push(String(url)); return { ok: true, status: 200, text: async () => '{"candidates":[{"content":{"parts":[{"text":"{}"}]},"finishReason":"STOP"}]}' }; };
   await createGeminiModel({ fetch, env: baseEnv }).generate(call);
-  assert.equal(urls[0], 'https://gemini.invalid/v1beta/models/gemini-2.5-flash:generateContent');
+  assert.equal(urls[0], 'https://gemini.invalid/v1beta/models/gemini-3.5-flash-lite:generateContent');
 });
