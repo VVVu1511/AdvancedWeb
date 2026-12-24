@@ -294,7 +294,7 @@ export function createAgent({ tools, model, holidayName = () => null, limits = A
       run.modelCalls += 1;
       const began = performance.now();
       const failed = (error, kind) => onModelCall({ phase, task, model: null, system, prompt, output: null, usage: null, error, errorKind: kind, elapsedMs: elapsed(), durationMs: since(began) });
-      const pending = Promise.resolve().then(() => model.generate({ task, system, prompt, schema, input, signal: controller.signal, onRetry: (entry) => onModelRetry({ phase, task, ...entry, elapsedMs: elapsed() }) }));
+      const pending = Promise.resolve().then(() => model.generate({ task, system, prompt, schema, input, signal: controller.signal, budgetMs: Math.max(0, modelCutoff - elapsed()), onRetry: (entry) => onModelRetry({ phase, task, ...entry, elapsedMs: elapsed() }) }));
       pending.catch(() => {});
       try {
         const response = await Promise.race([pending, timeout]);

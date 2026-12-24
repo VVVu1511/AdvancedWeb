@@ -123,6 +123,33 @@ test('a 503 or 429 is retried after a wait, and the call then succeeds', async (
   }
 });
 
+// The free tier's 429, as the gate on main got it (run 51537662066): 15 requests
+// a minute. The wait is in the body, not in a Retry-After header.
+const rateLimited = (delay, { quotaId = 'GenerateRequestsPerMinutePerProjectPerModel-FreeTier', info = true } = {}) => ({ status: 429, body: { error: { code: 429, status: 'RESOURCE_EXHAUSTED', message: `You exceeded your current quota. Please retry in ${delay}s.`, details: [{ '@type': 'type.googleapis.com/google.rpc.QuotaFailure', violations: [{ quotaId }] }, ...(info ? [{ '@type': 'type.googleapis.com/google.rpc.RetryInfo', retryDelay: `${Math.floor(delay)}s` }] : [])] } } });
+async function waitsFor(replies, extra = {}) {
+  const { fetch, requests } = sequence(replies);
+  const waits = [];
+  const model = createGeminiModel({ fetch, env, sleep: async (ms) => { waits.push(ms); } });
+  const outcome = await model.generate({ ...call, ...extra }).then(() => 'ok', (error) => error.message);
+  return { waits, calls: requests.length, outcome };
+}
+
+test('a rate limit is waited out for as long as the API says', async () => {
+  for (const reply of [rateLimited(34.07), rateLimited(34.07, { info: false })]) {
+    const { waits, calls, outcome } = await waitsFor([reply, good], { budgetMs: 45_000 });
+    assert.deepEqual([outcome, calls], ['ok', 2]);
+    assert.ok(waits[0] >= 34_070 && waits[0] < 37_000, String(waits[0]));
+  }
+});
+
+test('a wait that cannot end in time, or a daily quota, is given up at once', async () => {
+  for (const reply of [rateLimited(50), rateLimited(41), rateLimited(5, { quotaId: 'GenerateRequestsPerDayPerProjectPerModel-FreeTier' })]) {
+    const { waits, calls, outcome } = await waitsFor([reply, good], { budgetMs: 45_000 });
+    assert.deepEqual([waits, calls], [[], 1]);
+    assert.match(outcome, /429/);
+  }
+});
+
 test('after the retries are used the error is reported with its status', async () => {
   const { fetch, requests } = sequence([busy]);
   await assert.rejects(createGeminiModel({ fetch, env, sleep: async () => {} }).generate(call), /503.*UNAVAILABLE/);
