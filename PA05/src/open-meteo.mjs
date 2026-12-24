@@ -43,10 +43,10 @@ export function weatherTableFromOpenMeteo(payload, { holidays = VIETNAM_HOLIDAYS
   return createWeatherTable(withSample(entries, sampleRainDate), { holidays, sampleRainDate });
 }
 
-export async function loadHoChiMinhWeather({ fetchImpl = fetch, sampleRainDate = null, url = 'https://api.open-meteo.com/v1/forecast?latitude=10.8231&longitude=106.6297&hourly=precipitation_probability&timezone=Asia%2FHo_Chi_Minh' } = {}) {
+export async function loadHoChiMinhWeather({ fetchImpl = fetch, sampleRainDate = null, timeoutMs = 10_000, url = 'https://api.open-meteo.com/v1/forecast?latitude=10.8231&longitude=106.6297&hourly=precipitation_probability&timezone=Asia%2FHo_Chi_Minh' } = {}) {
   const unknown = () => createWeatherTable(withSample([], sampleRainDate), { holidays: VIETNAM_HOLIDAYS, sampleRainDate });
   try {
-    const response = await fetchImpl(url);
+    const response = await fetchImpl(url, { signal: AbortSignal.timeout(timeoutMs) });
     return response.ok ? weatherTableFromOpenMeteo(await response.json(), { sampleRainDate }) : unknown();
   } catch {
     return unknown();

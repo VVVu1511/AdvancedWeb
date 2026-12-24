@@ -81,6 +81,8 @@ const percent = (share) => `${Math.round(share * 1_000) / 10}%`;
 // never written to the log. A failed delivery is logged and never breaks the
 // request that caused it.
 export function createAlert({ events, slo = SLO, webhook = null, fetchImpl = fetch, now = () => Date.now(), timeoutMs = 5_000 }) {
+  let sending = false;
+
   async function send(text, id) {
     if (!webhook) {
       events.emit('alert.sent', { id, level: 'warn', delivered: false, reason: 'no-webhook' });
@@ -95,6 +97,14 @@ export function createAlert({ events, slo = SLO, webhook = null, fetchImpl = fet
     events.emit('alert.sent', { id, level: delivered ? 'info' : 'error', delivered, status, ...(status === null ? { reason: 'unreachable' } : {}) });
   }
 
+  // Whether the last change still has to be told. With no answer logged yet the
+  // sending may be under way, so it gets a minute.
+  function undelivered(change, deliveries) {
+    if (sending || !change) return false;
+    const last = deliveries.filter((entry) => entry.time >= change.time).at(-1);
+    return last ? !last.delivered : now() - Date.parse(change.time) > 60_000;
+  }
+
   return Object.freeze({
     // Called with the id of the request that just ended. Resolves when a
     // notification, if any, was sent.
@@ -105,12 +115,18 @@ export function createAlert({ events, slo = SLO, webhook = null, fetchImpl = fet
       const entries = read(['agent.started', 'agent.finished']);
       const state = evaluateSlo(entries, { slo, now: now() });
       if (!state.enough) return state;
-      const firing = isFiring(read(['alert.fired', 'alert.resolved']));
-      if (state.met === !firing) return state;
+      const changes = read(['alert.fired', 'alert.resolved']);
+      const changed = state.met === isFiring(changes);
+      // A notification the webhook refused, or that a restart cut off, is sent
+      // again after the next request.
+      if (!changed && !(webhook && undelivered(changes.at(-1), read(['alert.sent'])))) return state;
       const fields = { id, slo: state.name, value: Number(state.share.toFixed(4)), target: state.target, withinMs: state.withinMs, runs: state.runs };
       const measured = `${percent(state.share)} of the last ${state.runs} plan requests returned a plan scored by the model within ${state.withinMs / 1_000} s (target ${percent(state.target)}).`;
-      events.emit(state.met ? 'alert.resolved' : 'alert.fired', { ...fields, level: state.met ? 'info' : 'error' });
-      await send(`${state.met ? 'RESOLVED' : 'ALERT'} AI Travel Planner: ${measured} Run ${id ?? 'unknown'}, ${new Date(now()).toISOString()}.`, id);
+      if (changed) events.emit(state.met ? 'alert.resolved' : 'alert.fired', { ...fields, level: state.met ? 'info' : 'error' });
+      sending = true;
+      try {
+        await send(`${state.met ? 'RESOLVED' : 'ALERT'} AI Travel Planner: ${measured} Run ${id ?? 'unknown'}, ${new Date(now()).toISOString()}.`, id);
+      } finally { sending = false; }
       return state;
     }
   });

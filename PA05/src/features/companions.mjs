@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { matchPeople } from '../companion-match.mjs';
 import { createModel, keyVariable } from '../model-factory.mjs';
+import { formatVietnamInstant } from '../vn-time.mjs';
 
 // Travel companions (brief, scope 10): only people who opted in, with an AI
 // match score, block and report. There is no chat: the brief leaves it out.
@@ -13,7 +14,8 @@ import { createModel, keyVariable } from '../model-factory.mjs';
 //   DELETE /companions/:id/block     only the one who blocked can undo it
 //   POST   /companions/:id/report    { reason }: also blocks
 //   GET    /companions/reports       admin
-//   PATCH  /companions/reports/:id   admin: { action: 'dismiss' | 'suspend' }
+//   PATCH  /companions/reports/:id   admin: { action: 'dismiss' | 'suspend' };
+//                                    dismissing also undoes a removal
 //
 // Others see an alias the person chose, their interests and dates, and an id
 // made for this page. An account id or an email is never sent. Someone who
@@ -58,6 +60,10 @@ export function createFeature({ store, profiles, events, users = [], env = {}, m
   const visibleTo = (userId) => (active(userId) ? [...people.keys()].filter((other) => other !== userId && active(other) && (!known.size || known.has(other)) && !apart(userId, other)) : []);
   const scoreKey = (mine, theirs) => `${[...mine].sort()}|${[...theirs].sort()}`;
 
+  // A trip that is over is nobody's business any more.
+  const today = () => formatVietnamInstant(now()).slice(0, 10);
+  const datesOf = (person) => (person.to && person.to >= today() ? { from: person.from, to: person.to } : { from: null, to: null });
+
   function overlap(mine, theirs) {
     if (!mine.from || !theirs.from) return null;
     const from = mine.from > theirs.from ? mine.from : theirs.from;
@@ -73,7 +79,7 @@ export function createFeature({ store, profiles, events, users = [], env = {}, m
       companions: visibleTo(userId).map((other) => {
         const person = people.get(other);
         const { interests } = profiles.get(other);
-        return { id: person.id, alias: person.alias, from: person.from, to: person.to, interests, sharedInterests: interests.filter((interest) => mine.includes(interest)), sharedDates: overlap(me, person), match: scores.get(scoreKey(mine, interests)) ?? null };
+        return { id: person.id, alias: person.alias, ...datesOf(person), interests, sharedInterests: interests.filter((interest) => mine.includes(interest)), sharedDates: overlap(datesOf(me), datesOf(person)), match: scores.get(scoreKey(mine, interests)) ?? null };
       }).sort((first, second) => (second.match?.score ?? -1) - (first.match?.score ?? -1) || first.alias.localeCompare(second.alias)),
       // Only the people this member blocked, so they can undo it.
       blocked: [...people].filter(([other]) => blocks.has(blockKey(userId, other))).map(([, person]) => ({ id: person.id, alias: person.alias }))
@@ -86,6 +92,7 @@ export function createFeature({ store, profiles, events, users = [], env = {}, m
     const from = body.from || null;
     const to = body.to || null;
     if ((from === null) !== (to === null) || (from !== null && (!isDate(from) || !isDate(to) || from > to))) return problem(422, 'invalid-companion', 'Give both travel dates, the first one not after the last, or neither.');
+    if (to !== null && to < today()) return problem(422, 'invalid-companion', 'These travel dates are over. Give dates from today on, or none.');
     const before = people.get(userId);
     if (before?.suspended) return problem(403, 'companion-suspended', 'An admin has removed this account from travel companions.');
     people.set(userId, { id: before?.id ?? newId(), alias, from, to, optedIn: true, suspended: false });
@@ -122,6 +129,9 @@ export function createFeature({ store, profiles, events, users = [], env = {}, m
         if (!report) return problem(404, 'report-not-found', 'There is no report with this id.');
         if (body?.action !== 'dismiss' && body?.action !== 'suspend') return problem(422, 'invalid-report', 'action must be dismiss or suspend.');
         if (body.action === 'suspend' && people.has(report.target)) people.set(report.target, { ...people.get(report.target), suspended: true });
+        // Unless another report still holds it, dismissing lifts the removal.
+        const held = [...reports.values()].some((other) => other.id !== report.id && other.target === report.target && other.status === 'suspended');
+        if (body.action === 'dismiss' && report.status === 'suspended' && !held && people.has(report.target)) people.set(report.target, { ...people.get(report.target), suspended: false, optedIn: false });
         reports.set(report.id, { ...report, status: body.action === 'suspend' ? 'suspended' : 'dismissed' });
         return json(200, { id: report.id, status: reports.get(report.id).status });
       }

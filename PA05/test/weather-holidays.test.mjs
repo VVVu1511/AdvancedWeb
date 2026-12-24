@@ -48,7 +48,7 @@ test('on a public holiday every ride has the extra minutes, and the group is tol
   assert.deepEqual(built.notices, draft.notices);
   const usual = await planWith(weather, '2027-01-02');
   assert.ok(gaps(usual.built.schedule.stops).some((spare) => spare < HOLIDAY_BUFFER_MIN), 'an ordinary day keeps the plain ride times');
-  assert.deepEqual(usual.draft.notices, []);
+  assert.ok(!usual.draft.notices.some((notice) => /holiday/.test(notice)), JSON.stringify(usual.draft.notices));
 });
 
 test('the model reads the holiday; a trip without one sends exactly what it sent before', () => {
@@ -78,7 +78,7 @@ test('the sample rainy afternoon keeps outdoor stops away and always says that i
 test('a notice never promises a forecast beyond the seven days the agent plans with', () => {
   const weather = createWeatherTable([{ hour: '2027-01-09T09:00:00+07:00', rainProbability: 0.9 }]);
   assert.deepEqual(weatherNotices({ dates: ['2027-01-09'], dayStart: '08:00', dayEnd: '21:00', asOf: '2026-12-30' }, weather), []);
-  assert.equal(weatherNotices({ dates: ['2027-01-09'], dayStart: '08:00', dayEnd: '21:00', asOf: '2027-01-08' }, weather).length, 1);
+  assert.equal(weatherNotices({ dates: ['2027-01-09'], dayStart: '08:00', dayEnd: '21:00', asOf: '2027-01-08' }, weather).filter((notice) => /^Rain is likely/.test(notice)).length, 1);
 });
 
 test('a fixed forecast file that is over gives way to the live forecast', async () => {

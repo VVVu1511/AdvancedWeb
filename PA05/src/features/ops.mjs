@@ -47,7 +47,13 @@ export function createFeature({ events, drafts = new Map(), sharedPlans = new Ma
         return json({ id: one[1], events: lines, trace: traceOf(lines) });
       }
       if (role !== 'admin') return problem(403, 'admin-required', 'Only an admin account can read the whole log.');
-      if (path === '/ops/events') return json({ events: events.query({ id: query.id, event: query.event, since: query.since }) });
+      if (path === '/ops/events') {
+        // Any ISO time, also with +07:00; a + that was not escaped in the
+        // address arrives as a space.
+        const since = query.since ? Date.parse(query.since.replace(/ (\d\d:\d\d)$/, '+$1')) : undefined;
+        if (Number.isNaN(since)) return problem(422, 'invalid-since', 'since must be an ISO time, for example 2026-12-24T07:00:00Z.');
+        return json({ events: events.query({ id: query.id, event: query.event, since: since === undefined ? undefined : new Date(since).toISOString() }) });
+      }
       if (path === '/ops/runs') return json({ runs: recentRuns(events.query(), { now: now() }) });
       const hours = Number(query.hours ?? 24);
       if (!HOURS.includes(hours)) return problem(422, 'invalid-window', `hours must be ${HOURS.join(' or ')}.`);

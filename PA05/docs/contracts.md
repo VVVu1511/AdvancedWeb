@@ -207,7 +207,7 @@ RAIN_THRESHOLD = 0.6; isRainy(p) is p > 0.6
 ```
 
 - `hour` is an instant on the hour with an offset; `rainProbability` is 0 to 1. The Open-Meteo adapter (Vũ) divides its percent by 100 and builds the table; tests use recorded entries, never the network.
-- A visit is judged on the **worst hour it touches**, not on its start time only. A visit with any hour outside the forecast is "unknown": it is listed in `unknownStopIndexes`, never treated as dry, and the UI shows that the forecast is missing.
+- A visit is judged on the **worst hour it touches**, not on its start time only. A known rainy hour always counts. Otherwise a visit with any hour outside the forecast is "unknown": it is listed in `unknownStopIndexes`, never treated as dry, and the UI shows that the forecast is missing.
 - Only `indoor_outdoor: "outdoor"` places can break the rain rule (45 of 150).
 - Holidays come from the same provider; the product owners' `opening_hours_note` is shown to the user but is not parsed.
 - A fixed forecast (`travel-eval/dev-set/weather.json`, `runs/team/weather.json`, `PA3_WEATHER_FILE`) is in the eval's format and read by `weatherFromEval` (C5): for one eval request only its forecast window, for the deployment every day.

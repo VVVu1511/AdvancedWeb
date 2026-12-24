@@ -2,7 +2,8 @@ import { inForecast, instantOf } from './eval-format.mjs';
 import { isRainy } from './weather.mjs';
 
 // What the group should know about the days of a trip (docs/pa5-contracts.md,
-// E7): public holidays, and hours when rain keeps outdoor stops away.
+// E7): public holidays, hours when rain keeps outdoor stops away, hours the
+// forecast does not tell, a day left empty and a trip that has begun.
 
 // On a public holiday roads and queues are longer, so the agent leaves this
 // much more time before each ride (src/agent.mjs).
@@ -33,8 +34,29 @@ export function weatherNotices(request, weather) {
     // Beyond the forecast window the agent does not plan around rain.
     if (request.asOf && !inForecast(request.asOf, date)) return notices;
     const wet = [];
-    for (let hour = first; hour < last; hour += 1) if (isRainy(weather.rainProbabilityAt(instantOf(date, clock(hour))))) wet.push(hour);
+    const unknown = [];
+    for (let hour = first; hour < last; hour += 1) {
+      const probability = weather.rainProbabilityAt(instantOf(date, clock(hour)));
+      if (probability === null) unknown.push(hour);
+      else if (isRainy(probability)) wet.push(hour);
+    }
+    if (unknown.length) notices.push(`There is no rain forecast for ${longDate(date)} from ${periods(unknown)}, so outdoor stops in those hours are not checked for rain.`);
     if (wet.length) notices.push(`Rain is likely on ${longDate(date)} from ${periods(wet)}${weather.sampleRainDate === date ? ' (a sample forecast, not a real one)' : ''}. Outdoor stops are kept out of those hours.`);
     return notices;
   });
+}
+
+// clockNow: the local Vietnam time, 'YYYY-MM-DDTHH:MM…'.
+export function startedNotices(request, clockNow) {
+  const [today, time] = [clockNow.slice(0, 10), clockNow.slice(11, 16)];
+  return request.dates.includes(today) && request.dayStart < time
+    ? [`It is already ${time} today, and this trip starts today at ${request.dayStart}. Stops before now cannot be visited: move them, or plan with later hours or another day.`]
+    : [];
+}
+
+// The agent can leave a day empty when nothing it may use fits there. Save
+// refuses such a plan, so the user reads it before that.
+export function emptyDayNotices(request, stops) {
+  return request.dates.filter((date) => !stops.some((stop) => stop.startAt.startsWith(date)))
+    .map((date) => `The agent could not fit a stop on ${longDate(date)}. A plan is saved only with a stop on every day: add one there yourself, or start again and keep more places, pin fewer or widen the hours.`);
 }

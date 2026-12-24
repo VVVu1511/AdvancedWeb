@@ -8,7 +8,7 @@ import { createPlanValidator } from './plan-validation.mjs';
 import { validatePlanForSave } from './plan-validator.mjs';
 import { requestIssues, validateTripRequest } from './trip-request.mjs';
 import { formatVietnamInstant } from './vn-time.mjs';
-import { weatherNotices } from './weather-notices.mjs';
+import { emptyDayNotices, startedNotices, weatherNotices } from './weather-notices.mjs';
 
 // The agent service (docs/contracts.md C11, docs/confirmation-contract.md).
 //
@@ -149,7 +149,7 @@ export function createAgentService({
     return all;
   }
 
-  const noticesFor = (request, run) => [...(run?.scoredBy === 'code' ? [CODE_SCORED_NOTICE] : []), ...weatherNotices(request, currentWeather())];
+  const noticesFor = (request, run) => [...(run?.scoredBy === 'code' ? [CODE_SCORED_NOTICE] : []), ...startedNotices(request, formatVietnamInstant((now ?? Date.now)())), ...weatherNotices(request, currentWeather())];
 
   function agentFor({ planId, request }) {
     const forecast = currentWeather();
@@ -296,7 +296,7 @@ export function createAgentService({
       // The backend validator on the schedule as the user will see it. Save
       // runs it again on what the user made of it.
       finalValidation({ plan: built.schedule, budget: draft.budget, group: null, draft, stage: 'schedule' });
-      return { schedule: built.schedule, run: built.run, notices: noticesFor(draft.request, built.run) };
+      return { schedule: built.schedule, run: built.run, notices: [...emptyDayNotices(draft.request, built.schedule.stops), ...noticesFor(draft.request, built.run)] };
     },
 
     // Save's backend validation (contract C10) with the current forecast.

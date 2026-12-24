@@ -22,12 +22,19 @@ export function el(tag, properties = {}, ...children) {
 
 let signedOut = () => {};
 
-// → { ok, status, body }. A session that ended brings the sign-in form back.
+// → { ok, status, body }, also when the network fails (status 0), so a page
+// always has something to show. A session that ended brings the sign-in form
+// back.
 export async function api(path, { method = 'GET', body } = {}) {
-  const response = await fetch(path, body === undefined ? { method } : { method, headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) });
+  let response;
+  try {
+    response = await fetch(path, body === undefined ? { method } : { method, headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) });
+  } catch {
+    return { ok: false, status: 0, body: { detail: 'The server could not be reached. Check your connection and try again.' } };
+  }
   const answer = await response.json().catch(() => null);
   if (response.status === 401) signedOut('Your session ended. Sign in again.');
-  return { ok: response.ok, status: response.status, body: answer };
+  return { ok: response.ok && answer !== null, status: response.status, body: answer };
 }
 
 export const detailOf = (answer) => answer.body?.detail ?? 'The server did not accept the request. Try again.';

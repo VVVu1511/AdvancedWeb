@@ -54,19 +54,21 @@ export function createWeatherTable(entries, { holidays = [], sampleRainDate = nu
     return ms === null ? null : byHour.get(hourStart(ms)) ?? null;
   }
 
-  // The worst hour in [start, end). null when the visit is invalid or any hour
-  // it touches has no forecast: unknown is never reported as dry.
+  // The worst hour in [start, end). null when the visit is invalid, or when an
+  // hour it touches has no forecast and no other hour is rainy: unknown is
+  // never reported as dry, and never hides a rainy hour beside it.
   function maxRainProbabilityDuring(startInstant, endInstant) {
     const start = parseInstant(startInstant);
     const end = parseInstant(endInstant);
     if (start === null || end === null || end <= start) return null;
     let worst = 0;
+    let unknown = false;
     for (let ms = hourStart(start); ms < end; ms += hourMs) {
       const probability = byHour.get(ms);
-      if (probability === undefined) return null;
-      worst = Math.max(worst, probability);
+      if (probability === undefined) unknown = true;
+      else worst = Math.max(worst, probability);
     }
-    return worst;
+    return unknown && !isRainy(worst) ? null : worst;
   }
 
   return Object.freeze({
