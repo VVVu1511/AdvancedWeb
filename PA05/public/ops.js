@@ -113,7 +113,7 @@ const ruleRows = (byRule) => Object.entries(byRule).sort((first, second) => seco
 function sloPanel(slo) {
   const state = slo.met === null ? badge(`Not judged: fewer than ${slo.minRuns} requests`) : slo.met ? badge('Met', 'good') : badge('Missed', 'bad');
   return el('section', { class: 'panel' }, el('h2', {}, 'Service level objective'),
-    el('p', {}, `At least ${percent(slo.target)} of plan requests return a plan within ${count(slo.withinMs / 1_000, 'second')}, over the last ${slo.windowHours} hours. A failed request is a miss.${slo.withinMs === 60_000 ? '' : ' This is a rehearsal limit; the objective is 60 seconds.'}`),
+    el('p', {}, `At least ${percent(slo.target)} of plan requests return a plan scored by the model within ${count(slo.withinMs / 1_000, 'second')}, over the last ${slo.windowHours} hours. A failed request is a miss, and so is a plan that code scored because the model did not answer.${slo.withinMs === 60_000 ? '' : ' This is a rehearsal limit; the objective is 60 seconds.'}`),
     el('p', {}, el('strong', {}, `${percent(slo.share)} `), `(${slo.good} of ${slo.runs}) `, state, ' ', slo.firing ? badge('Alert is firing', 'bad') : badge('Alert is quiet')));
 }
 
@@ -143,7 +143,7 @@ async function showDashboard(hours = 24) {
       tile('Plan time, p90', seconds(m.planTimeMs.p90)),
       tile('Tool calls with the correct structure', percent(m.toolCalls.share), `${m.toolCalls.correct} of ${m.toolCalls.total}`),
       tile('Repair rounds', String(m.repairRounds.total), m.repairRounds.perPlan === null ? null : `${m.repairRounds.perPlan} on average for a request`),
-      tile('Violations the validator blocked', String(m.blocked.total), 'Refused at Save'),
+      tile('Violations the validator blocked', String(m.blocked.total), 'Refused at Save or at an edit of a saved plan'),
       tile('Stopped by a limit', String(m.limits.toolCalls + m.limits.time + m.limits.repairRounds), `12 calls: ${m.limits.toolCalls}, 90 seconds: ${m.limits.time}, 2 repairs: ${m.limits.repairRounds}`),
       tile('Model errors and timeouts', String(m.model.errors + m.model.timeouts), `${count(m.model.errors, 'error')}, ${count(m.model.timeouts, 'timeout')} in ${count(m.model.calls, 'call')}. Busy and tried again: ${m.model.retries}. Plans scored by code: ${m.model.scoredByCode}`)),
     el('section', { class: 'panel' }, el('h2', {}, 'Plans returned in each hour'), plansChart(m.plansPerHour),

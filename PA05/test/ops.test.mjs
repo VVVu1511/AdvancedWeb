@@ -39,6 +39,19 @@ function made(list) {
 }
 const run = (id, start, seconds, outcome = 'ok', extra = {}) => [[start, 'agent.started', { id, phase: 'candidates' }], [start + seconds, 'agent.finished', { id, phase: 'candidates', outcome, elapsedMs: seconds * 1_000, ...extra }]];
 
+test('blocked violations: only rules of the validator count, and a refused edit of a saved plan adds to them', () => {
+  const at = (minute, event, fields) => ({ time: new Date(Date.UTC(2026, 11, 25, 3, minute)).toISOString(), level: 'info', service: 'atp-web', event, ...fields });
+  const entries = [
+    at(1, 'plan.save-refused', { id: 'a', status: 404, rule: 'authorization' }),
+    at(2, 'plan.save-refused', { id: 'a', status: 409, rule: 'phase' }),
+    at(3, 'plan.save-refused', { id: 'a', status: 422, rule: 'spending' }),
+    at(4, 'validator.final', { id: 'a', stage: 'save', ok: true, rules: [] }),
+    at(4, 'plan.saved', { id: 'a' }),
+    at(5, 'validator.final', { id: 'a', stage: 'save', ok: false, rules: ['rain'] })
+  ];
+  assert.deepEqual(computeMetrics(entries, { now: Date.UTC(2026, 11, 25, 4) }).blocked, { total: 2, byRule: { spending: 1, rain: 1 } });
+});
+
 test('a run becomes phases with their steps', async () => {
   const { events, plan, confirm, save } = await deployment();
   const { body: { planId } } = await plan();
