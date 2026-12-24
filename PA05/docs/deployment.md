@@ -39,7 +39,7 @@ For rollback, deploy the immediately preceding successful **PA#5** commit, check
 | First rehearsal | `8d88c1cb-58fe-451c-89fe-1b72712b06a5` | `/healthz` 200; `/version` = `b50950cddfb0159558d950a11e83e651323e78b7`; 20 comparison saves completed |
 | Evidence release | `959cb446-8e03-4acb-afde-801da7101845` | deployment succeeded for evidence commit `ba835a0`; state remained readable |
 | Roll back to preceding PA#5 | `b8d934f6-f5ea-4392-be92-ce4553e0c46d` | deployment succeeded; `/healthz` 200; `/version` restored `b50950cddfb0159558d950a11e83e651323e78b7` |
-| Tagged release | `pa5` | deployed/restored after packaging; same tested application code as `b50950c`, with evidence documents added |
+| Tagged release | `4c8e5127-2854-4f58-928c-d47525655d07` | 24/12/2026: deployed the `pa5` commit after packaging; `/healthz` 200; `/version` returned `5ea0e2e4e68a8c646a706819211650228b19c87a`; `/` and `/ops.html` 200; the `/data` volume and saved plans were kept. Same tested application code as `b50950c`, with evidence documents added |
 
 ## PA#4 redeploy
 
